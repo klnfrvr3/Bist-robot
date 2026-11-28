@@ -27,7 +27,7 @@ drift = float(os.environ.get("DRIFT", "0.12"))
 for i, s in enumerate(SEM + ["XU100"]):
     r15, r1 = sentetik.uret(s, date(2023, 12, 25), date(2026, 11, 24), tohum=i + 11, endeks=(s == "XU100"),
                             fiyat0=40 + 30 * i, drift_olcek=drift)
-    robot.vy.ham_ata(s, r15, r1, kaynak="sentetik")
+    robot.vy.ham_ata(s, {"5m": r15, "1h": r1}, kaynak="sentetik")
 robot.vy.guncelle = lambda syms, tam=False, ilerleme=None: []
 robot.vy.birak = lambda tut: None
 robot.vy.son_kaynak = "sentetik-test"

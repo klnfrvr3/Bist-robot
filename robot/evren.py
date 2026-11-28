@@ -69,6 +69,31 @@ def tv_hacim():
     return out
 
 
+def tv_fiyatlar():
+    """Tüm BIST paylarının son fiyatı (TradingView taraması, ~15 dk gecikmeli; tek istek).
+    {kod: {"fiyat", "degisim", "acilis", "yuksek", "dusuk", "hacim_tl", "ad", "gecikme"}}"""
+    kolon = ["name", "close", "change", "open", "high", "low", "Value.Traded", "description", "update_mode"]
+    istek = {"columns": kolon, "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr"]}],
+             "sort": {"sortBy": "Value.Traded", "sortOrder": "desc"}, "range": [0, 2000]}
+    d = json.loads(_get(TV_URL, json.dumps(istek).encode("utf-8")))
+    out = {}
+    for r in d.get("data", []):
+        try:
+            x = dict(zip(kolon, r["d"]))
+            kod = str(x["name"]).upper()
+            if not kod or x["close"] is None:
+                continue
+            out[kod] = {"fiyat": float(x["close"]), "degisim": None if x["change"] is None else round(float(x["change"]), 2),
+                        "acilis": x["open"], "yuksek": x["high"], "dusuk": x["low"],
+                        "hacim_tl": None if x["Value.Traded"] is None else round(float(x["Value.Traded"])),
+                        "ad": x.get("description") or "", "gecikme": x.get("update_mode") or ""}
+        except (KeyError, IndexError, TypeError, ValueError):
+            pass
+    if len(out) < 100:
+        raise ValueError("TradingView fiyat taraması eksik döndü")
+    return out
+
+
 def yahoo_hacim(kodlar, log=print):
     """Yedek: Yahoo günlük barlarından 20 günlük ortalama TL hacim."""
     from concurrent.futures import ThreadPoolExecutor

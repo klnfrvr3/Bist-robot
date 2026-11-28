@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BIST Konsey Robotu</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#2a78d6">
 <style>
 :root{
   color-scheme: light;
@@ -210,6 +212,7 @@ tr.alt td:first-child{padding-left:28px}
   footer{font-size:11px}
   .opt{display:none}
 }
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -217,7 +220,7 @@ tr.alt td:first-child{padding-left:28px}
   <div class="bar">
     <div class="brand">
       <div class="logo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 14.5 7 9l3.5 3.5L18 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="4" r="1.6" fill="#3987e5"/></svg></div>
-      <div><b>BIST Konsey Robotu</b><span>Sanal al-sat · 15dk · 1s · 2s · 4s</span></div>
+      <div><b>BIST Konsey Robotu</b><span id="altBaslik">Sanal al-sat · 5 dk'dan günlüğe</span></div>
     </div>
     <div class="seg" id="modSec">
       <button data-mod="canli" class="on">Canlı sanal işlem</button>
@@ -285,7 +288,7 @@ tr.alt td:first-child{padding-left:28px}
     </div>
 
     <div class="pane" id="p-fiyat">
-      <div class="note">Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun al-sat kararlarını etkilemez. Fiyatlar Yahoo'dan yaklaşık 15 dakika gecikmelidir; bu sekme açıkken takip listesi dakikada bir yenilenir.</div>
+      <div class="note" id="fiyatNot">Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun al-sat kararlarını etkilemez. Fiyatlar Yahoo'dan yaklaşık 15 dakika gecikmelidir; bu sekme açıkken takip listesi dakikada bir yenilenir.</div>
       <div class="row">
         <input type="text" id="takipKod" list="takipSecenek" placeholder="Hisse kodu, ör. THYAO" autocomplete="off" style="text-transform:uppercase;width:200px">
         <datalist id="takipSecenek"></datalist>
@@ -295,7 +298,7 @@ tr.alt td:first-child{padding-left:28px}
         <span class="mut num" id="fiyatSaat"></span>
       </div>
       <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Takip listem</h3><span class="sub" id="endeksSatir"></span></div><div class="bd"><div class="tw" id="takipTablo"></div></div></div>
-      <div class="row"><b style="font-size:14px">Robotun izlediği hisseler</b><input type="text" id="fiyatAra" placeholder="Ara" style="width:140px"><select id="fiyatSira"><option value="hacim">Hacme göre</option><option value="artan">En çok yükselen</option><option value="azalan">En çok düşen</option><option value="kod">Koda göre</option></select><span class="mut" id="fiyatSayi"></span></div>
+      <div class="row"><b style="font-size:14px" id="fiyatBaslik">Robotun izlediği hisseler</b><input type="text" id="fiyatAra" placeholder="Ara" style="width:140px"><select id="fiyatSira"><option value="hacim">Hacme göre</option><option value="artan">En çok yükselen</option><option value="azalan">En çok düşen</option><option value="kod">Koda göre</option></select><span class="mut" id="fiyatSayi"></span></div>
       <div class="tw" id="fiyatTablo" style="max-height:640px"></div>
     </div>
 
@@ -315,7 +318,7 @@ tr.alt td:first-child{padding-left:28px}
     </div>
 
     <div class="pane" id="p-sinyal">
-      <div class="note">Skor −1 (güçlü sat) ile +1 (güçlü al) arasıdır. Konsey skoru; 5 motorun 15dk / 1s / 2s / 4s oylarının ağırlıklı ortalamasıdır. Giriş eşiği <b id="esikG"></b>, çıkış eşiği <b id="esikC"></b>. Rejim: 4 saatlikte fiyat EMA50 üstünde mi?</div>
+      <div class="note" id="sinyalNot"></div>
       <div class="tw" id="sinyalTablo" style="max-height:680px"></div>
     </div>
 
@@ -325,6 +328,10 @@ tr.alt td:first-child{padding-left:28px}
         <div class="bd"><div class="chart" id="motorEgri"></div></div>
       </div>
       <div class="engines" id="motorKart"></div>
+      <div class="card" style="margin:14px 0 12px" id="tfKart">
+        <div class="hd"><h3>Zaman dilimi yarışı</h3><span class="sub">her zaman dilimi aynı sermaye ve komisyonla, kendi ATR'siyle tek başına işlem yapar; son 20 günde kazandıranın ağırlığı artar</span><span class="spacer"></span><div class="legend" id="tfLegend"></div></div>
+        <div class="bd"><div class="chart" id="tfEgri"></div><div class="tw" id="tfTablo" style="margin-top:10px"></div></div>
+      </div>
       <div class="note" style="margin-top:12px" id="arastirma"></div>
     </div>
 
@@ -333,7 +340,7 @@ tr.alt td:first-child{padding-left:28px}
   </div>
 
   <footer>
-    Bu program yatırım tavsiyesi değildir; gerçek emir göndermez, tüm işlemler sanaldır. Yahoo verisi yaklaşık 15 dakika gecikmelidir.
+    Bu program yatırım tavsiyesi değildir; gerçek emir göndermez, tüm işlemler sanaldır. Veri yaklaşık 15 dakika gecikmelidir.
     Geçmiş simülasyon sonuçları gelecekteki getirinin garantisi değildir. <span id="surum"></span>
   </footer>
 </div>
@@ -361,10 +368,48 @@ let MOD = localStorage.getItem('mod') || 'canli';
 let PANEL = null, DURUM = null, AYAR = null, SON_SURUM = -1, ARALIK = 0;
 try{ const t=localStorage.getItem('tema'); if(t) document.documentElement.dataset.theme=t; else if(matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme='dark'; }catch(e){}
 
+/* Bulut modu: panel GitHub Pages'ten (telefon/bilgisayar aynı adres) açılır, veri robotun yazdığı
+   veri/*.json dosyalarından okunur. Yerel programda (127.0.0.1) eski API kullanılır. */
+const STATIK = /[?&]bulut=1/.test(location.search) || (location.protocol!=='file:' && !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname));
+let AYAR_EK = {};
+function takipOku(){ try{ return JSON.parse(localStorage.getItem('takip')||'[]'); }catch(e){ return []; } }
+function takipYaz(l){ try{ localStorage.setItem('takip', JSON.stringify(l)); }catch(e){} }
+function fiyatStatik(j){
+  const L=takipOku(), m=new Map(j.hepsi.map(r=>[r.kod,r]));
+  return {takip: L.map(k=>Object.assign({kod:k,fiyat:null}, m.get(k)||{}, {takipte:true})),
+          hepsi: j.hepsi.map(r=>Object.assign({}, r, {takipte:L.includes(r.kod)})),
+          endeks: j.endeks, secenek: j.hepsi.map(r=>r.kod).sort(), yip: j.yip||[], saat: j.saat||'—', kaynak: j.kaynak};
+}
 async function api(yol, govde){
+  if(STATIK){
+    const yolu = yol.split('?')[0];
+    if(govde!==undefined){
+      if(yolu==='/api/takip'){
+        let L=takipOku(); const k=String(govde.ekle||govde.cikar||'').trim().toUpperCase().replace('.IS','');
+        if(!/^[A-Z0-9]{2,12}$/.test(k)) return {ok:false, hata:'Geçersiz hisse kodu'};
+        if(govde.ekle && !L.includes(k)) L.push(k);
+        if(govde.cikar) L=L.filter(x=>x!==k);
+        takipYaz(L); return {ok:true, takip:L};
+      }
+      return {ok:false, hata:'Bu işlem bulut panelinde yapılmaz'};
+    }
+    const ad={'/api/durum':'durum','/api/panel':'panel','/api/fiyatlar':'fiyatlar','/api/ayarlar':'ayarlar'}[yolu];
+    const r=await fetch('veri/'+ad+'.json?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(ad==='fiyatlar') return fiyatStatik(j);
+    if(ad==='ayarlar') AYAR_EK=j;
+    if(ad==='durum'){ j.canli_var=true; j.canli_aktif=true; }
+    return j;
+  }
   const r = await fetch(yol, govde===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(govde)});
   return r.json();
 }
+const TF_KISA={'1m':'1dk','5m':'5dk','15m':'15dk','1h':'1s','2h':'2s','4h':'4s','1d':'Gün'};
+const TF_UZUN={'1m':'1 dakika','5m':'5 dakika','15m':'15 dakika','1h':'1 saat','2h':'2 saat','4h':'4 saat','1d':'Günlük'};
+const TF_RENK={'1m':'--s7','5m':'--s2','15m':'--s3','1h':'--s4','2h':'--s5','4h':'--s6','1d':'--s7'};
+function tfListe(){ return (PANEL&&PANEL.zaman_dilimleri&&PANEL.zaman_dilimleri.length)? PANEL.zaman_dilimleri.map(x=>x.kod) : ['15m','1h','2h','4h']; }
+function tfAgirlikMetni(){ const z=(PANEL&&PANEL.zaman_dilimleri)||[]; return z.length? z.slice().reverse().map(x=>`${TF_KISA[x.kod]||x.kod} %${N0.format(x.agirlik)}`).join(' · ') : '4s %35 · 2s %25 · 1s %25 · 15dk %15'; }
 
 /* ---------------------------------------------------------------- grafikler */
 function cizgi(el, seriler, opt={}){
@@ -623,9 +668,9 @@ function meter(v){
 }
 function sinyalCiz(){
   const S=PANEL.sinyaller; const a=AYAR||{};
-  $('#esikG').textContent = a.giris_esigi!=null? '+'+N2.format(a.giris_esigi):'';
-  $('#esikC').textContent = a.cikis_esigi!=null? isr(a.cikis_esigi):'';
-  $('#sinyalTablo').innerHTML = S.length? `<table><thead><tr><th class="l">Hisse</th><th>Fiyat</th><th class="l">Konsey skoru</th><th>15dk</th><th>1s</th><th>2s</th><th>4s</th><th>Trend</th><th>Supertrend</th><th>Kırılım</th><th>Momentum</th><th>Dönüş</th><th class="l">Rejim</th><th class="l">Karar</th><th class="l">Bar</th></tr></thead><tbody>${S.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l">${meter(x.konsey)}</td>${['15m','1h','2h','4h'].map(t=>`<td>${skorHucre(x.tf[t])}</td>`).join('')}${['trend','supertrend','kirilim','momentum','donus'].map(m=>`<td>${skorHucre(x.motor[m])}</td>`).join('')}<td class="l">${x.rejim?'<span class="pos">↑ uygun</span>':'<span class="neg">↓ engel</span>'}</td><td class="l"><b>${esc(x.karar)}</b></td><td class="l mut num">${x.zaman||''}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Sinyal yok — ilk veri güncellemesi bekleniyor.</td></tr></tbody></table>';
+  const TFS=tfListe();
+  $('#sinyalNot').innerHTML = `Skor −1 (güçlü sat) ile +1 (güçlü al) arasıdır. Konsey skoru; 5 motorun ${TFS.map(t=>TF_KISA[t]||t).join(' / ')} oylarının ağırlıklı ortalamasıdır (şu anki ağırlıklar: ${tfAgirlikMetni()}). Giriş eşiği <b>${a.giris_esigi!=null?'+'+N2.format(a.giris_esigi):''}</b>, çıkış eşiği <b>${a.cikis_esigi!=null?isr(a.cikis_esigi):''}</b>. Rejim: 4 saatlikte fiyat EMA50 üstünde ve hisse son dönemde BIST100'den güçlü mü?`;
+  $('#sinyalTablo').innerHTML = S.length? `<table><thead><tr><th class="l">Hisse</th><th>Fiyat</th><th class="l">Konsey skoru</th>${TFS.map(t=>`<th>${TF_KISA[t]||t}</th>`).join('')}<th>Trend</th><th>Supertrend</th><th>Kırılım</th><th>Momentum</th><th>Dönüş</th><th class="l">Rejim</th><th class="l">Karar</th><th class="l">Bar</th></tr></thead><tbody>${S.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l">${meter(x.konsey)}</td>${TFS.map(t=>`<td>${skorHucre(x.tf[t])}</td>`).join('')}${['trend','supertrend','kirilim','momentum','donus'].map(m=>`<td>${skorHucre(x.motor[m])}</td>`).join('')}<td class="l">${x.rejim?'<span class="pos">↑ uygun</span>':'<span class="neg">↓ engel</span>'}</td><td class="l"><b>${esc(x.karar)}</b></td><td class="l mut num">${x.zaman||''}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Sinyal yok — ilk veri güncellemesi bekleniyor.</td></tr></tbody></table>';
 }
 
 function motorCiz(){
@@ -636,11 +681,23 @@ function motorCiz(){
   cizgi($('#motorEgri'), seriler, {h:280, taban:PANEL.ozet.sermaye});
   $('#motorKart').innerHTML=M.map(m=>{ const s=m.ist;
     return `<div class="card eng"><div class="top"><i class="sw" style="background:${css(MOTOR_RENK[m.kod])}"></i><h4>${esc(m.bilgi.ad)}</h4><span class="spacer"></span><span class="tag">${esc(m.bilgi.aile)}</span></div>
-    ${m.kod==='konsey'?`<p>Açık motorların oylarını dört zaman diliminde birleştirir (4s %35 · 2s %25 · 1s %25 · 15dk %15). Yalnız 4 saatlik trend yukarıyken ve BIST100 uygunken alım yapar. Risk: işlem başına özkaynağın %${N2.format((AYAR||{}).islem_basina_risk_yuzde||1)}'i, ATR tabanlı stop, iz süren stop, günlük zarar freni.</p><p>Gerçek parayı yöneten budur; diğer kartlar gölge portföylerdir.</p>`:`<p><b>Nasıl çalışır:</b> ${esc(m.bilgi.nasil)}</p><p><b>Nasıl kâr eder:</b> ${esc(m.bilgi.kar)}</p>`}
+    ${m.kod==='konsey'?`<p>Açık motorların oylarını zaman dilimlerinde birleştirir (${tfAgirlikMetni()}). Yalnız 4 saatlik trend yukarıyken, hisse BIST100'den güçlüyken ve endeks uygunken alım yapar. Risk: işlem başına özkaynağın %${N2.format((AYAR||{}).islem_basina_risk_yuzde||1)}'i, ATR tabanlı stop, iz süren stop, günlük zarar freni.</p><p>Gerçek parayı yöneten budur; diğer kartlar gölge portföylerdir.</p>`:`<p><b>Nasıl çalışır:</b> ${esc(m.bilgi.nasil)}</p><p><b>Nasıl kâr eder:</b> ${esc(m.bilgi.kar)}</p>`}
     ${m.kod!=='konsey' && AYAR && AYAR.aktif_motorlar && !AYAR.aktif_motorlar.includes(m.kod) ? `<div class="mut" style="font-size:12px;margin-top:6px"><b>Konsey'de kapalı</b> — yalnız gölge portföyde izleniyor (Ayarlar'dan açılabilir)</div>` : ''}
     ${m.agirlik!=null && (!AYAR || !AYAR.aktif_motorlar || AYAR.aktif_motorlar.includes(m.kod))?`<div class="mut" style="font-size:12px;margin-top:6px">Konsey'deki oy ağırlığı: <b style="color:var(--ink)">%${N2.format(m.agirlik)}</b></div><div class="wbar"><i style="width:${Math.min(100,m.agirlik*2)}%"></i></div>`:''}
     <div class="stats"><div>Getiri<b>${yuzde(s.toplam_yuzde)}</b></div><div>İsabet<b>${s.isabet==null?'—':'%'+N2.format(s.isabet)}</b></div><div>Kâr faktörü<b>${s.kar_faktoru==null?'—':N2.format(s.kar_faktoru)}</b></div><div>Maks. düşüş<b>%${N2.format(Math.abs(s.max_dusus))}</b></div><div>Sharpe<b>${s.sharpe==null?'—':N2.format(s.sharpe)}</b></div><div>İşlem<b>${s.islem}</b></div></div></div>`;}).join('');
+  tfCiz();
   $('#arastirma').innerHTML=`<b>Piyasadaki al-sat motorları nasıl kâr eder?</b> Yönlü stratejiler iki aileye ayrılır: <b>trend takibi</b> (düşük isabet, kazananlar kaybedenlerden çok büyük — pozitif çarpıklık) ve <b>ortalamaya dönüş</b> (yüksek isabet, küçük kazançlar, nadir ama büyük kayıplar — negatif çarpıklık). Profesyonel masalar ikisini birlikte çalıştırır: biri yatay piyasada zarar ederken diğeri kazanır. <b>Piyasa yapıcılar ve HFT</b> ise yön tahmin etmez; alış-satış makasını ve milisaniyelik fiyat farklarını toplar — bu, ortak yerleşim (colocation) ve derinlik verisi ister, 15 dk gecikmeli veriyle mümkün değildir. Bu yüzden robot, perakende yatırımcının erişebildiği iki aileyi ve asıl kâr kaynağı olan <b>risk yönetimini</b> (volatiliteye göre lot, ATR stop, iz süren stop) birleştirir.`;
+}
+
+function tfCiz(){
+  const Z=PANEL.zaman_dilimleri||[], e=PANEL.egri||{};
+  if(!Z.length){ $('#tfKart').style.display='none'; return; }
+  $('#tfKart').style.display='';
+  const seriler=[{ad:'Konsey (gerçek)',renk:'--s1',n:e.konsey||[]}].concat(Z.map(z=>({ad:TF_UZUN[z.kod]||z.kod,renk:TF_RENK[z.kod]||'--s7',n:e['tf_'+z.kod]||[],ince:true})));
+  if(e.endeks&&e.endeks.length) seriler.push({ad:'BIST100',renk:'--bench',n:e.endeks,ince:true,kesik:true});
+  $('#tfLegend').innerHTML=seriler.map(s=>`<span><i style="background:${css(s.renk)}"></i>${s.ad}</span>`).join('');
+  cizgi($('#tfEgri'), seriler, {h:260, taban:PANEL.ozet.sermaye});
+  $('#tfTablo').innerHTML=`<table><thead><tr><th class="l">Zaman dilimi</th><th>Konsey'deki ağırlık</th><th>Başlangıç ağırlığı</th><th>Getiri</th><th>İşlem</th><th>İsabet</th><th class="opt">Komisyon ₺</th><th class="opt">Açık</th></tr></thead><tbody>${Z.map(z=>{const s=z.ist||{}; return `<tr><td class="l"><i class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:${css(TF_RENK[z.kod]||'--s7')}"></i><b>${TF_UZUN[z.kod]||z.kod}</b></td><td class="num"><b>%${N2.format(z.agirlik)}</b></td><td class="num mut">%${N2.format(z.onsel)}</td><td>${yuzde(s.toplam_yuzde)}</td><td class="num">${s.islem??'—'}</td><td class="num">${s.isabet==null?'—':'%'+N2.format(s.isabet)}</td><td class="num opt">${s.komisyon==null?'—':TL.format(s.komisyon)}</td><td class="num opt">${z.acik||0}</td></tr>`;}).join('')}</tbody></table>`;
 }
 
 function evrenBilgi(){
@@ -648,7 +705,28 @@ function evrenBilgi(){
   if(!e || e.mod!=='tum' || !e.izinli) return 'Liste ilk veri güncellemesinde KAP ve TradingView\'dan oluşturulur, her gün yenilenir.';
   return `${e.tarih}: Yıldız/Ana/Alt pazarda ${e.izinli} pay (YİP'teki ${e.yip} pay hariç) · hacim şartını ${e.uygun} pay geçti · en likit ${e.sayi} izleniyor`;
 }
+function ayarCizStatik(){
+  const a=AYAR||{}, o=(PANEL&&PANEL.ozet)||{}, Z=(PANEL&&PANEL.zaman_dilimleri)||[];
+  const url=AYAR_EK.sifirla_url||'#';
+  const k=PANEL&&PANEL.koruma||{};
+  $('#ayarForm').innerHTML=`
+  <div class="card" style="margin-bottom:12px"><div class="hd"><h3>Sermaye</h3><span class="sub">tek girdiniz budur; robot siz sıfırlayana kadar bu parayla işlem yapar</span></div><div class="bd">
+    <p style="margin:0 0 8px">Başlangıç sermayesi <b class="num">${tl(o.sermaye)}</b> · başlangıç <b>${esc(o.baslangic||'—')}</b> · şu anki varlık <b class="num">${tl(o.ozkaynak)}</b></p>
+    <p style="margin:0 0 10px">Komisyon: her alışta ve her satışta işlem tutarının <b>binde 2</b>'si (sabit, değişmez).</p>
+    <a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Sermayeyi belirle / sıfırdan başlat</a>
+    <div class="note" style="margin-top:10px">Açılan GitHub sayfasında <b>Run workflow</b> → sermayeyi yazın → onay kutusuna <b>EVET</b> yazın → <b>Run workflow</b>. Robot birkaç dakika içinde o sermayeyle sıfırdan başlar ve bu sayfa kendiliğinden güncellenir. İsterseniz bunu Claude'a yazarak da yaptırabilirsiniz.</div>
+  </div></div>
+  <div class="card" style="margin-bottom:12px"><div class="hd"><h3>Robot nasıl çalışıyor</h3></div><div class="bd" style="line-height:1.55">
+    <p style="margin:0 0 8px"><b>Kendi kendine:</b> GitHub'ın sunucusunda her iş günü 09:40–18:40 arası çalışır; bilgisayarınızın ya da telefonunuzun açık olması gerekmez. Her 5 dakikada bir tüm hisselerin yeni barlarını indirir, kararlarını verir, bu sayfayı günceller. Veri Yahoo ve TradingView'den ~15 dakika gecikmelidir; robot her barı sırayla işlediği için gecikme kararları değiştirmez.</p>
+    <p style="margin:0 0 8px"><b>Hisseler:</b> Yakın İzleme Pazarı hariç tüm BIST paylarından en likit ${(DURUM&&DURUM.evren&&DURUM.evren.sayi)||150} tanesi indirilir; her gün o günkü (geçmiş 20 gün hacmine göre) en likit ${(DURUM&&DURUM.evren&&DURUM.evren.dinamik)||120} tanesinde işlem yapılabilir.</p>
+    <p style="margin:0 0 8px"><b>Zaman dilimleri:</b> emirler 5 dakikalık barların açılışında gerçekleşir, stoplar 5 dakikada bir izlenir. Kararlar ${Z.map(z=>TF_UZUN[z.kod]).join(', ')} oylarının ağırlıklı toplamıdır; ağırlıklar her gün, o zaman diliminin tek başına ne kadar kazandırdığına göre yeniden hesaplanır (Motorlar sekmesindeki “Zaman dilimi yarışı”).</p>
+    <p style="margin:0 0 8px"><b>Risk:</b> işlem başına en fazla özkaynağın %${N2.format(a.islem_basina_risk_yuzde||1)}'i riske edilir (ATR'ye göre lot), tek hissede en fazla %${N0.format(a.max_pozisyon_yuzde||20)}, aynı anda en fazla ${a.max_acik_pozisyon||5} hisse; ATR'nin ${N2.format(a.stop_atr_kat||2)} katı ilk stop, ${N2.format(a.iz_suren_atr_kat||3)} katı iz süren stop, ${N2.format(a.basabas_atr_kat||1.5)} ATR kârda stop başabaşa çekilir; gün içinde %${N2.format(a.gunluk_zarar_limiti_yuzde||3)} zarar olursa o gün yeni alım yapılmaz.</p>
+    <p style="margin:0"><b>Korumalar</b> ${a.korumalar?'açık':'kapalı'}: 24 saatte ${a.koruma_stop_sayi||3} zararlı stop olursa ${a.koruma_stop_bekle_saat||4} saat alım molası; son ${a.koruma_dd_gun||10} günün zirvesinden %${N2.format(a.koruma_dd_yuzde||8)} düşüşte o gün alım yok; bir hisseden çıkınca ${a.koruma_bekleme_saat||2} saat o hisseye girmez; bir hissede 10 günde toplam %${N2.format(Math.abs(a.koruma_dusuk_kar_yuzde||4))} zarar edilirse 5 gün o hisse kilitlenir; ${a.durgun_gun||8} işlem günü kıpırdamayan pozisyon satılır.${k.engel?` <span class="neg">Şu an: ${esc(k.engel)}.</span>`:''}${(k.kilitli||[]).length?` Beklemedeki hisseler: ${k.kilitli.map(esc).join(', ')}.`:''}</p>
+  </div></div>`;
+}
+
 function ayarCiz(){
+  if(STATIK) return ayarCizStatik();
   const a=AYAR; if(!a) return;
   const num=(k,l,h,step='any')=>`<div class="f"><label for="a_${k}">${l}</label><input type="number" step="${step}" id="a_${k}" value="${a[k]}">${h?`<div class="h">${h}</div>`:''}</div>`;
   const chk=(k,l)=>`<label class="chk"><input type="checkbox" id="a_${k}" ${a[k]?'checked':''}> ${l}</label>`;
@@ -743,12 +821,19 @@ function stripCiz(){
   let m=d.mesaj||'';
   if(MOD==='simulasyon' && PANEL && PANEL.bilgi && !d.is){ const b=PANEL.bilgi; m=`Simülasyon: ${b.calisma} tarihinde, ${b.hisse} hisse, ${b.gun} gün${b.ilk15?` (15dk verisi ${b.ilk15}'den itibaren)`:''} · kaynak ${b.kaynak||'?'}${PANEL.ayar_ozet?` · sermaye ${tl(PANEL.ayar_ozet.baslangic_sermayesi)}, komisyon binde ${N2.format(PANEL.ayar_ozet.komisyon_binde)}${PANEL.ayar_ozet.bsmv_dahil?' + BSMV':''}`:''}`; }
   if(MOD==='canli' && d.canli_var && !d.is){ m=(d.canli_aktif?'● Robot çalışıyor. ':'❚❚ Duraklatıldı. ')+(d.mesaj||'') + (d.son_guncelleme?` · son güncelleme ${d.son_guncelleme}`:''); }
+  if(STATIK){
+    const dk=d.zaman? Math.round((Date.now()/1000-d.zaman)/60) : null;
+    m=(d.calisiyor?'● Robot bulutta çalışıyor. ':'◐ Robot seans dışında bekliyor. ')+(d.mesaj||'')+(dk!=null?` · sayfa verisi ${dk<1?'şimdi':dk+' dk önce'} yazıldı`:'');
+    if(d.seans && dk!=null && dk>25) m='⚠ Robot '+dk+' dakikadır güncelleme yazmadı (GitHub zamanlayıcısı gecikmiş olabilir; kaldığı yerden devam eder). '+m;
+    if(!d.calisiyor && d.sonraki) m+=' · '+d.sonraki;
+  }
   if(d.evren && d.evren.mod==='tum' && d.evren.izinli) m+=` · ${d.evren.sayi} hisse (YİP hariç)`;
   if(d.basarisiz && d.basarisiz.length) m+=` · veri alınamayan: ${d.basarisiz.length > 8 ? d.basarisiz.length+' hisse' : d.basarisiz.join(', ')}`;
   $('#mesaj').textContent=m;
   const p=$('#prog'); if(d.is==='simulasyon'){ p.style.display='inline-block'; p.querySelector('i').style.width=Math.round(100*d.ilerleme)+'%'; } else p.style.display='none';
   let b='';
-  if(MOD==='canli' && d.canli_var){ b += `<button class="btn ghost" id="b_gun">Şimdi güncelle</button> `; b += d.canli_aktif? `<button class="btn" id="b_dur">Duraklat</button>`:`<button class="btn primary" id="b_dev">Devam et</button>`; }
+  if(STATIK){ b=`<a class="btn ghost" href="${esc(d.sifirla_url||AYAR_EK.sifirla_url||'#')}" target="_blank" rel="noopener">Sermayeyi belirle / sıfırla</a>`; }
+  else if(MOD==='canli' && d.canli_var){ b += `<button class="btn ghost" id="b_gun">Şimdi güncelle</button> `; b += d.canli_aktif? `<button class="btn" id="b_dur">Duraklat</button>`:`<button class="btn primary" id="b_dev">Devam et</button>`; }
   if(MOD==='simulasyon' && d.sim_var){ b += `<button class="btn" id="b_sim" ${d.is==='simulasyon'?'disabled':''}>Simülasyonu yeniden çalıştır</button>`; }
   const sb=$('#stripBtns'); if(sb.dataset.h!==b){ sb.innerHTML=b; sb.dataset.h=b;
     const on=(id,f)=>{const e=$(id); if(e) e.onclick=f;};
@@ -773,7 +858,7 @@ async function yenile(){
     const anahtar = MOD+':'+DURUM.surum;
     if(anahtar!==SON_SURUM){ PANEL = await api('/api/panel?mod='+MOD); SON_SURUM=anahtar; hepsiniCiz(); }
     stripCiz();
-  }catch(e){ $('#mesaj').textContent='Robot programına ulaşılamıyor. (Bilgisayarda BASLAT.bat penceresi, telefonda uygulama açık mı?)'; }
+  }catch(e){ $('#mesaj').textContent= STATIK? 'Bulut verisi alınamadı — internet bağlantınızı kontrol edin; sayfa kendiliğinden yeniden dener.' : 'Robot programına ulaşılamıyor. (Bilgisayarda BASLAT.bat penceresi, telefonda uygulama açık mı?)'; }
 }
 
 function modAyarla(m){ MOD=m; localStorage.setItem('mod',m); $$('#modSec button').forEach(b=>b.classList.toggle('on',b.dataset.mod===m)); SON_SURUM=-1; }
@@ -784,11 +869,18 @@ $$('#kzTur button').forEach(b=>b.onclick=()=>{ KZ_TUR=b.dataset.t; localStorage.
 $('#takipEkle').onclick=()=>{ const k=$('#takipKod').value.trim().toUpperCase(); if(k){ takipIslem({ekle:k}); $('#takipKod').value=''; } };
 $('#takipKod').onkeydown=ev=>{ if(ev.key==='Enter') $('#takipEkle').click(); };
 $('#fiyatAra').oninput=fiyatCiz; $('#fiyatSira').onchange=fiyatCiz;
-setInterval(()=>{ if($('#p-fiyat').classList.contains('on')) fiyatYukle(true); }, 30000);
+setInterval(()=>{ if($('#p-fiyat').classList.contains('on')) fiyatYukle(true); }, STATIK? 90000 : 30000);
 $('#islemAra').oninput=islemlerCiz; $('#islemYon').onchange=islemlerCiz;
 $('#tema').onclick=()=>{ const t=document.documentElement.dataset.theme==='dark'?'light':'dark'; document.documentElement.dataset.theme=t; localStorage.setItem('tema',t); hepsiniCiz(); };
 let rz; addEventListener('resize',()=>{clearTimeout(rz); rz=setTimeout(hepsiniCiz,200);});
-modAyarla(MOD); yenile(); setInterval(yenile, 5000);
+if(STATIK){
+  MOD='canli'; $('#modSec').style.display='none';
+  const ab=$$('#tabs button').find(b=>b.dataset.p==='ayar'); if(ab) ab.textContent='Robot';
+  $('#altBaslik').textContent='Bulutta kendi kendine çalışan sanal al-sat · 5 dk\'dan günlüğe';
+  $('#fiyatBaslik').textContent='Tüm BIST hisseleri';
+  $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
+}
+modAyarla(MOD); yenile(); setInterval(yenile, STATIK? 60000 : 5000);
 </script>
 </body>
 </html>

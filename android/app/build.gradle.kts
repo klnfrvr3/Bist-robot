@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("com.chaquo.python")
 }
 
 val calismaNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
@@ -14,10 +13,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = calismaNo
-        versionName = "1.0.$calismaNo"
-        ndk {
-            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
-        }
+        versionName = "2.0.$calismaNo"
     }
 
     // Sabit imza anahtarı: yeni sürümler eskisinin üzerine (veriler silinmeden) kurulabilsin.
@@ -48,11 +44,5 @@ android {
     lint {
         checkReleaseBuilds = false
         abortOnError = false
-    }
-}
-
-chaquopy {
-    defaultConfig {
-        version = "3.12"
     }
 }

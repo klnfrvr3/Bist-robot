@@ -1,0 +1,417 @@
+# -*- coding: utf-8 -*-
+"""Bulut robotu: GitHub Actions'ta seans boyunca kendi kendine çalışır.
+
+Her döngüde (5 dakikada bir) tüm hisselerin yeni 5 dk barlarını indirir, kapanmış barları sırayla işler
+(alım-satım kararları, stoplar, korumalar) ve durumu GitHub Pages sitesine (gh-pages dalı) yazar.
+Telefondan ve bilgisayardan aynı adres açılır; herkes aynı veriyi görür.
+
+Durum dosyası  : <site>/veri/durum_tam.json.gz  (tek doğru kaynak; robot buradan devam eder)
+Panel verisi   : <site>/veri/panel.json, durum.json, fiyatlar.json, ayarlar.json
+Komut          : 'komut' dalındaki komut.json (sermaye belirleme / sıfırlama). Robot her döngüde bakar.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+from collections import deque
+from datetime import datetime
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, KOK)
+
+from robot import ayarlar as A  # noqa: E402
+from robot.evren import evren_olustur, tv_fiyatlar  # noqa: E402
+from robot.konsey import Konsey, TF_AD  # noqa: E402
+from robot.rapor import panel_verisi  # noqa: E402
+from robot.veri import TZ, VeriYoneticisi, dakika, yerel  # noqa: E402
+
+SURUM = "2.0"
+REPO = os.environ.get("GITHUB_REPOSITORY", "klnfrvr3/Bist-robot")
+SIFIRLA_URL = "https://github.com/%s/actions/workflows/sifirla.yml" % REPO
+EVREN_HISSE = 150            # indirilen en likit hisse sayısı (YİP hariç)
+DINAMIK = 120                # robotun o gün işlem yapabildiği en likit hisse sayısı
+BULUT_AYAR = {"evren": "liste", "dinamik_evren": DINAMIK}
+ISINMA_GUN = 45              # gölge portföyler başlangıçtan bu kadar gün önceden ısınır
+YAYIN_ARALIK = 540           # sn: GitHub Pages saatte ~10 yayın sınırı için
+DONGU = 300                  # sn: 5 dk
+
+
+def simdi_tr():
+    return datetime.now(TZ)
+
+
+class Bulut:
+    def __init__(self, site, onbellek, sure_sn):
+        self.site = site
+        self.veri_dir = os.path.join(site, "veri")
+        os.makedirs(self.veri_dir, exist_ok=True)
+        self.onbellek = onbellek
+        os.makedirs(onbellek, exist_ok=True)
+        self.bitis = time.time() + sure_sn
+        self.basla = time.time()
+        self.loglar = deque(maxlen=400)
+        self.k = None
+        self.ayar = None
+        self.durum = {}
+        self.son_yayin = 0.0
+        self.yeni_islem = False
+        self.vy = VeriYoneticisi(os.path.join(onbellek, "veri"), "yahoo", log=self.log, isci=8)
+        self.evren = None
+        self.fiyat = {}
+        self.fiyat_zaman = None
+        self.ilk_guncelleme = True
+        self.son_bar_T = None
+        self.son_bar_degisim = time.time()
+        self.hata_say = 0
+
+    # ------------------------------------------------------------ yardımcılar
+    def log(self, m):
+        satir = "%s  %s" % (simdi_tr().strftime("%d.%m %H:%M:%S"), m)
+        self.loglar.append(satir)
+        print(satir, flush=True)
+
+    def _yaz(self, ad, veri):
+        yol = os.path.join(self.veri_dir, ad)
+        with open(yol + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(yol + ".tmp", yol)
+
+    # ------------------------------------------------------------ durum
+    def durum_oku(self):
+        yol = os.path.join(self.veri_dir, "durum_tam.json.gz")
+        if not os.path.exists(yol):
+            return False
+        with gzip.open(yol, "rt", encoding="utf-8") as f:
+            d = json.load(f)
+        self.durum = d.get("meta") or {}
+        # strateji ayarları her zaman programın güncel varsayılanlarıdır; kullanıcıdan gelen tek girdi sermayedir
+        sermaye = float((d.get("ayar") or {}).get("baslangic_sermayesi") or 5000.0)
+        self.ayar = A.dogrula(dict(A.VARSAYILAN, baslangic_sermayesi=sermaye, **BULUT_AYAR))
+        self.k = Konsey.from_dict(d["konsey"], self.ayar)
+        for x in (d.get("loglar") or [])[-300:]:
+            self.loglar.append(x)
+        self.log("Durum yüklendi: sermaye %.2f TL, başlangıç %s, son bar %s." % (
+            self.k.portfoyler["konsey"].sermaye, self._t(self.k.islem_bas_T), self._t(self.k.son_T)))
+        return True
+
+    def _budama(self):
+        """Gölge portföylerin geçmişini sınırla (gerçek portföyün kayıtlarına dokunulmaz)."""
+        sinir = time.time() - 400 * 86400
+        for ad, p in self.k.portfoyler.items():
+            if ad == "konsey":
+                continue
+            if len(p.islemler) > 4000:
+                p.islemler = p.islemler[-4000:]
+            p.noktalar = [x for x in p.noktalar if x[0] >= sinir]
+
+    def durum_yaz(self):
+        self._budama()
+        d = {"surum": SURUM, "meta": self.durum, "ayar": self.ayar, "konsey": self.k.to_dict(),
+             "loglar": list(self.loglar)[-300:]}
+        yol = os.path.join(self.veri_dir, "durum_tam.json.gz")
+        with gzip.open(yol + ".tmp", "wt", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(yol + ".tmp", yol)
+
+    @staticmethod
+    def _t(T):
+        return yerel(T).strftime("%d.%m.%Y %H:%M") if T else "-"
+
+    # ------------------------------------------------------------ komut
+    def komut_oku(self):
+        try:
+            subprocess.run(["git", "-C", KOK, "fetch", "-q", "--depth=1", "origin",
+                            "+refs/heads/komut:refs/remotes/origin/komut"], check=True, timeout=60,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            out = subprocess.run(["git", "-C", KOK, "show", "origin/komut:komut.json"], check=True, timeout=30,
+                                 capture_output=True).stdout.decode("utf-8")
+            return json.loads(out)
+        except Exception:
+            return None
+
+    def komut_uygula(self):
+        km = self.komut_oku()
+        if not km or str(km.get("id")) == str(self.durum.get("komut_id")):
+            return False
+        try:
+            sermaye = float(str(km.get("sermaye")).replace(",", "."))
+        except (TypeError, ValueError):
+            self.log("UYARI geçersiz sermaye komutu: %s" % km)
+            self.durum["komut_id"] = km.get("id")
+            return False
+        bas = km.get("baslangic") or ""
+        try:
+            bas_T = datetime.fromisoformat(bas).replace(tzinfo=TZ).timestamp() if bas else float(km.get("zaman") or time.time())
+        except ValueError:
+            bas_T = time.time()
+        self.log("KOMUT: sermaye %.2f TL ile sıfırdan başlatılıyor (başlangıç %s)." % (sermaye, self._t(bas_T)))
+        self.sifirla(sermaye, bas_T)
+        self.durum["komut_id"] = km.get("id")
+        return True
+
+    # ------------------------------------------------------------ veri
+    def semboller(self):
+        if self.evren is None or self.evren.get("tarih") != simdi_tr().strftime("%Y-%m-%d"):
+            try:
+                self.evren = evren_olustur(self.onbellek, EVREN_HISSE, float(self.ayar["min_gunluk_hacim_tl"]),
+                                           log=self.log)
+            except Exception as e:
+                self.log("UYARI hisse evreni: %s" % e)
+        liste = list((self.evren or {}).get("hisseler") or self.ayar["hisseler"])
+        if self.k is not None:
+            for p in self.k.portfoyler.values():
+                for s in list(p.poz) + list(p.bekleyen):
+                    if s not in liste:
+                        liste.append(s)
+        return liste
+
+    def veri_guncelle(self, tam_araliklar=False):
+        syms = self.semboller()
+        hepsi = syms + [self.ayar["endeks"]]
+        self.vy.birak(hepsi)
+        t0 = time.time()
+        if self.ilk_guncelleme:
+            eksik = self.vy.onbellek_yukle(hepsi)
+            self.log("Önbellekten %d hisse yüklendi, %d eksik; Yahoo'dan güncelleniyor." % (len(hepsi) - len(eksik), len(eksik)))
+            basarisiz = self.vy.guncelle(hepsi, araliklar=("5m", "1h"))
+            self.ilk_guncelleme = False
+        else:
+            basarisiz = self.vy.guncelle(hepsi, araliklar=("5m",))
+        self.durum["basarisiz"] = basarisiz
+        self.durum["veri_sure_sn"] = round(time.time() - t0, 1)
+        simdi = time.time()
+        seriler = {}
+        for s in syms:
+            if s in self.vy.ham:
+                sr = self.vy.seriler(s, simdi)
+                if sr and len(sr["1h"]) > 0:
+                    seriler[s] = sr
+        endeks = self.vy.seriler(self.ayar["endeks"], simdi) if self.ayar["endeks"] in self.vy.ham else None
+        return seriler, endeks
+
+    def fiyat_guncelle(self):
+        try:
+            self.fiyat = tv_fiyatlar()
+            self.fiyat_zaman = time.time()
+        except Exception as e:
+            self.log("UYARI fiyat taraması: %s" % e)
+
+    # ------------------------------------------------------------ robot
+    def sifirla(self, sermaye, bas_T):
+        self.ayar = A.dogrula(dict(A.VARSAYILAN, baslangic_sermayesi=sermaye, **BULUT_AYAR))
+        seriler, endeks = self.veri_guncelle()
+        k = Konsey(self.ayar)
+        k.hazirla(seriler, endeks)
+        k.son_T = bas_T - ISINMA_GUN * 86400
+        k.islem_bas_T = bas_T
+        t0 = time.time()
+        k.calistir(T_son=k.ortak_son_T(tolerans=600))
+        k.skorlari_tazele()
+        self.k = k
+        p = k.portfoyler["konsey"]
+        self.log("Robot hazır (%.0f sn): gölgeler %d gün önceden ısındı; başlangıçtan beri %d işlem, varlık %.2f TL." % (
+            time.time() - t0, ISINMA_GUN, len(p.islemler), p.ozkaynak()))
+        for x in p.islemler:
+            self._islem_log(x)
+        self.durum.update({"baslangic": self._t(bas_T), "sifirlama": self._t(time.time())})
+        self.yeni_islem = True
+
+    def _islem_log(self, x):
+        self.log("İŞLEM %s %s %d adet @ %.2f (%s)%s" % (
+            x["yon"], x["sembol"], x["adet"], x["fiyat"], x["sebep"],
+            ("  K/Z %+.2f TL" % x["kz"]) if "kz" in x else ""))
+
+    def adim(self):
+        seriler, endeks = self.veri_guncelle()
+        if not seriler:
+            self.log("UYARI veri alınamadı.")
+            return 0
+        k = self.k
+        k.ayar = self.ayar
+        k.hazirla(seriler, endeks, son_bar=900)
+        k.bolunmeleri_uygula({s: self.vy.bolunmeler(s) for s in seriler})
+        onceki = len(k.portfoyler["konsey"].islemler)
+        n = k.calistir(T_son=k.ortak_son_T(tolerans=600))
+        k.skorlari_tazele()
+        yeni = k.portfoyler["konsey"].islemler[onceki:]
+        for x in yeni:
+            self._islem_log(x)
+        if yeni:
+            self.yeni_islem = True
+        if k.son_T != self.son_bar_T:
+            self.son_bar_T = k.son_T
+            self.son_bar_degisim = time.time()
+        self.durum["son_guncelleme"] = simdi_tr().strftime("%d.%m.%Y %H:%M:%S")
+        self.durum["mesaj"] = "%d yeni bar adımı işlendi · son bar %s" % (n, self._t(k.son_T))
+        return n
+
+    # ------------------------------------------------------------ yayın
+    def _fiyat_listesi(self):
+        k = self.k
+        p = k.portfoyler["konsey"]
+        izlenen = set(self.semboller())
+        out = []
+        for kod, f in self.fiyat.items():
+            sk = k.son_skorlar.get(kod) or {}
+            out.append({"kod": kod, "fiyat": f["fiyat"], "degisim": f["degisim"], "dusuk": f["dusuk"],
+                        "yuksek": f["yuksek"], "hacim_tl": f["hacim_tl"], "ad": f["ad"],
+                        "robot_izliyor": kod in izlenen, "robot_pozisyon": kod in p.poz,
+                        "skor": None if sk.get("konsey") is None else round(sk["konsey"], 3)})
+        out.sort(key=lambda r: -(r["hacim_tl"] or 0))
+        e = self.evren or {}
+        endeks = self.fiyat.get("XU100")
+        return {"hepsi": out, "endeks": {"fiyat": endeks["fiyat"], "degisim": endeks["degisim"]} if endeks else None,
+                "yip": e.get("yip") or [], "saat": yerel(self.fiyat_zaman).strftime("%d.%m %H:%M") if self.fiyat_zaman else None,
+                "kaynak": "TradingView (15 dk gecikmeli)"}
+
+    def yayinla(self, zorla=False, son=False):
+        if not zorla and not son:
+            gecen = time.time() - self.son_yayin
+            if gecen < (300 if self.yeni_islem else YAYIN_ARALIK):
+                return False
+        k = self.k
+        if k is None:
+            return False
+        self.durum_yaz()
+        sur = int(self.durum.get("surum") or 0) + 1
+        self.durum["surum"] = sur
+        pv = panel_verisi(k, self.ayar, "canli")
+        pv["aktif"] = True
+        self._yaz("panel.json", pv)
+        self._yaz("fiyatlar.json", self._fiyat_listesi())
+        self._yaz("ayarlar.json", {"ayar": self.ayar, "sabit": A.SABIT, "sifirla_url": SIFIRLA_URL,
+                                   "tf_ad": TF_AD, "program_surum": SURUM})
+        e = self.evren or {}
+        tr = simdi_tr()
+        seans = tr.weekday() < 5 and 9 * 60 + 40 <= tr.hour * 60 + tr.minute <= 18 * 60 + 30
+        self._yaz("durum.json", {
+            "surum": sur, "saat": tr.strftime("%d.%m.%Y %H:%M:%S"), "zaman": time.time(),
+            "son_guncelleme": self.durum.get("son_guncelleme"), "mesaj": self.durum.get("mesaj"),
+            "seans": seans, "calisiyor": not son, "basarisiz": self.durum.get("basarisiz") or [],
+            "baslangic": self.durum.get("baslangic"), "program_surum": SURUM, "bulut": True,
+            "sonraki": None if not son else "Sonraki seansın açılışında (09:40) otomatik başlar",
+            "evren": {"mod": "tum", "sayi": len(e.get("hisseler") or []), "dinamik": DINAMIK, "izinli": e.get("izinli_sayi"),
+                      "yip": e.get("yip_sayi"), "uygun": e.get("uygun_sayi"), "tarih": e.get("tarih"),
+                      "kaynak": e.get("kaynak")},
+            "loglar": list(self.loglar)[-120:], "sifirla_url": SIFIRLA_URL,
+        })
+        self.durum_yaz()
+        panel = os.path.join(KOK, "robot", "panel.html")
+        shutil.copyfile(panel, os.path.join(self.site, "index.html"))
+        with open(os.path.join(self.site, ".nojekyll"), "w") as f:
+            f.write("")
+        ok = self._git_gonder("Robot durumu %s" % tr.strftime("%d.%m.%Y %H:%M"))
+        if ok:
+            self.son_yayin = time.time()
+            self.yeni_islem = False
+        return ok
+
+    def _git_gonder(self, mesaj):
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if os.environ.get("BULUT_YAYIN") != "1" or not token:
+            self.log("(yerel deneme: yayın atlandı)")
+            return True
+        url = "https://x-access-token:%s@github.com/%s.git" % (token, REPO)
+        g = os.path.join(self.site, ".git")
+        if os.path.isdir(g):
+            shutil.rmtree(g)
+        komutlar = [["git", "init", "-q", "-b", "gh-pages"], ["git", "config", "user.name", "BIST Konsey Robotu"],
+                    ["git", "config", "user.email", "actions@github.com"], ["git", "add", "-A"],
+                    ["git", "commit", "-q", "-m", mesaj], ["git", "push", "-q", "-f", url, "gh-pages"]]
+        for deneme in range(3):
+            try:
+                for c in komutlar if deneme == 0 else komutlar[-1:]:
+                    subprocess.run(c, cwd=self.site, check=True, timeout=120, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.PIPE)
+                return True
+            except subprocess.CalledProcessError as e:
+                hata = (e.stderr or b"").decode("utf-8", "ignore").replace(token, "***")
+                self.log("UYARI yayın başarısız (%d): %s" % (deneme + 1, hata[:200]))
+                time.sleep(10)
+            except Exception as e:
+                self.log("UYARI yayın başarısız (%d): %s" % (deneme + 1, e))
+                time.sleep(10)
+        return False
+
+    # ------------------------------------------------------------ ana döngü
+    def calistir(self):
+        tr = simdi_tr()
+        self.log("Bulut robotu başladı (sürüm %s, çalışma süresi en fazla %d dk)." % (
+            SURUM, (self.bitis - time.time()) / 60))
+        var = self.durum_oku()
+        if not self.komut_uygula() and not var:
+            self.log("Durum yok, komut yok: 5.000 TL ile şimdi başlatılıyor.")
+            self.sifirla(5000.0, time.time())
+        self.fiyat_guncelle()
+        if var:
+            self.adim()
+        self.yayinla(zorla=True)
+        is_gunu = tr.weekday() < 5
+        while True:
+            tr = simdi_tr()
+            dk = tr.hour * 60 + tr.minute
+            kalan = self.bitis - time.time()
+            if not is_gunu or dk >= 18 * 60 + 35:
+                self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
+                break
+            if kalan < DONGU + 120:
+                self.log("Bu çalışmanın süresi doldu; bir sonraki çalışma devralacak.")
+                self.sonrakini_baslat()
+                break
+            # günün ilk barı yoksa ve öğleden sonra olduysa (bayram/tatil) çık
+            if dk >= 12 * 60 and time.time() - self.son_bar_degisim > 150 * 60:
+                self.log("Uzun süredir yeni bar yok (tatil olabilir); robot bekleme moduna geçiyor.")
+                break
+            bekle = DONGU - (time.time() % DONGU) + 25     # 5 dk sınırının 25 sn sonrası
+            if dk < 10 * 60 + 15:                          # ilk 5 dk barı ~10:15'te yayımlanır (15 dk gecikme)
+                bekle = max(bekle, (10 * 60 + 15 - dk) * 60)
+            time.sleep(min(bekle, max(5, kalan - 60)))
+            try:
+                self.komut_uygula()
+                self.adim()
+                if time.time() - (self.fiyat_zaman or 0) > 240:
+                    self.fiyat_guncelle()
+                self.yayinla()
+                self.hata_say = 0
+            except Exception as e:
+                self.hata_say += 1
+                self.log("HATA döngü: %s\n%s" % (e, traceback.format_exc()[-800:]))
+                if self.hata_say >= 6:
+                    break
+        try:
+            self.adim()
+        except Exception as e:
+            self.log("HATA son adım: %s" % e)
+        self.fiyat_guncelle()
+        self.yayinla(son=True)
+
+    def sonrakini_baslat(self):
+        if os.environ.get("BULUT_YAYIN") != "1":
+            return
+        try:
+            subprocess.run(["gh", "workflow", "run", "robot.yml", "-R", REPO], check=True, timeout=60,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            self.log("Devam çalışması sıraya alındı.")
+        except Exception as e:
+            self.log("UYARI devam çalışması başlatılamadı: %s" % e)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--site", default=os.path.join(KOK, "site"))
+    ap.add_argument("--onbellek", default=os.path.join(KOK, "onbellek"))
+    ap.add_argument("--sure", type=float, default=340, help="dakika")
+    a = ap.parse_args()
+    b = Bulut(a.site, a.onbellek, a.sure * 60)
+    b.calistir()
+
+
+if __name__ == "__main__":
+    main()

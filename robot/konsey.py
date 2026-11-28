@@ -314,7 +314,7 @@ class Konsey:
             self.agirlik_gecmis = self.agirlik_gecmis[-800:]
 
     def _tf_agirlik_guncelle(self, T):
-        """Zaman dilimi ağırlıkları: yarısı başlangıç ağırlığı, yarısı son N günde kazandırana göre.
+        """Zaman dilimi ağırlıkları: (1-pay) başlangıç ağırlığı, pay kadarı son N günde kazandırana göre.
         Yarışa yalnız en az N işlem günüdür verisi olan zaman dilimleri girer."""
         onsel = self._tf_onsel()
         if not self.ayar.get("tf_adaptif", True) or not self.tf_golge:
@@ -336,7 +336,8 @@ class Konsey:
         ex = {tf: math.exp((p - mx) / tau) for tf, p in perf.items()}
         top = sum(ex.values())
         havuz = sum(onsel[tf] for tf in uygun)
-        self.tf_agirlik = {tf: (0.5 * onsel[tf] + 0.5 * havuz * ex[tf] / top) if tf in perf else onsel[tf]
+        pay = min(max(float(self.ayar.get("tf_adaptif_pay", 0.5)), 0.0), 1.0)
+        self.tf_agirlik = {tf: ((1 - pay) * onsel[tf] + pay * havuz * ex[tf] / top) if tf in perf else onsel[tf]
                            for tf in self.oy_tfler}
         self.tf_agirlik_gecmis.append([self.gun, {tf: round(w, 4) for tf, w in self.tf_agirlik.items()}])
         if len(self.tf_agirlik_gecmis) > 800:

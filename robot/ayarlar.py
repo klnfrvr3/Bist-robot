@@ -34,6 +34,7 @@ VARSAYILAN = {
     "taban_tf": "5m",                  # emirler bu barın açılışında gerçekleşir, stoplar bu barda izlenir
     "tf_adaptif": True,
     "tf_pencere_gun": 20,
+    "tf_adaptif_pay": 0.5,             # ağırlığın ne kadarı son performansa göre değişsin (0-1)
     # Gerçek veriyle 2024-2026 testinde Ortalamaya Dönüş motoru üç yılın üçünde zarar etti: Konsey'de oy kullanmaz,
     # gölge portföyde izlenmeye devam eder.
     "aktif_motorlar": ["trend", "supertrend", "kirilim", "momentum"],

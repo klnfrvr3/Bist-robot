@@ -1,0 +1,62 @@
+name: Sermayeyi belirle ve robotu sıfırla
+
+# Panelden "Sermayeyi belirle / sıfırla" düğmesi buraya getirir. "Run workflow" deyip sermayeyi yazın,
+# onay kutusuna EVET yazın. Robot birkaç dakika içinde o sermayeyle sıfırdan başlar.
+on:
+  workflow_dispatch:
+    inputs:
+      sermaye:
+        description: "Başlangıç sermayesi (TL)"
+        required: true
+        default: "5000"
+      onay:
+        description: "Robotun tüm geçmişi silinip sıfırdan başlasın mı? Onaylamak için EVET yazın"
+        required: true
+        default: ""
+      baslangic:
+        description: "Başlangıç anı (boş bırakın = şimdi)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  komut:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Komutu yaz
+        env:
+          SERMAYE: ${{ inputs.sermaye }}
+          ONAY: ${{ inputs.onay }}
+          BAS: ${{ inputs.baslangic }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, time
+          onay = os.environ["ONAY"].strip().upper().replace("İ", "I")
+          if onay != "EVET":
+              print("Onay verilmedi (EVET yazılmalı); hiçbir şey değişmedi."); sys.exit(1)
+          s = os.environ["SERMAYE"].strip().replace(".", "").replace(",", ".") if re.search(r"\d\.\d{3}", os.environ["SERMAYE"]) else os.environ["SERMAYE"].strip().replace(",", ".")
+          try:
+              sermaye = float(s)
+          except ValueError:
+              print("Sermaye sayı olmalı: %r" % os.environ["SERMAYE"]); sys.exit(1)
+          if not 1000 <= sermaye <= 1e9:
+              print("Sermaye 1.000 TL ile 1 milyar TL arasında olmalı."); sys.exit(1)
+          bas = os.environ.get("BAS", "").strip()
+          if bas and not re.match(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2})?$", bas):
+              print("Başlangıç biçimi YYYY-AA-GG SS:DD olmalı"); sys.exit(1)
+          os.makedirs("k", exist_ok=True)
+          json.dump({"id": os.environ["GITHUB_RUN_ID"], "sermaye": sermaye, "baslangic": bas.replace(" ", "T"),
+                     "zaman": time.time()}, open("k/komut.json", "w"))
+          print("Komut: %.2f TL ile sıfırla" % sermaye)
+          PY
+          cd k && git init -q -b komut && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
+          git add -A && git commit -qm "Sıfırla: ${{ inputs.sermaye }} TL"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" komut
+
+      - name: Robotu hemen çalıştır
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run robot.yml -R "${{ github.repository }}" || true

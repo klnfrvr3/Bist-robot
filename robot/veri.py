@@ -380,7 +380,8 @@ def _hiz_siniri(aralik_sn=0.12):
         _son_istek[0] = time.time()
 
 
-SAKLA_GUN = {"1m": 35, "5m": 75, "15m": 62, "1h": 800}
+# Yahoo: 1 dk ~30 gün, 5 dk ~60 işlem günü (~85 takvim günü), 1 saat ~730 işlem günü (~3 yıl)
+SAKLA_GUN = {"1m": 40, "5m": 110, "15m": 110, "1h": 1150}
 
 
 def _aralik_sec(aralik, son_ts, simdi):

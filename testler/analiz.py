@@ -42,14 +42,22 @@ SON_T = ts(2026, 11, 25, 18, 10)
 PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 10, 30)}
 
 ESKI_TF = {"15m": 0.15, "1h": 0.25, "2h": 0.25, "4h": 0.35}
+ESKI_GUN = {"15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.20}
+SABIT = dict(tf_adaptif=False)
+YAVAS = dict(tf_pencere_gun=60, tf_adaptif_pay=0.25)
+KORUMASIZ = dict(korumalar=False, durgun_gun=0)
 SETLER = {
-    "eski_15dk": dict(zaman_dilimleri=ESKI_TF, taban_tf="15m", korumalar=False, durgun_gun=0, tf_adaptif=False),
-    "yeni": {},
-    "yeni_korumasiz": dict(korumalar=False, durgun_gun=0),
-    "yeni_sabit_tf": dict(tf_adaptif=False),
-    "yeni_5dk_oysuz": dict(zaman_dilimleri={"15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.15}),
-    "yeni_atr2s": dict(atr_zaman_dilimi="2h"),
-    "eski_tf_koruma": dict(zaman_dilimleri=ESKI_TF, tf_adaptif=False),
+    # eski çekirdek (15 dk'da emir) -> 5 dk'da emir -> + korumalar -> + durgun çıkış: etkileri tek tek
+    "a_eski_15dk": dict(zaman_dilimleri=ESKI_TF, taban_tf="15m", **SABIT, **KORUMASIZ),
+    "b_eski_5dk_emir": dict(zaman_dilimleri=ESKI_TF, **SABIT, **KORUMASIZ),
+    "c_eski_5dk_koruma": dict(zaman_dilimleri=ESKI_TF, **SABIT, durgun_gun=0),
+    "d_eski_5dk_koruma_durgun": dict(zaman_dilimleri=ESKI_TF, **SABIT),
+    "e_d_atr2s": dict(zaman_dilimleri=ESKI_TF, **SABIT, atr_zaman_dilimi="2h"),
+    "f_d_gunluk_oy": dict(zaman_dilimleri=ESKI_GUN, **SABIT),
+    "g_tum_tf_sabit": dict(**SABIT),
+    "h_tum_tf_yavas_uyum": dict(**YAVAS),
+    "i_tum_tf_hizli_uyum": {},
+    "j_eski_tf_yavas_uyum": dict(zaman_dilimleri=ESKI_TF, **YAVAS),
     "sadece_1dk": dict(zaman_dilimleri={"1m": 1}, atr_zaman_dilimi="1m", taban_tf="1m"),
     "sadece_5dk": dict(zaman_dilimleri={"5m": 1}, atr_zaman_dilimi="5m"),
     "sadece_15dk": dict(zaman_dilimleri={"15m": 1}, atr_zaman_dilimi="15m"),
@@ -57,10 +65,10 @@ SETLER = {
     "sadece_4s": dict(zaman_dilimleri={"4h": 1}, atr_zaman_dilimi="4h"),
     "sadece_gunluk": dict(zaman_dilimleri={"1d": 1}, atr_zaman_dilimi="1d"),
 }
-ISLER = [("K", ad) for ad in SETLER if ad != "sadece_1dk"] + \
-        [("U", ad) for ad in ("eski_15dk", "yeni", "yeni_korumasiz", "yeni_sabit_tf", "yeni_atr2s", "eski_tf_koruma",
-                              "sadece_1s", "sadece_4s", "sadece_gunluk")] + \
-        [("D", ad) for ad in ("sadece_1dk", "sadece_5dk", "sadece_15dk", "yeni")]
+ANA = [ad for ad in SETLER if not ad.startswith("sadece_")]
+ISLER = [("U", ad) for ad in ANA + ["sadece_1s", "sadece_4s", "sadece_gunluk"]] + \
+        [("K", ad) for ad in ANA + ["sadece_5dk", "sadece_15dk", "sadece_1s", "sadece_4s", "sadece_gunluk"]] + \
+        [("D", ad) for ad in ("sadece_1dk", "sadece_5dk", "sadece_15dk", "d_eski_5dk_koruma_durgun", "i_tum_tf_hizli_uyum")]
 
 SERILER = None
 ENDEKS = None
@@ -233,16 +241,16 @@ def main():
             sat.append("| %s | %s | %s%s | %s | %s | %s | %s |" % (
                 r["ad"], c["toplam_yuzde"], "".join("%s | " % r["yillik"].get(y, {}).get("getiri", "") for y in yillar),
                 c["max_dusus"], c["sharpe"], c["isabet"], c["islem"], c["komisyon"]))
-        y = next((r for r in rs if r["ad"] == "yeni"), None)
+        y = next((r for r in rs if r["ad"] == "i_tum_tf_hizli_uyum"), None)
         if y:
-            sat += ["", "Yeni ayardaki zaman dilimi gölge portföyleri (her biri tek başına, kendi ATR'siyle):", "",
+            sat += ["", "Tüm zaman dilimli ayardaki zaman dilimi gölge portföyleri (her biri tek başına, kendi ATR'siyle):", "",
                     "| Zaman dilimi | Getiri % | İşlem | İsabet % | Komisyon TL | Son ağırlık |", "|---|---|---|---|---|---|"]
             for tf, w in y["tf_agirlik"].items():
                 g = y["golge"].get("tf_" + tf) or {}
                 sat.append("| %s | %s | %s | %s | %s | %%%s |" % (TF_AD.get(tf, tf), g.get("getiri"), g.get("islem"),
                                                                   g.get("isabet"), g.get("komisyon"), round(w * 100, 1)))
             sat.append("")
-            sat.append("Satış sebepleri (yeni): " + ", ".join("%s %d" % kv for kv in y["sebep"].items()))
+            sat.append("Satış sebepleri: " + ", ".join("%s %d" % kv for kv in y["sebep"].items()))
         sat.append("")
     with open(os.path.join(CIKTI, "ozet.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(sat) + "\n")

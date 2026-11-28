@@ -1,0 +1,71 @@
+name: Bulut robotu
+
+# Seans boyunca (09:40-18:35) GitHub'ın sunucusunda kendi kendine çalışır; bilgisayarın ya da telefonun
+# açık olması gerekmez. Durum ve panel verisi gh-pages dalına (web paneline) yazılır.
+on:
+  schedule:
+    - cron: "40 6 * * 1-5"     # 09:40 (Türkiye)
+    - cron: "50 9 * * 1-5"     # 12:50 yedek / devam
+    - cron: "20 12 * * 1-5"    # 15:20 devam
+    - cron: "40 15 * * 1-5"    # 18:40 gün sonu
+  workflow_dispatch:
+    inputs:
+      sure_dk:
+        description: "En fazla çalışma süresi (dakika)"
+        required: false
+        default: "345"
+
+concurrency:
+  group: bulut-robot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Panel dalını (son durum) al
+        run: |
+          git clone -q --depth 1 -b gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" site || mkdir -p site
+          ls -la site site/veri 2>/dev/null | head -20
+
+      - name: Veri önbelleğini geri yükle
+        uses: actions/cache/restore@v4
+        with:
+          path: onbellek
+          key: veri-${{ github.run_id }}
+          restore-keys: veri-
+
+      - name: Robot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BULUT_YAYIN: "1"
+        run: python bulut/calistir.py --site site --onbellek onbellek --sure "${{ inputs.sure_dk || '345' }}"
+
+      - name: Veri önbelleğini kaydet
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: onbellek
+          key: veri-${{ github.run_id }}
+
+      - name: Eski önbellekleri sil, zamanlayıcıyı canlı tut
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh cache list -R "${{ github.repository }}" --key veri- --sort created_at --order desc --limit 50 --json id -q '.[3:][].id' \
+            | xargs -r -n1 gh cache delete -R "${{ github.repository }}" || true
+          # 60 gün hareketsiz depolarda GitHub zamanlanmış işleri durdurur; her gün yeniden etkinleştir
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/robot.yml/enable" || true

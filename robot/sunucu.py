@@ -382,12 +382,9 @@ class Robot:
             threading.Thread(target=self._fiyat_tazele, args=(kodlar,), daemon=True).start()
 
     def _fiyat_satiri(self, kod):
-        d = self.vy.ham.get(kod)
         r = {"kod": kod, "fiyat": None}
-        if not d:
-            return r
-        s = d["15m"] if len(d["15m"]) else d["1h"]
-        if not len(s):
+        s = self.vy.son_bar(kod)
+        if s is None or not len(s):
             return r
         n = len(s)
         son_gun = gun_no(s.ts[n - 1])
@@ -402,7 +399,7 @@ class Robot:
             "degisim": None if not onceki else round((fiyat / onceki - 1) * 100, 2),
             "dusuk": round(min(s.l[bas:n]), 4), "yuksek": round(max(s.h[bas:n]), 4),
             "hacim_tl": round(sum(s.c[j] * s.v[j] for j in range(bas, n))),
-            "zaman": yerel(s.ts[n - 1] + (900 if s.aralik == "15m" else 3600)).strftime("%d.%m %H:%M"),
+            "zaman": yerel(s.te[n - 1]).strftime("%d.%m %H:%M"),
         })
         return r
 

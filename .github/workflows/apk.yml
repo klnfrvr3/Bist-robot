@@ -3,7 +3,7 @@ name: APK derle
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths: ["android/**", ".github/workflows/apk.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,14 +29,7 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
-      - name: Python robotunu uygulamaya kopyala
-        run: |
-          rm -rf android/app/src/main/python/robot
-          mkdir -p android/app/src/main/python/robot android/app/src/main/assets
-          cp robot/*.py android/app/src/main/python/robot/
-          cp robot/panel.html android/app/src/main/assets/panel.html
-
-      - name: Python testleri (masaüstü)
+      - name: Robot testleri
         run: |
           python testler/test_veri.py
           python testler/test_motor.py
@@ -86,7 +79,7 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: BIST Konsey Robotu 1.0.${{ github.run_number }}
-          body: "Telefonunuzda bu sayfayı açın ve BIST-Konsey-Robotu.apk dosyasını indirip kurun. Duman testi: ${{ steps.duman.outcome }}"
+          tag_name: v2.0.${{ github.run_number }}
+          name: BIST Konsey 2.0.${{ github.run_number }} (bulut izleyici)
+          body: "Robot artık bulutta kendi kendine çalışıyor; bu uygulama yalnız paneli gösterir (https://klnfrvr3.github.io/Bist-robot/). Telefonunuzda bu sayfayı açın, BIST-Konsey-Robotu.apk dosyasını indirip kurun (eski sürümün üzerine kurulur). Duman testi: ${{ steps.duman.outcome }}"
           files: BIST-Konsey-Robotu.apk

@@ -6,7 +6,7 @@ import math
 from datetime import date
 
 from .motorlar import MOTORLAR, MOTOR_BILGI
-from .veri import yerel
+from .veri import tarih_str, yerel
 
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
          "Kasım", "Aralık"]
@@ -129,6 +129,35 @@ def istatistik(p):
     }
 
 
+class _Donem:
+    """Gölge portföyün yalnız gerçek portföy başladıktan sonraki kısmı (istatistik için)."""
+
+    def __init__(self, p, bas_T):
+        d0 = tarih_str(bas_T)
+        self.gunler = {k: v for k, v in p.gunler.items() if k >= d0}
+        self.islemler = [t for t in p.islemler if t["T"] >= bas_T]
+        ilk = min(self.gunler) if self.gunler else None
+        self.sermaye = self.gunler[ilk]["bas"] if ilk else p.sermaye
+        self._ozk = p.ozkaynak()
+
+    def ozkaynak(self):
+        return self._ozk
+
+
+def istatistik_donem(p, bas_T):
+    return istatistik(p if not bas_T else _Donem(p, bas_T))
+
+
+def _egri_donem(noktalar, bas_T, sermaye):
+    if not bas_T:
+        return noktalar
+    n = [x for x in noktalar if x[0] >= bas_T]
+    if not n or not n[0][1]:
+        return n
+    f = sermaye / n[0][1]
+    return [[t, round(v * f, 2)] for t, v in n]
+
+
 def _seyrek(noktalar, maks=700):
     if len(noktalar) <= maks:
         return noktalar
@@ -155,9 +184,15 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
             return "AL sinyali · zarar freni"
         if p.bekleme.get(sym) == p.gun:
             return "AL sinyali · bugün stop oldu"
+        T = sk.get("T") or 0
+        kor = p.koruma_engel(T) if hasattr(p, "koruma_engel") else None
+        if kor:
+            return "AL sinyali · " + kor
+        if hasattr(p, "kilitli") and p.kilitli(sym, T):
+            return "AL sinyali · hisse beklemede"
         if len(p.poz) + p.bekleyen_al() >= int(ayar["max_acik_pozisyon"]):
             return "AL sinyali · pozisyon sınırı"
-        if p.boyut(sk.get("fiyat"), sk.get("atr"), sym) <= 0:
+        if p.boyut(sk.get("fiyat"), (sk.get("atrs") or {}).get(p.atr_tf) or sk.get("atr"), sym) <= 0:
             return "AL sinyali · nakit yetersiz"
         return "AL"
     return "BEKLE"
@@ -182,7 +217,7 @@ def panel_verisi(k, ayar, mod, durum=None):
         "ay_kz": ay["kz"] if ay else 0.0, "ay_yuzde": ay["kz_yuzde"] if ay else 0.0,
         "yil_kz": yil["kz"] if yil else 0.0, "yil_yuzde": yil["kz_yuzde"] if yil else 0.0,
         "zarar_freni": p.donmus,
-        "baslangic": yerel(k.baslangic_T).strftime("%d.%m.%Y %H:%M") if k.baslangic_T else None,
+        "baslangic": yerel(getattr(k, "islem_bas_T", None) or k.baslangic_T).strftime("%d.%m.%Y %H:%M") if (getattr(k, "islem_bas_T", None) or k.baslangic_T) else None,
         "son_bar": yerel(k.son_T).strftime("%d.%m.%Y %H:%M") if k.son_T else None,
     })
     if k.endeks_noktalar:
@@ -210,16 +245,29 @@ def panel_verisi(k, ayar, mod, durum=None):
     aktif = set(ayar.get("aktif_motorlar") or MOTORLAR)
     top = sum(w for m, w in k.agirlik.items() if m in aktif) or 1.0
     agirlik_n = {m: (w / top if m in aktif else 0.0) for m, w in k.agirlik.items()}
+    bas_T = getattr(k, "islem_bas_T", None)
     motorlar = []
     for ad in ["konsey"] + MOTORLAR:
         pp = k.portfoyler[ad]
-        bilgi = MOTOR_BILGI.get(ad, {"ad": "Konsey (motor oyları x 4 zaman dilimi)", "aile": "Birleşik",
+        bilgi = MOTOR_BILGI.get(ad, {"ad": "Konsey (motor oyları x zaman dilimleri)", "aile": "Birleşik",
                                      "nasil": "", "kar": ""})
-        motorlar.append({"kod": ad, "bilgi": bilgi, "ist": istatistik(pp),
+        motorlar.append({"kod": ad, "bilgi": bilgi, "ist": istatistik(pp) if ad == "konsey" else istatistik_donem(pp, bas_T),
                          "agirlik": None if ad == "konsey" else _r(agirlik_n.get(ad, 0) * 100, 1)})
 
-    egri = {ad: _seyrek(pp.noktalar) for ad, pp in k.portfoyler.items()}
+    sermaye = p.sermaye
+    egri = {ad: _seyrek(pp.noktalar if ad == "konsey" else _egri_donem(pp.noktalar, bas_T, sermaye))
+            for ad, pp in k.portfoyler.items()}
     egri["endeks"] = _seyrek(k.endeks_noktalar)
+
+    from .konsey import TF_AD
+    tf_liste = []
+    onsel = k._tf_onsel() if hasattr(k, "_tf_onsel") else {}
+    for tf in getattr(k, "oy_tfler", []):
+        gp = k.portfoyler.get("tf_" + tf)
+        tf_liste.append({"kod": tf, "ad": TF_AD.get(tf, tf), "agirlik": _r(k.tf_agirlik.get(tf, 0) * 100, 1),
+                         "onsel": _r(onsel.get(tf, 0) * 100, 1),
+                         "ist": istatistik_donem(gp, bas_T) if gp is not None else None,
+                         "acik": len(gp.poz) if gp is not None else 0})
 
     bekleyen = [{"sembol": s, "yon": e["yon"], "adet": e["adet"], "sebep": e["sebep"],
                  "zaman": yerel(e["T"]).strftime("%d.%m %H:%M")} for s, e in p.bekleyen.items()]
@@ -229,4 +277,8 @@ def panel_verisi(k, ayar, mod, durum=None):
             "yillar": t["yillar"], "pozisyonlar": p.pozisyon_listesi(), "bekleyen": bekleyen,
             "islemler": islemler, "sinyaller": sinyaller, "motorlar": motorlar, "egri": egri,
             "agirlik": {m: _r(w * 100, 1) for m, w in agirlik_n.items()},
+            "zaman_dilimleri": tf_liste,
+            "tf_gecmis": (getattr(k, "tf_agirlik_gecmis", None) or [])[-120:],
+            "koruma": {"engel": p.koruma_engel(k.son_T or 0) if hasattr(p, "koruma_engel") else None,
+                       "kilitli": sorted(s for s, t in getattr(p, "kilit", {}).items() if t > (k.son_T or 0))},
             "durum": durum or {}}
