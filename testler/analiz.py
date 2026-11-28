@@ -46,14 +46,18 @@ ESKI_GUN = {"15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.20}
 SABIT = dict(tf_adaptif=False)
 YAVAS = dict(tf_pencere_gun=60, tf_adaptif_pay=0.25)
 KORUMASIZ = dict(korumalar=False, durgun_gun=0)
-J = dict(zaman_dilimleri=ESKI_TF, **YAVAS)          # canlıdaki ayar (2. turun en iyisi)
+J = dict(zaman_dilimleri=ESKI_TF, **YAVAS)          # 2. turun en iyisi
+SIKI = dict(J, endeks_siki=True)                  # 3. tur: sıkı endeks süzgeci
+AYI = dict(SIKI, ayi_max_pozisyon=2)              # + düşüş piyasasında en fazla 2 hisse
 SETLER = {
-    "j_canli": dict(J),
-    "m1_endeks_gunluk": dict(J, endeks_gunluk_filtre=True),
-    "m2_endeks_siki": dict(J, endeks_siki=True),
-    "m3_ayi_2poz": dict(J, ayi_max_pozisyon=2),
-    "m4_gunluk_ve_siki": dict(J, endeks_gunluk_filtre=True, endeks_siki=True),
-    "m5_ayi_2poz_siki": dict(J, ayi_max_pozisyon=2, endeks_siki=True),
+    "n1_siki_emir1s": dict(SIKI, taban_tf="1h"),
+    "n2_siki_emir15dk": dict(SIKI, taban_tf="15m"),
+    "n3_siki_emir5dk": dict(SIKI, taban_tf="5m"),
+    "n4_ayi_emir1s": dict(AYI, taban_tf="1h"),
+    "n5_ayi_emir15dk": dict(AYI, taban_tf="15m"),
+    "n6_ayi_emir5dk": dict(AYI, taban_tf="5m"),
+    "j_emir1s": dict(J, taban_tf="1h"),
+    "j_emir5dk": dict(J, taban_tf="5m"),
 }
 ANA = list(SETLER)
 ISLER = [("U", ad) for ad in ANA] + [("K", ad) for ad in ANA]
@@ -230,7 +234,7 @@ def main():
             sat.append("| %s | %s | %s%s | %s | %s | %s | %s |" % (
                 r["ad"], c["toplam_yuzde"], "".join("%s | " % r["yillik"].get(y, {}).get("getiri", "") for y in yillar),
                 c["max_dusus"], c["sharpe"], c["isabet"], c["islem"], c["komisyon"]))
-        y = next((r for r in rs if r["ad"] == "j_canli"), None)
+        y = next((r for r in rs if r["ad"] == "n3_siki_emir5dk"), None)
         if y:
             sat += ["", "Tüm zaman dilimli ayardaki zaman dilimi gölge portföyleri (her biri tek başına, kendi ATR'siyle):", "",
                     "| Zaman dilimi | Getiri % | İşlem | İsabet % | Komisyon TL | Son ağırlık |", "|---|---|---|---|---|---|"]

@@ -49,11 +49,12 @@ class Konsey:
         golge = [tf for tf in (ayar.get("golge_tfler") or []) if tf in TF_SIRA and tf not in oy]
         self.oy_tfler = sorted(oy + golge, key=TF_SIRA.get)
         atr_tf = ayar.get("atr_zaman_dilimi", "4h")
-        self.tfler = sorted(set(self.oy_tfler) | {"1h", "2h", "4h", atr_tf}, key=TF_SIRA.get)
         taban = ayar.get("taban_tf", "5m")
         if self.oy_tfler and TF_SIRA[self.oy_tfler[0]] < TF_SIRA.get(taban, 1):
             taban = self.oy_tfler[0]
         self.taban = taban if TF_SIRA.get(taban, 3) <= TF_SIRA["1h"] else "1h"
+        # taban (emir/stop) zaman dilimi her zaman veride tutulur
+        self.tfler = sorted(set(self.oy_tfler) | {"1h", "2h", "4h", atr_tf, self.taban}, key=TF_SIRA.get)
         self.portfoyler = {"konsey": Portfoy("konsey", ayar)}
         for m in MOTORLAR:
             self.portfoyler[m] = Portfoy(m, ayar)
