@@ -28,13 +28,16 @@ VARSAYILAN = {
     "hisseler": BIST30,
     "endeks": "XU100",
     "veri_kaynagi": "otomatik",        # otomatik | yahoo | borsapy
-    # Zaman dilimlerinin başlangıç ağırlıkları. Her zaman dilimi kendi gölge portföyünde tek başına işlem
-    # yapar; tf_adaptif açıkken son günlerde kazandıran zaman diliminin ağırlığı artar (kâr odaklı seçim).
-    "zaman_dilimleri": {"5m": 0.05, "15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.15},
+    # Zaman dilimi ağırlıkları (başlangıç). Gerçek veriyle Şubat 2024 - Kasım 2026 testinde en iyi sonuç:
+    # kararlar 15 dk / 1 s / 2 s / 4 s oylarından, emir ve stop takibi 5 dk barlarda, ağırlıkların %25'i son
+    # 60 günde kazandıran zaman dilimine kayar. 5 dk ve günlük yalnız gölge portföyde yarışır (oy vermez);
+    # tek başına 1 dk ve 5 dk işlem binde 2 komisyonla zarar ettirdi.
+    "zaman_dilimleri": {"15m": 0.15, "1h": 0.25, "2h": 0.25, "4h": 0.35},
+    "golge_tfler": ["5m", "1d"],       # oy vermeyip yalnız gölge portföyde yarışan zaman dilimleri
     "taban_tf": "5m",                  # emirler bu barın açılışında gerçekleşir, stoplar bu barda izlenir
     "tf_adaptif": True,
-    "tf_pencere_gun": 20,
-    "tf_adaptif_pay": 0.5,             # ağırlığın ne kadarı son performansa göre değişsin (0-1)
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,            # ağırlığın ne kadarı son performansa göre değişsin (0-1)
     # Gerçek veriyle 2024-2026 testinde Ortalamaya Dönüş motoru üç yılın üçünde zarar etti: Konsey'de oy kullanmaz,
     # gölge portföyde izlenmeye devam eder.
     "aktif_motorlar": ["trend", "supertrend", "kirilim", "momentum"],
@@ -135,6 +138,8 @@ def dogrula(a):
             v = [m for m in (v or []) if m in _M] or list(_M)
         elif k == "atr_zaman_dilimi":
             v = v if v in TUM_TF else "4h"
+        elif k == "golge_tfler":
+            v = [tf for tf in (v or []) if tf in TUM_TF]
         elif k == "taban_tf":
             v = v if v in ("1m", "5m", "15m", "1h") else "5m"
         elif k == "evren":

@@ -1,176 +1,79 @@
-# BIST Konsey Robotu
+# BIST Konsey Robotu (bulut sürümü)
 
-Borsa İstanbul hisselerinde **sanal parayla** (kâğıt üzerinde) kendi kendine al-sat yapan program.
-15 dakikalık, 1, 2 ve 4 saatlik barları birlikte okur, beş farklı al-sat motorunun oylarını
-birleştirir ve sonuçları günlük / haftalık / aylık / yıllık kâr tablolarında gösterir.
+Borsa İstanbul hisselerinde **sanal parayla** kendi kendine al-sat yapan robot. Robot GitHub'ın
+sunucusunda çalışır: bilgisayarınızın ya da telefonunuzun açık olması gerekmez.
 
 > Gerçek emir göndermez, aracı kurumunuza bağlanmaz. Yatırım tavsiyesi değildir.
 
----
+## Panel (telefon ve bilgisayar aynı adres)
 
-## 1. Kurulum (bir kez)
+**https://klnfrvr3.github.io/Bist-robot/**
 
-1. Bu klasörü istediğiniz yere koyun (ör. Masaüstü).
-2. **BASLAT.bat** dosyasına çift tıklayın.
-   - Bilgisayarda Python 3.8+ yoksa pencere bunu söyler ve `winget` ile otomatik kurmayı önerir.
-     Elle kurmak isterseniz: https://www.python.org/downloads/ (kurulumda **Add python.exe to PATH** işaretli olsun).
-   - Başka hiçbir kütüphane gerekmez; program yalnız Python'un kendi modülleriyle çalışır.
-3. Tarayıcıda panel açılır: **http://127.0.0.1:8765**
+- Bilgisayarda: bu adresi tarayıcıda açın (ya da **BASLAT.bat**'a çift tıklayın).
+- Telefonda: aynı adresi açın ya da **BIST Konsey** uygulamasını kurun (GitHub'daki son sürüm,
+  `BIST-Konsey-Robotu.apk`). Uygulama yalnız bu paneli gösterir; pil ve internet harcamaz.
 
-İsteğe bağlı: **BORSAPY_KUR.bat** ile `borsapy` kütüphanesini kurarsanız ikinci bir veri kaynağı açılır.
-**VERI_TESTI.bat** veri bağlantısını dener.
+Panel her dakika kendini yeniler. En üstte anlık durum (açık pozisyonlar, son işlemler), altında
+günlük / haftalık / aylık / yıllık kâr tabloları, işlemler, sinyaller, motorlar ve zaman dilimi yarışı,
+fiyatlar ve kişisel takip listesi (yalnız bilgi amaçlı; robotun portföyüne girmez) vardır.
 
-## 2. İlk kullanım: sermaye ve komisyon
+## Robot ne zaman çalışır
 
-Panelin üstünde iki mod var:
+Her iş günü 09:40–18:40 arası, kendiliğinden. Her 5 dakikada bir tüm hisselerin yeni barlarını indirir,
+kararlarını verir ve paneli günceller. Veri ücretsiz kaynaklardan (Yahoo, TradingView) ~15 dakika
+gecikmeli gelir; robot her barı sırayla işlediği için gecikme kararları değiştirmez, yalnız panel
+gerçek saatin ~15–25 dakika gerisindedir.
 
-| Mod | Ne yapar |
-|---|---|
-| **Canlı sanal işlem** | Sizin belirlediğiniz sanal sermayeyle *bugünden itibaren* gerçek BIST verisiyle al-sat yapar. Program açık kaldığı sürece seans saatlerinde 5 dakikada bir yeni barları işler. Kapatıp açtığınızda kaldığı yerden devam eder; kapalıyken kaçırdığı barları da sırayla işler. |
-| **Geçmiş simülasyon** | Son 2–3 yılın gerçek verisini baştan oynatır; robot o günlerde çalışıyormuş gibi işlem yapar. Tablolar hemen dolar. |
+## Sermaye (tek girdiniz)
 
-İlk açılışta ekranda **Sanal sermaye (₺)**, **Komisyon (binde)** ve **%5 BSMV** kutuları çıkar.
-Değerleri girip *Başlat*'a basmanız yeterli. Tüm diğer ayarlar **Ayarlar** sekmesindedir.
+Robot, verdiğiniz sermayeyle siz sıfırlayana kadar işlem yapar; kâr ederse büyür, zarar ederse küçülür.
+Sermayeyi belirlemek / sıfırdan başlatmak için panelde **Sermayeyi belirle / sıfırla** düğmesine basın:
+açılan GitHub sayfasında **Run workflow** → sermayeyi yazın → onay kutusuna **EVET** yazın → **Run workflow**.
+Birkaç dakika içinde robot o sermayeyle sıfırdan başlar. Bunu Claude'a yazarak da yaptırabilirsiniz.
 
-Komisyon örneği: binde 1,5 + BSMV → 100.000 ₺'lik alışta 157,50 ₺, al-sat turunda 315 ₺.
-Komisyon hem alışta hem satışta, işlem tutarı üzerinden alınır. Kayma (varsayılan %0,05) emrin
-aleyhte bir fiyattan gerçekleşmesini taklit eder.
+Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'si.
 
-## 3. Panel
+## Strateji
 
-* **Anlık durum** (en üstte) — açık pozisyonlar, anlık kâr/zararları ve stop seviyeleri, bekleyen emirler ve son işlemler.
-* **Fiyatlar ve takip** — robotun izlediği tüm hisselerin son fiyatı, günlük değişimi, gün aralığı, hacmi ve robot skoru.
-  Kendi **takip listenize** istediğiniz hisseyi (Yakın İzleme Pazarı dahil) ekleyebilirsiniz; bu liste yalnız bilgi
-  amaçlıdır, robotun portföyüne kaydedilmez ve al-sat kararlarını etkilemez. Sekme açıkken takip listesi dakikada bir yenilenir.
-* **Kazançlar** — tek menüde Günlük / Haftalık / Aylık / Yıllık kâr tablosu. Bir satıra dokununca ayrıntısı açılır
-  (hafta ve ay → günler, yıl → aylar, gün → o günün işlemleri). En altta tüm dönemin toplamı.
+- **Hisseler:** Yakın İzleme Pazarı hariç tüm BIST payları; en likit 150 tanesi izlenir, her gün o günkü
+  (geçmiş 20 gün hacmine göre) en likit 120 tanesinde işlem yapılabilir.
+- **Zaman dilimleri:** emirler 5 dakikalık barların açılışında gerçekleşir, stoplar 5 dakikada bir izlenir.
+  Al-sat kararı 15 dk, 1 saat, 2 saat ve 4 saatlik oyların ağırlıklı toplamıdır; ağırlıkların %25'i son
+  60 günde en çok kazandıran zaman dilimine kayar. 5 dk ve günlük dahil her zaman dilimi ayrıca kendi
+  gölge portföyünde tek başına işlem yapar (Motorlar → Zaman dilimi yarışı).
+- **Motorlar:** trend (EMA+ADX), Supertrend, kırılım (Turtle), momentum (MACD+ROC); ortalamaya dönüş
+  motoru gölgede izlenir. Son 20 günde kazandıran motorun oyu artar.
+- **Risk:** işlem başına özkaynağın %1'i, tek hissede en fazla %20, en fazla 5 hisse; ATR stop, iz süren
+  stop, başabaş; günlük %3 zarar freni; yalnız 4 saatlik trend yukarıyken, hisse BIST100'den güçlüyken ve
+  endeks uygunken alım.
+- **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
+  → o gün alım yok; çıkılan hisseye 2 saat girmeme; 10 günde %4 zarar ettiren hisseyi 5 gün kilitleme;
+  8 işlem günü kıpırdamayan pozisyonu satma.
 
-Her satırda: başlangıç varlık, bitiş varlık, kâr/zarar (₺ ve %), gerçekleşen kâr, ödenen komisyon,
-işlem sayısı, kazanan/kaybeden işlem. Kâr/zarar her zaman **komisyon düşülmüş net** rakamdır;
-gün sonu varlığı açık pozisyonları o günün kapanış fiyatıyla değerler.
+## Gerçek veriyle test (binde 2 komisyon, 5.000 TL, her gün o günkü en likit 120 hisse)
 
-## 4. Hangi hisseler?
+Değerlendirme 25.11.2026 kapanışında biter; robot o tarihten sonrasını görmeden ayarlandı.
 
-Varsayılan: **Borsa İstanbul'daki tüm paylar, Yakın İzleme Pazarı (YİP) hariç.** Program her gün KAP'tan
-Yıldız, Ana ve Alt Pazar listelerini alır, YİP'teki payları çıkarır, TradingView taramasından son 30 günlük
-ortalama işlem hacmini okur ve günlük hacmi 10 milyon TL'yi geçenlerin **en likit 120 tanesini** izler.
-Bu iki sayı Ayarlar'dan değiştirilebilir (en fazla 600). Sığ hisseler, 15 dakikalık barları boşluklu olduğu
-ve sanal dolumları gerçekçi olmadığı için alınmaz. KAP'a ulaşılamazsa programın içindeki 25.11.2026 tarihli
-liste kullanılır. İsterseniz Ayarlar → Hisse evreni → “Yalnız aşağıdaki liste” ile kendi listenizi verebilirsiniz.
-
-## 5. Veri nereden geliyor?
-
-| Kaynak | Açıklama |
-|---|---|
-| **Yahoo Finance** (varsayılan) | Ek kurulum istemez. BIST verisi ~15 dk gecikmelidir. 15 dakikalık barlar son ~60 işlem günü, 1 saatlik barlar ~2-3 yıl geriye gider. |
-| **borsapy** (isteğe bağlı) | Borsa MCP'nin arkasındaki kütüphane (TradingView kaynaklı). `BORSAPY_KUR.bat` ile kurulur; Ayarlar → Veri kaynağı. |
-
-**Borsa MCP neden doğrudan kullanılmadı?** Borsa MCP, Claude'un sohbet içinde veri çekmesi için
-yapılmış bir bağlayıcıdır. Her 15 dakikada bir kendi kendine çalışması gereken bir robotun her adımda
-Claude'a bağlanması gerekmez: robot, Borsa MCP'nin kullandığı aynı `borsapy` kütüphanesini (ya da
-Yahoo'yu) doğrudan kullanır. Borsa MCP'yi ayrıca Claude'a bağlayıp hisseler hakkında sohbet edebilirsiniz.
-
-2 ve 4 saatlik barlar 1 saatlik barlardan, BIST seansına hizalı olarak üretilir
-(09:30–11:30, 11:30–13:30, … ve 09:30–13:30, 13:30–18:10).
-
-## 6. Robot nasıl karar veriyor?
-
-### Beş motor (piyasada kullanılan iki büyük ailenin temsilcileri)
-
-| Motor | Aile | Nasıl kâr eder |
+| Dönem | Robot | BIST100 al-tut |
 |---|---|---|
-| Trend (EMA 20/50 + ADX) | Trend | Az sayıda büyük trendi uzun süre taşır, kaybedenleri erken keser. İsabet düşük, kazanç/kayıp oranı yüksek. |
-| Supertrend (ATR 10×3) | Trend | Oynaklığa göre genişleyip daralan bir bantla yön belirler. |
-| Kırılım / Kaplumbağa (Donchian 20/10) | Trend | 20 barın zirvesini aşan hisseyi alır, 10 barın dibini kıranı satar (Turtle kuralları). |
-| Momentum (MACD + ROC) | Trend | Hızlanan harekete katılır, ivme bitince çıkar. |
-| Ortalamaya Dönüş (RSI-2 + Bollinger) | Dönüş | Yükseliş trendindeki hissenin panik düşüşlerini alır. İsabet yüksek, kazançlar küçük. **BIST testinde her yıl zarar ettiği için Konsey'de varsayılan olarak kapalı.** |
+| 15 Şubat 2024 – 25 Kasım 2026 | **+%70,2** (en büyük düşüş −%27,7) | +%16,5 |
+| 2024 (Şubat–Aralık) | −%15,5 | +%7,9 |
+| 2025 | +%83,8 | +%13,8 |
+| 2026 (Ocak – 25 Kasım) | +%9,6 | −%5,9 |
+| 8 Eylül – 25 Kasım 2026 (düşüş dönemi) | −%19,2 | −%24,6 |
 
-Piyasa yapıcılık ve yüksek frekanslı işlem (HFT) gibi motorlar alış-satış makasından ve milisaniyelik
-fiyat farklarından kazanır; bunlar borsaya ortak yerleşim ve derinlik verisi gerektirir, 15 dakika
-gecikmeli veriyle yapılamaz. Bu yüzden robotta yer almazlar.
+Aynı kurallarla tek bir zaman diliminde işlem yapınca: 1 dk (30 Ekim–25 Kasım) −%4,3 · 5 dk (8 Eylül–25 Kasım)
+−%21,6, 556 işlemde 890 TL komisyon · 1 saat −%44 · 4 saat −%34 · günlük −%23 (2024–2026). Kısa zaman
+dilimlerinde kazanç komisyona gidiyor; birden çok zaman diliminin aynı yönü göstermesini beklemek
+gürültüyü süzüyor. En büyük iyileştirmeyi "8 gün kıpırdamayan pozisyondan çık" kuralı getirdi (her yıl).
+Geçmiş sonuçlar geleceği garanti etmez.
 
-### Gerçek veriyle test (Kasım 2026)
+## Klasördeki dosyalar
 
-2024 başından 25.11.2026'ya kadar, YİP dışındaki 582 hissenin gerçek verisiyle ve her gün **o günkü** en likit 120
-hisseyle (geleceği bilmeden) yapılan simülasyonda, 100.000 TL, binde 1,5 + BSMV komisyonla:
-
-| Ayar | Toplam | 2024 | 2025 | 2026 | Maks. düşüş |
-|---|---|---|---|---|---|
-| BIST100 al-tut | +%18,9 | +%10,1 | +%13,8 | −%5,9 | |
-| Eski varsayılan (5 motor) | +%34,7 | −%5,3 | +%60,8 | −%11,5 | −%29,4 |
-| **Yeni varsayılan** (Dönüş kapalı + göreli güç) | **+%72,0** | **+%6,1** | **+%35,2** | **+%20,0** | −%30,1 |
-
-Yeni varsayılan, denenen 8 ayardan en yüksek getiriyi vermedi; üç yılın üçünde de kârlı olduğu ve gerekçesi basit
-olduğu için seçildi (en yüksek sonucu veren ayarı seçmek geçmişe aşırı uyum riskidir). Geçmiş sonuç gelecek garantisi değildir;
-%30'luk düşüşler yaşanabilir. Getirileri TL mevduat faiziyle de karşılaştırın.
-
-### Konsey
-
-* Her motor her zaman diliminde −1 (sat) ile +1 (al) arasında oy verir.
-* Zaman dilimi ağırlıkları: 4s %35 · 2s %25 · 1s %25 · 15dk %15 (büyük resim yönü, küçük resim zamanlamayı belirler).
-* **Adaptif ağırlık:** her motor aynı sermayeyle kendi “gölge portföyünde” de işlem yapar. Son 20 işlem
-  gününde iyi giden motorun Konsey'deki oyu artar (yarısı her zaman eşit dağıtılır, aşırı uyum olmasın diye).
-* **Al:** Konsey skoru ≥ +0,30 **ve** hissenin 4 saatlik fiyatı EMA50 üstünde **ve** BIST100 düşüş trendinde değilse **ve** hisse son 20 adet 4 saatlik barda BIST100'den daha çok yükselmişse (göreli güç).
-* Sığ hisselerde alış-satış fiyatına likiditeye göre ek kayma eklenir (günlük 50 milyon TL hacimde +%0,10, 10 milyonda ~+%0,22).
-* **Sat:** skor ≤ −0,10 ya da stop.
-* Yalnız alım yönlü işlem yapar (açığa satış yok).
-
-### Risk yönetimi
-
-* Lot büyüklüğü: stop olursa özkaynağın en fazla %1'i kaybedilecek şekilde (4 saatlik ATR'ye göre), tek hissede en fazla %20.
-* İlk stop: giriş − 2 × ATR. İz süren stop: en yüksek kapanış − 3 × ATR. 1,5 ATR kâra geçince stop başabaşa çekilir.
-  (Testlerde 1 saatlik ATR ile kurulan sıkı stoplar işlem sayısını ve komisyonu 2–3 kat artırdı; bu yüzden varsayılan 4 saatlik ATR'dir.)
-* Aynı anda en fazla 5 pozisyon. Günde %3 zarar edilirse o gün yeni alım yapılmaz. Stop olan hisseye aynı gün tekrar girilmez.
-* Emirler sinyalin geldiği barın kapanışında verilir ve **bir sonraki barın açılışında** gerçekleşir
-  (geleceği görme hatası olmasın diye). Oluşmakta olan bar hiçbir zaman kullanılmaz.
-
-## 7. Dosyalar
-
-```
-BIST_Robot/
-  BASLAT.bat         programı ve paneli açar
-  VERI_TESTI.bat     veri kaynağını dener
-  BORSAPY_KUR.bat    isteğe bağlı borsapy kurulumu
-  bist_robot.py      ana program (python bist_robot.py --simulasyon 365 ile konsoldan simülasyon)
-  ayarlar.json       ayarlarınız (ilk çalıştırmada oluşur)
-  robot/             motorlar, sanal aracı kurum, veri katmanı, panel
-  veri/              önbellek, canlı portföy durumu, simülasyon sonucu, robot.log
-```
-
-Canlı portföyü sıfırlamak için: Ayarlar → *Kaydet ve canlı sanal işlemi sıfırdan başlat*.
-
-## 8. Bilmeniz gerekenler
-
-* **Hiçbir motor kâr garantisi vermez.** Geçmiş simülasyonda iyi görünen ayarlar gelecekte aynı sonucu vermeyebilir.
-  Ayarları geçmişe göre çok sık değiştirip “en iyi” sonucu aramak (aşırı uyum) en yaygın hatadır.
-* **Komisyon belirleyicidir.** Sık işlem yapan bir robotta komisyon yıllık getirinin önemli kısmını yiyebilir;
-  Motorlar sekmesindeki “Ödenen komisyon” rakamını mutlaka izleyin.
-* Yahoo verisi ~15 dk gecikmelidir; canlı mod “gerçek zamanlı” değil, gecikmeli gerçek veriyle çalışır.
-* Temettüler hesaba katılmaz. Bedelsiz/bölünmelerde canlı portföydeki adet ve fiyatlar otomatik düzeltilir.
-* Program kapalıyken canlı portföy işlem yapmaz; açıldığında aradaki barları sırayla işleyerek yetişir.
-
-## 9. Sorun giderme
-
-| Sorun | Çözüm |
+| Dosya | Ne işe yarar |
 |---|---|
-| Panel açılmadı | Tarayıcıda http://127.0.0.1:8765 adresini elle açın. |
-| “Port kullanımda” | Program zaten açık; mevcut pencereyi kullanın ya da `python bist_robot.py --port 9000`. |
-| Veri alınamıyor | `VERI_TESTI.bat` çalıştırın. Kurum ağı Yahoo'yu engelliyorsa `BORSAPY_KUR.bat` ile borsapy'yi kurup Ayarlar'dan kaynağı değiştirin. |
-| Bir hisse için “veri alınamadı” | Kod değişmiş olabilir (ör. endeks dönemi). Ayarlar → Hisseler listesinden çıkarın. |
-
----
-
-## Android (APK)
-
-Aynı robot telefonda da çalışır: `android/` klasöründeki uygulama Python kodunu (Chaquopy ile) içine gömer,
-paneli uygulama içinde açar ve robotu ön plan servisinde çalıştırır.
-
-* **APK nasıl oluşur?** Bu depoya her gönderimde GitHub Actions (`.github/workflows/apk.yml`) APK'yı derler,
-  bir emülatörde açıp gerçek veriyle küçük bir simülasyonla dener ve **Releases** sayfasına koyar.
-  Telefonda Releases sayfasını açıp `BIST-Konsey-Robotu.apk` dosyasını indirip kurun
-  (Android “bilinmeyen kaynak” izni ister).
-* Seans saatlerinde (hafta içi 09:35–18:45) telefon işlemciyi uyanık tutar; seans dışında bırakır.
-  İlk açılışta “pil optimizasyonunu kapat” izni istenir; verirseniz telefon uykudayken de veri çekebilir.
-  Android robotu bir süre durdursa bile, uyandığında kaçırdığı barları sırayla işler; sonuç değişmez.
-* Robotu tamamen kapatmak için bildirimdeki **Robotu kapat** düğmesini kullanın.
-* Android Studio ile derlemek isterseniz `android/` klasörünü açın.
+| BASLAT.bat | Paneli tarayıcıda açar |
+| bulut/calistir.py | Bulut robotu (GitHub Actions'ta çalışır) |
+| robot/ | Motor, veri, portföy ve panel kodu |
+| testler/ | Birim testleri, canlı = tek sefer eşitlik testi, gerçek veri analizi |
+| YEREL_ROBOT.bat | (İsteğe bağlı) robotu bilgisayarda yerel olarak çalıştıran eski program |

@@ -43,7 +43,11 @@ class Konsey:
     def __init__(self, ayar):
         self.ayar = ayar
         W = ayar.get("zaman_dilimleri") or {"1h": 1.0}
-        self.oy_tfler = sorted([tf for tf, w in W.items() if float(w) > 0 and tf in TF_SIRA], key=TF_SIRA.get)
+        oy = [tf for tf, w in W.items() if float(w) > 0 and tf in TF_SIRA]
+        # oy vermeyip yalnız gölge portföyde yarışan zaman dilimleri (ör. 5 dk ve günlük): kazandırırsa
+        # uyumlu ağırlık açıkken oy hakkı kazanır, kapalıyken panelde karşılaştırma için izlenir
+        golge = [tf for tf in (ayar.get("golge_tfler") or []) if tf in TF_SIRA and tf not in oy]
+        self.oy_tfler = sorted(oy + golge, key=TF_SIRA.get)
         atr_tf = ayar.get("atr_zaman_dilimi", "4h")
         self.tfler = sorted(set(self.oy_tfler) | {"1h", "2h", "4h", atr_tf}, key=TF_SIRA.get)
         taban = ayar.get("taban_tf", "5m")
@@ -81,8 +85,8 @@ class Konsey:
 
     def _tf_onsel(self):
         W = self.ayar.get("zaman_dilimleri") or {}
-        top = sum(float(W[tf]) for tf in self.oy_tfler) or 1.0
-        return {tf: float(W[tf]) / top for tf in self.oy_tfler}
+        top = sum(float(W.get(tf, 0)) for tf in self.oy_tfler) or 1.0
+        return {tf: float(W.get(tf, 0)) / top for tf in self.oy_tfler}
 
     # ------------------------------------------------------------ hazırlık
     def hazirla(self, seriler, endeks=None, son_bar=None, bas_T=None, sinyaller=None, endeks_sinyal=None):
@@ -321,7 +325,8 @@ class Konsey:
             self.tf_agirlik = onsel
             return
         L = int(self.ayar.get("tf_pencere_gun", 20))
-        uygun = [tf for tf in self.oy_tfler if tf in self.tf_ilk and T - self.tf_ilk[tf] >= L * 1.4 * 86400]
+        uygun = [tf for tf in self.oy_tfler if onsel.get(tf, 0) > 0 and tf in self.tf_ilk
+                 and T - self.tf_ilk[tf] >= L * 1.4 * 86400]     # yalnız oy veren dilimler yarışır
         if len(uygun) < 2:
             self.tf_agirlik = onsel
             return

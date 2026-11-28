@@ -2,6 +2,9 @@ __pycache__/
 *.pyc
 veri/
 ayarlar.json
+onbellek/
+site/
+analiz_sonuc/
 android/.gradle/
 android/build/
 android/app/build/
