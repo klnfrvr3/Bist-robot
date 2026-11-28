@@ -11,10 +11,15 @@ BIST30 = ["AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL"
           "GUBRF", "ISCTR", "KCHOL", "KRDMD", "MGROS", "PETKM", "PGSUS", "SAHOL", "SASA", "SISE",
           "TAVHL", "TCELL", "THYAO", "TOASO", "TRALT", "TRMET", "TTKOM", "TUPRS", "VAKBN", "YKBNK"]
 
+TUM_TF = ["1m", "5m", "15m", "1h", "2h", "4h", "1d"]
+
+# Kullanıcının belirlediği sabitler: komisyon her alış ve satışta binde 2'dir, değişmez.
+SABIT = {"komisyon_binde": 2.0, "bsmv_dahil": False, "min_komisyon_tl": 0.0}
+
 VARSAYILAN = {
-    "baslangic_sermayesi": 100000.0,   # TL — panelden değiştirilir
-    "komisyon_binde": 1.5,             # her alış ve satışta, işlem tutarının binde kaçı
-    "bsmv_dahil": True,                # komisyon üzerine %5 BSMV eklensin mi
+    "baslangic_sermayesi": 5000.0,     # TL — kullanıcının tek girdisi
+    "komisyon_binde": 2.0,             # her alış ve satışta işlem tutarının binde 2'si (sabit)
+    "bsmv_dahil": False,
     "min_komisyon_tl": 0.0,
     "kayma_yuzde": 0.05,               # emir başına fiyat kayması (%)
     "evren": "tum",                    # tum: tüm BIST (YİP hariç, likiditeye göre) | liste: aşağıdaki liste
@@ -23,7 +28,12 @@ VARSAYILAN = {
     "hisseler": BIST30,
     "endeks": "XU100",
     "veri_kaynagi": "otomatik",        # otomatik | yahoo | borsapy
-    "zaman_dilimleri": {"15m": 0.15, "1h": 0.25, "2h": 0.25, "4h": 0.35},
+    # Zaman dilimlerinin başlangıç ağırlıkları. Her zaman dilimi kendi gölge portföyünde tek başına işlem
+    # yapar; tf_adaptif açıkken son günlerde kazandıran zaman diliminin ağırlığı artar (kâr odaklı seçim).
+    "zaman_dilimleri": {"5m": 0.05, "15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.15},
+    "taban_tf": "5m",                  # emirler bu barın açılışında gerçekleşir, stoplar bu barda izlenir
+    "tf_adaptif": True,
+    "tf_pencere_gun": 20,
     # Gerçek veriyle 2024-2026 testinde Ortalamaya Dönüş motoru üç yılın üçünde zarar etti: Konsey'de oy kullanmaz,
     # gölge portföyde izlenmeye devam eder.
     "aktif_motorlar": ["trend", "supertrend", "kirilim", "momentum"],
@@ -40,8 +50,20 @@ VARSAYILAN = {
     "basabas_atr_kat": 1.5,
     "gunluk_zarar_limiti_yuzde": 3.0,
     "endeks_filtresi": True,
-    "goreli_guc_filtresi": False,
-    "dinamik_evren": 0,                # >0: her gün o günkü en likit N hisseyle sınırla (analiz için)      # yalnız son dönemde BIST100'den güçlü hisseleri al
+    "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
+    "dinamik_evren": 0,                # >0: her gün o günkü (geçmiş 20 gün hacmine göre) en likit N hisse
+    # Korumalar (Freqtrade'in StoplossGuard / MaxDrawdown / CooldownPeriod / LowProfitPairs fikirleri)
+    "korumalar": True,
+    "koruma_stop_sayi": 3,             # son 24 saatte bu kadar stop olursa
+    "koruma_stop_bekle_saat": 4,       # ... bu kadar saat yeni alım yok
+    "koruma_dd_yuzde": 8.0,            # son 10 günün zirvesinden bu kadar düşüş varsa o gün yeni alım yok
+    "koruma_dd_gun": 10,
+    "koruma_bekleme_saat": 2,          # bir hisseden çıkınca aynı hisseye bu kadar saat girme
+    "koruma_dusuk_kar_yuzde": -4.0,    # bir hissede son 10 günde toplam bu kadar zarar ettiyse 5 gün o hisseye girme
+    # Durgun pozisyon (Freqtrade ROI tablosu fikri): bu kadar işlem günü geçti ve kâr riskin yarısına
+    # ulaşmadıysa çık, parayı daha iyi fırsata aktar
+    "durgun_gun": 8,
+    "durgun_r": 0.5,
     "likidite_kaymasi": True,          # sığ hissede ek fiyat kayması
     "rejim_filtresi": True,
     "min_islem_tl": 1000.0,
@@ -101,16 +123,19 @@ def dogrula(a):
                 continue
         elif k == "zaman_dilimleri":
             try:
-                v = {tf: max(0.0, float(v.get(tf, 0))) for tf in ("15m", "1h", "2h", "4h")}
+                v = {tf: max(0.0, float(x)) for tf, x in (v or {}).items() if tf in TUM_TF}
             except Exception:
                 continue
+            v = {tf: x for tf, x in v.items() if x > 0}
             if sum(v.values()) <= 0:
                 continue
         elif k == "aktif_motorlar":
             from .motorlar import MOTORLAR as _M
             v = [m for m in (v or []) if m in _M] or list(_M)
         elif k == "atr_zaman_dilimi":
-            v = v if v in ("15m", "1h", "2h", "4h") else "4h"
+            v = v if v in TUM_TF else "4h"
+        elif k == "taban_tf":
+            v = v if v in ("1m", "5m", "15m", "1h") else "5m"
         elif k == "evren":
             v = v if v in ("tum", "liste") else "tum"
         elif k in ("veri_kaynagi",):
@@ -118,6 +143,7 @@ def dogrula(a):
         elif k == "endeks":
             v = str(v).strip().upper() or "XU100"
         out[k] = v
+    out.update(SABIT)
     # mantıklı sınırlar
     out["baslangic_sermayesi"] = max(1000.0, out["baslangic_sermayesi"])
     out["komisyon_binde"] = min(max(0.0, out["komisyon_binde"]), 50.0)

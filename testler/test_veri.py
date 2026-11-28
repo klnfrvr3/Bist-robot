@@ -38,3 +38,41 @@ assert f(s1b.te[-1]) == "24 18:10"
 assert abs(s4b.c[-1] - 320.25) < 1e-9 and abs(s4b.o[2] - 321.5) < 1e-9
 print("4s barları (açılış, yüksek, düşük, kapanış):", list(zip(s4b.o, s4b.h, s4b.l, s4b.c)))
 print("TAMAM: veri testleri geçti")
+
+# ---------------------------------------------------------------- 5 dk'dan zaman dilimi üretimi
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from datetime import date
+import sentetik
+r5, r1 = sentetik.uret("AAA", date(2025, 6, 2), date(2026, 11, 24), tohum=3, son5_gun=60)
+d = {"5m": V.Seri.satirlardan("5m", V.temizle(r5)), "1h": V.Seri.satirlardan("1h", V.temizle(r1))}
+assert all(r[0] for r in V.temizle(r5)), "boş barlar atılmalı"
+gece = tz(24, 21, 0)
+S = V.seriler_uret(d, gece)
+gun = lambda s, g: [i for i in range(len(s)) if datetime.fromtimestamp(s.ts[i], V.TZ).date() == g]
+g0 = date(2026, 11, 20)
+for tf, beklenen in (("15m", 33), ("1h", 9), ("2h", 4), ("4h", 2), ("1d", 1)):
+    n = len(gun(S[tf], g0))
+    assert n == beklenen, (tf, n)
+# 5 dk'dan üretilen 1 saatlik barlar Yahoo'nun 1 saatlik barlarıyla aynı olmalı (09:30 kovasının hacmi hariç)
+y1 = V.Seri.satirlardan("1h", V.temizle(r1))
+iy = {y1.ts[i]: i for i in range(len(y1))}
+esit = 0
+for i in gun(S["1h"], g0):
+    j = iy[S["1h"].ts[i]]
+    assert all(abs(a - b) < 1e-9 for a, b in ((S["1h"].o[i], y1.o[j]), (S["1h"].h[i], y1.h[j]), (S["1h"].l[i], y1.l[j]), (S["1h"].c[i], y1.c[j]))), i
+    esit += 1
+assert esit == 9
+# 5 dk verisinden önceki günler Yahoo'nun 1 saatlik barlarından gelir
+ilk5 = S["5m"].ts[0]
+assert S["1h"].ts[0] < ilk5 - 30 * 86400 and len(S["1d"]) > 300, (len(S["1d"]),)
+# seans içinde (24 Kasım 12:50, veri 15 dk gecikmeli -> 12:35'e kadar): oluşan bar kesilir
+d2 = {"5m": V.Seri.satirlardan("5m", V.temizle([r for r in r5 if r[0] <= tz(24, 12, 35)])),
+      "1h": V.Seri.satirlardan("1h", V.temizle([r for r in r1 if r[0] <= tz(24, 12, 35)]))}
+S2 = V.seriler_uret(d2, tz(24, 12, 50))
+assert f(S2["5m"].ts[-1]) == "24 12:30", f(S2["5m"].ts[-1])   # 12:35 barı oluşmakta -> atılır
+assert f(S2["1h"].ts[-1]) == "24 11:30" and f(S2["1h"].te[-1]) == "24 12:30", (f(S2["1h"].ts[-1]), f(S2["1h"].te[-1]))
+assert f(S2["15m"].ts[-1]) == "24 12:15", f(S2["15m"].ts[-1])
+assert f(S2["2h"].te[-1]) == "24 11:30", f(S2["2h"].te[-1])
+assert f(S2["1d"].ts[-1]) == "23 09:30", f(S2["1d"].ts[-1])   # bugünün günlük barı henüz yok
+print("5 dk -> 15dk/1s/2s/4s/günlük üretimi doğru; son barlar:", {k: f(v.ts[-1]) for k, v in S2.items()})
+print("TAMAM: 5 dk veri testleri geçti")

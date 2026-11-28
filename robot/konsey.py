@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Konsey motoru: 5 motor x 4 zaman dilimi oylarını birleştirip sanal portföyü yönetir.
+"""Konsey motoru: 5 motor x 6 zaman dilimi oylarını birleştirip sanal portföyü yönetir.
 
-Aynı veriyle her motor kendi 'gölge' portföyünde de tek başına işlem yapar. Gölge
-portföylerin son N gündeki performansı, Konsey'deki oy ağırlıklarını belirler
-(adaptif ağırlık): son dönemde piyasaya uyan motorun sözü daha çok geçer.
+Kâr odaklı uyum (adaptif ağırlık) iki katmanlıdır ve aynı veriyle çalışan 'gölge' portföylere dayanır:
+  * Motorlar  : her motor kendi gölge portföyünde tek başına işlem yapar; son N günde kazandıranın
+                Konsey'deki oyu artar.
+  * Zaman dilimleri: 5 dk, 15 dk, 1 saat, 2 saat, 4 saat ve günlük oylarla ayrı ayrı (kendi ATR'leriyle)
+                işlem yapan gölge portföyler; son N günde kazandıran zaman diliminin ağırlığı artar.
+Emirler taban zaman diliminin (5 dk) bir sonraki barının açılışında gerçekleşir, stoplar 5 dk barlarda izlenir.
+Gerçek (sanal) portföy yalnız islem_bas_T anından sonra işlem yapar; gölgeler öncesinden ısınır.
 """
 from __future__ import annotations
 
@@ -13,9 +17,12 @@ from bisect import bisect_left, bisect_right
 
 from .motorlar import MOTORLAR, sinyal_hesapla
 from .portfoy import Portfoy
-from .veri import tarih_str, Seri
+from .veri import tarih_str, gun_no
 
-ZAMAN_DILIMLERI = ["15m", "1h", "2h", "4h"]
+ZAMAN_DILIMLERI = ["1m", "5m", "15m", "1h", "2h", "4h", "1d"]
+TF_SIRA = {tf: i for i, tf in enumerate(ZAMAN_DILIMLERI)}
+TF_AD = {"1m": "1 dk", "5m": "5 dk", "15m": "15 dk", "1h": "1 saat", "2h": "2 saat", "4h": "4 saat", "1d": "Günlük"}
+ISINMA_GUN = {"1d": 130}   # gösterge ısınması için başlangıçtan önce tutulacak takvim günü (varsayılan 70)
 
 
 def _son(seri, n=None, t0=None):
@@ -35,14 +42,33 @@ def _nan(x):
 class Konsey:
     def __init__(self, ayar):
         self.ayar = ayar
+        W = ayar.get("zaman_dilimleri") or {"1h": 1.0}
+        self.oy_tfler = sorted([tf for tf, w in W.items() if float(w) > 0 and tf in TF_SIRA], key=TF_SIRA.get)
+        atr_tf = ayar.get("atr_zaman_dilimi", "4h")
+        self.tfler = sorted(set(self.oy_tfler) | {"1h", "2h", "4h", atr_tf}, key=TF_SIRA.get)
+        taban = ayar.get("taban_tf", "5m")
+        if self.oy_tfler and TF_SIRA[self.oy_tfler[0]] < TF_SIRA.get(taban, 1):
+            taban = self.oy_tfler[0]
+        self.taban = taban if TF_SIRA.get(taban, 3) <= TF_SIRA["1h"] else "1h"
         self.portfoyler = {"konsey": Portfoy("konsey", ayar)}
         for m in MOTORLAR:
             self.portfoyler[m] = Portfoy(m, ayar)
+        self.tf_golge = len(self.oy_tfler) > 1
+        if self.tf_golge:
+            for tf in self.oy_tfler:
+                p = Portfoy("tf_" + tf, ayar)
+                p.atr_tf = tf
+                self.portfoyler["tf_" + tf] = p
         self.agirlik = {m: 1.0 / len(MOTORLAR) for m in MOTORLAR}
         self.agirlik_gecmis = []
+        self.tf_agirlik = self._tf_onsel()
+        self.tf_agirlik_gecmis = []
+        self.tf_ilk = {}            # zaman diliminin ilk oy verdiği an (verisi olmayan dilim yarışa girmez)
         self.son_T = None
         self.baslangic_T = None
+        self.islem_bas_T = None     # gerçek portföyün ilk işlem anı (None: baştan)
         self.gun = None
+        self.gun_sira = 0
         self.endeks_bas = None
         self.endeks_noktalar = []
         self.son_skorlar = {}
@@ -53,29 +79,45 @@ class Konsey:
         self.endeks_sig = None
         self.olaylar = []
 
+    def _tf_onsel(self):
+        W = self.ayar.get("zaman_dilimleri") or {}
+        top = sum(float(W[tf]) for tf in self.oy_tfler) or 1.0
+        return {tf: float(W[tf]) / top for tf in self.oy_tfler}
+
     # ------------------------------------------------------------ hazırlık
-    def hazirla(self, seriler, endeks=None, son_bar=None, bas_T=None):
+    def hazirla(self, seriler, endeks=None, son_bar=None, bas_T=None, sinyaller=None, endeks_sinyal=None):
         """seriler: sym -> {tf: Seri}. son_bar: canlı modda her seriden son N bar.
-        bas_T: simülasyon başlangıcı; bundan 70 gün öncesi (gösterge ısınması) dışındaki veri atılır."""
-        t0 = None if bas_T is None else bas_T - 70 * 86400
+        bas_T: simülasyon başlangıcı; bundan önceki ısınma payı dışındaki veri atılır.
+        sinyaller: (analiz) önceden hesaplanmış sym -> tf -> sinyal; yalnız kırpma yapılmıyorsa kullanılır."""
+        def t0(tf):
+            return None if bas_T is None else bas_T - ISINMA_GUN.get(tf, 70) * 86400
+
         self.veri = {}
         self.sig = {}
         for sym, d in seriler.items():
             if not d or len(d.get("1h") or []) == 0:
                 continue
-            d = {tf: _son(d[tf], son_bar, t0) for tf in ZAMAN_DILIMLERI}
-            if len(d["1h"]) == 0:
+            dd = {}
+            for tf in self.tfler:
+                s = d.get(tf)
+                if s is None:
+                    continue
+                dd[tf] = _son(s, son_bar, t0(tf))
+            if len(dd.get("1h") or []) == 0:
                 continue
-            self.veri[sym] = d
-            self.sig[sym] = {tf: sinyal_hesapla(d[tf]) for tf in ZAMAN_DILIMLERI}
+            self.veri[sym] = dd
+            hazir = (sinyaller or {}).get(sym) if son_bar is None and bas_T is None else None
+            self.sig[sym] = {tf: (hazir[tf] if hazir and tf in hazir else sinyal_hesapla(s)) for tf, s in dd.items()}
         self.endeks = None
         self.endeks_sig = None
         if endeks and len(endeks.get("1h") or []) > 0:
-            self.endeks = {tf: _son(endeks[tf], son_bar, t0) for tf in ZAMAN_DILIMLERI}
-            self.endeks_sig = {tf: sinyal_hesapla(self.endeks[tf]) for tf in ("1h", "4h")}
-        # likidite: o günden ÖNCEKİ 20 işlem gününün ortalama günlük TL hacmi (yalnız kayma maliyeti için;
-        # geleceği kullanmaz, canlı ve simülasyon aynı sonucu verir)
-        from .veri import gun_no
+            self.endeks = {tf: _son(endeks[tf], son_bar, t0(tf)) for tf in ("1h", "4h", self.taban) if endeks.get(tf) is not None}
+            if endeks_sinyal and son_bar is None and bas_T is None:
+                self.endeks_sig = endeks_sinyal
+            else:
+                self.endeks_sig = {tf: sinyal_hesapla(self.endeks[tf]) for tf in ("1h", "4h") if tf in self.endeks}
+        # likidite: o günden ÖNCEKİ 20 işlem gününün ortalama günlük TL hacmi (kayma maliyeti ve dinamik evren
+        # için; geleceği kullanmaz, canlı ve simülasyon aynı sonucu verir)
         self.lik_gun = {}
         for sym, d in self.veri.items():
             s1 = d["1h"]
@@ -92,24 +134,31 @@ class Konsey:
         for p in self.portfoyler.values():
             p.likidite = {}
         olaylar = []
+        tb = self.taban
         for sym, d in self.veri.items():
-            s15, s1 = d["15m"], d["1h"]
-            ilk15 = s15.ts[0] if len(s15) else None
+            s1 = d["1h"]
+            st = d.get(tb) if tb != "1h" else None
+            ilk = st.ts[0] if st is not None and len(st) else None
             for i in range(len(s1)):
-                if ilk15 is None or s1.te[i] <= ilk15:
+                if ilk is None or s1.te[i] <= ilk:
                     olaylar.append((s1.te[i], sym, "1h", i))
-            for i in range(len(s15)):
-                olaylar.append((s15.te[i], sym, "15m", i))
+            if st is not None:
+                for i in range(len(st)):
+                    olaylar.append((st.te[i], sym, tb, i))
         olaylar.sort()
         self.olaylar = olaylar
+
+    def _olay_serisi(self, d):
+        s = d.get(self.taban) if self.taban != "1h" else None
+        return s if s is not None and len(s) else d["1h"]
 
     def ortak_son_T(self, tolerans=3600):
         """Canlı mod: tüm hisselerin kapanmış barlarının ulaştığı ortak an (veri çekim zamanlaması
         farklı olduğunda bir hissenin barı atlanmasın diye). 1 saatten fazla geride kalan hisse
-        (işlem durdurma vb.) beklenmez."""
+        (işlem durdurma, sığ hisse vb.) beklenmez."""
         sonlar = []
         for d in self.veri.values():
-            s = d["15m"] if len(d["15m"]) else d["1h"]
+            s = self._olay_serisi(d)
             if len(s):
                 sonlar.append(s.te[-1])
         if not sonlar:
@@ -128,42 +177,48 @@ class Konsey:
         return bisect_right(seri.te, T) - 1
 
     def _deger(self, sym, tf, ad, T):
-        s = self.veri[sym][tf]
+        s = self.veri[sym].get(tf)
+        if s is None:
+            return None
         i = self._idx(s, T)
         if i < 0:
             return None
         v = self.sig[sym][tf][ad][i]
         return None if v != v else v
 
+    def _atr(self, sym, tf, T):
+        return self._deger(sym, tf, "atr", T) or self._deger(sym, "1h", "atr", T)
+
     def _skor(self, sym, T, fiyat):
-        W = self.ayar["zaman_dilimleri"]
+        W = self.tf_agirlik
         d, sg = self.veri[sym], self.sig[sym]
+        aktif = self._aktif()
         motor_top = {m: 0.0 for m in MOTORLAR}
         motor_w = {m: 0.0 for m in MOTORLAR}
         tf_skor = {}
-        ham = {}
-        for tf in ZAMAN_DILIMLERI:
-            w = float(W.get(tf, 0))
-            i = self._idx(d[tf], T)
-            if i < 0 or w <= 0:
+        for tf in self.oy_tfler:
+            w = W.get(tf, 0.0)
+            s = d.get(tf)
+            i = self._idx(s, T) if s is not None else -1
+            if i < 0:
                 tf_skor[tf] = None
                 continue
             ust, alt = 0.0, 0.0
-            ham[tf] = {}
+            sgt = sg[tf]
             for m in MOTORLAR:
-                v = sg[tf][m][i]
+                v = sgt[m][i]
                 if v != v:
-                    ham[tf][m] = None
                     continue
-                ham[tf][m] = v
-                motor_top[m] += w * v
-                motor_w[m] += w
-                if m in self._aktif():
+                if w > 0:
+                    motor_top[m] += w * v
+                    motor_w[m] += w
+                if m in aktif:
                     ust += self.agirlik[m] * v
                     alt += self.agirlik[m]
             tf_skor[tf] = (ust / alt) if alt > 0 else None
+            if tf not in self.tf_ilk and alt > 0:
+                self.tf_ilk[tf] = T
         motor_skor = {m: (motor_top[m] / motor_w[m] if motor_w[m] > 0 else None) for m in MOTORLAR}
-        aktif = self._aktif()
         ust = sum(self.agirlik[m] * s for m, s in motor_skor.items() if s is not None and m in aktif)
         alt = sum(self.agirlik[m] for m, s in motor_skor.items() if s is not None and m in aktif)
         konsey = ust / alt if alt > 0 else None
@@ -171,15 +226,19 @@ class Konsey:
         rejim = True
         if self.ayar.get("rejim_filtresi", True):
             for tf in ("4h", "2h"):
-                i = self._idx(d[tf], T)
+                s = d.get(tf)
+                i = self._idx(s, T) if s is not None else -1
                 if i >= 0 and not _nan(sg[tf]["ema50"][i]):
-                    rejim = d[tf].c[i] > sg[tf]["ema50"][i]
+                    rejim = s.c[i] > sg[tf]["ema50"][i]
                     break
-        atr = self._deger(sym, self.ayar.get("atr_zaman_dilimi", "4h"), "atr", T) or self._deger(sym, "1h", "atr", T)
+        atrs = {}
+        for tf in set(self.oy_tfler) | {self.ayar.get("atr_zaman_dilimi", "4h")}:
+            atrs[tf] = self._atr(sym, tf, T)
+        atr = atrs.get(self.ayar.get("atr_zaman_dilimi", "4h"))
         if self.ayar.get("goreli_guc_filtresi", False) and rejim and self.endeks:
             rejim = self._goreli_guc(sym, T) is not False
         return {"konsey": konsey, "motor": motor_skor, "tf": tf_skor, "rejim": rejim,
-                "atr": atr, "fiyat": fiyat, "T": T}
+                "atr": atr, "atrs": atrs, "fiyat": fiyat, "T": T}
 
     def _aktif(self):
         """Konsey'de oy kullanan motorlar (kapalı motorlar gölge portföyde çalışmaya devam eder)."""
@@ -188,14 +247,16 @@ class Konsey:
 
     def _goreli_guc(self, sym, T, n=20):
         """Hisse son n adet 4 saatlik barda BIST100'den iyi mi? Veri yoksa None."""
-        s, e = self.veri[sym]["4h"], self.endeks["4h"]
+        s, e = self.veri[sym].get("4h"), (self.endeks or {}).get("4h")
+        if s is None or e is None:
+            return None
         i, j = self._idx(s, T), self._idx(e, T)
         if i < n or j < n or not s.c[i - n] or not e.c[j - n]:
             return None
         return s.c[i] / s.c[i - n] > e.c[j] / e.c[j - n]
 
     def _endeks_ok(self, T):
-        if not self.ayar.get("endeks_filtresi", True) or not self.endeks:
+        if not self.ayar.get("endeks_filtresi", True) or not self.endeks or "4h" not in self.endeks:
             return True
         s4 = self.endeks["4h"]
         i = self._idx(s4, T)
@@ -211,12 +272,25 @@ class Konsey:
         if not self.endeks:
             return None
         best = None
-        for tf in ("15m", "1h"):
-            s = self.endeks[tf]
+        for tf in (self.taban, "1h"):
+            s = self.endeks.get(tf)
+            if s is None:
+                continue
             i = self._idx(s, T)
             if i >= 0 and (best is None or s.te[i] > best[0]):
                 best = (s.te[i], s.c[i])
         return best[1] if best else None
+
+    @staticmethod
+    def _pencere_getiri(p, L):
+        g = p.gunler
+        gunler = sorted(g)
+        if len(gunler) < 5:
+            return None
+        pencere = gunler[-L:]
+        bas = g[pencere[0]]["bas"]
+        son = g[pencere[-1]]["son"]
+        return (son / bas - 1.0) if bas > 0 else 0.0
 
     def _agirlik_guncelle(self):
         if not self.ayar.get("adaptif_agirlik", True):
@@ -225,14 +299,10 @@ class Konsey:
         L = int(self.ayar.get("adaptif_pencere_gun", 20))
         perf = {}
         for m in MOTORLAR:
-            g = self.portfoyler[m].gunler
-            gunler = sorted(g)
-            if len(gunler) < 5:
+            r = self._pencere_getiri(self.portfoyler[m], L)
+            if r is None:
                 return
-            pencere = gunler[-L:]
-            bas = g[pencere[0]]["bas"]
-            son = g[pencere[-1]]["son"]
-            perf[m] = (son / bas - 1.0) if bas > 0 else 0.0
+            perf[m] = r
         tau = 0.02
         mx = max(perf.values())
         ex = {m: math.exp((p - mx) / tau) for m, p in perf.items()}
@@ -242,6 +312,35 @@ class Konsey:
         self.agirlik_gecmis.append([self.gun, {m: round(w, 4) for m, w in self.agirlik.items()}])
         if len(self.agirlik_gecmis) > 800:
             self.agirlik_gecmis = self.agirlik_gecmis[-800:]
+
+    def _tf_agirlik_guncelle(self, T):
+        """Zaman dilimi ağırlıkları: yarısı başlangıç ağırlığı, yarısı son N günde kazandırana göre.
+        Yarışa yalnız en az N işlem günüdür verisi olan zaman dilimleri girer."""
+        onsel = self._tf_onsel()
+        if not self.ayar.get("tf_adaptif", True) or not self.tf_golge:
+            self.tf_agirlik = onsel
+            return
+        L = int(self.ayar.get("tf_pencere_gun", 20))
+        uygun = [tf for tf in self.oy_tfler if tf in self.tf_ilk and T - self.tf_ilk[tf] >= L * 1.4 * 86400]
+        if len(uygun) < 2:
+            self.tf_agirlik = onsel
+            return
+        perf = {}
+        for tf in uygun:
+            r = self._pencere_getiri(self.portfoyler["tf_" + tf], L)
+            if r is None:
+                return
+            perf[tf] = r
+        tau = 0.02
+        mx = max(perf.values())
+        ex = {tf: math.exp((p - mx) / tau) for tf, p in perf.items()}
+        top = sum(ex.values())
+        havuz = sum(onsel[tf] for tf in uygun)
+        self.tf_agirlik = {tf: (0.5 * onsel[tf] + 0.5 * havuz * ex[tf] / top) if tf in perf else onsel[tf]
+                           for tf in self.oy_tfler}
+        self.tf_agirlik_gecmis.append([self.gun, {tf: round(w, 4) for tf, w in self.tf_agirlik.items()}])
+        if len(self.tf_agirlik_gecmis) > 800:
+            self.tf_agirlik_gecmis = self.tf_agirlik_gecmis[-800:]
 
     # ------------------------------------------------------------ çalıştırma
     def calistir(self, T_son=None, ilerleme=None):
@@ -275,20 +374,27 @@ class Konsey:
             p.gun_guncelle()
         return adim
 
+    def gercek_aktif(self, T):
+        return self.islem_bas_T is None or T >= self.islem_bas_T
+
     def _adim(self, T, grup):
         a = self.ayar
         d = tarih_str(T)
         if d != self.gun:
             if self.gun is not None:
                 self._agirlik_guncelle()
+                self._tf_agirlik_guncelle(T)
             self.gun = d
-        for p in self.portfoyler.values():
+            self.gun_sira += 1
+        gercek = self.gercek_aktif(T)
+        aktif_p = [(ad, p) for ad, p in self.portfoyler.items() if ad != "konsey" or gercek]
+        for _, p in aktif_p:
+            p.gun_sira = self.gun_sira
             p.gun_kontrol(T)
         lik = {}
-        from .veri import gun_no
         g0 = gun_no(T)
         for (_, sym, _tf, _i) in grup:
-            gl = getattr(self, "lik_gun", {}).get(sym)
+            gl = self.lik_gun.get(sym)
             if gl:
                 k = bisect_right(gl[0], g0) - 1
                 if k >= 0 and gl[1][k] > 0:
@@ -298,25 +404,34 @@ class Konsey:
                 p.likidite = {}
             p.likidite.update(lik)
         # dinamik evren: o gün itibarıyla (geçmiş 20 gün hacmine göre) en likit N hisse
-        dn = int(self.ayar.get("dinamik_evren", 0) or 0)
+        dn = int(a.get("dinamik_evren", 0) or 0)
         if dn > 0 and getattr(self, "_evren_gun", None) != g0:
             self._evren_gun = g0
             sira = []
-            for sym2, gl in getattr(self, "lik_gun", {}).items():
+            for sym2, gl in self.lik_gun.items():
                 k = bisect_right(gl[0], g0) - 1
-                if k >= 0 and gl[1][k] >= float(self.ayar.get("min_gunluk_hacim_tl", 0)):
+                if k >= 0 and gl[1][k] >= float(a.get("min_gunluk_hacim_tl", 0)):
                     sira.append((gl[1][k], sym2))
             sira.sort(reverse=True)
             self._evren_set = {x for _, x in sira[:dn]}
+
+        # evren dışındaki, hiçbir portföyde pozisyonu/emri olmayan hisseyi işleme (sonucu değiştirmez, hızlandırır)
+        if dn > 0:
+            tut = set(self._evren_set)
+            for _, p in aktif_p:
+                tut.update(p.poz)
+                tut.update(p.bekleyen)
+            grup = [g for g in grup if g[1] in tut]
 
         # 1) yeni barlar: emirler açılışta gerçekleşir, stoplar kontrol edilir
         skorlar = {}
         for (_, sym, tf, i) in grup:
             s = self.veri[sym][tf]
-            atr = self._deger(sym, a.get("atr_zaman_dilimi", "4h"), "atr", T) or self._deger(sym, "1h", "atr", T)
-            for p in self.portfoyler.values():
-                p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, atr, s.ts[i])
-            skorlar[sym] = self._skor(sym, T, s.c[i])
+            sk = self._skor(sym, T, s.c[i])
+            atrs = sk["atrs"]
+            for _, p in aktif_p:
+                p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, atrs.get(p.atr_tf) or sk["atr"], s.ts[i])
+            skorlar[sym] = sk
 
         # 2) kararlar
         endeks_ok = self._endeks_ok(T)
@@ -324,24 +439,45 @@ class Konsey:
         giris = float(a["giris_esigi"])
         cikis = float(a["cikis_esigi"])
         maks = int(a["max_acik_pozisyon"])
-        for ad, p in self.portfoyler.items():
-            def S(sk):
-                return sk["konsey"] if ad == "konsey" else sk["motor"].get(ad)
+        durgun_gun = int(a.get("durgun_gun", 0) or 0)
+        durgun_r = float(a.get("durgun_r", 0.5))
+        evren = self._evren_set if dn > 0 else None
+        for ad, p in aktif_p:
+            if ad == "konsey":
+                def S(sk):
+                    return sk["konsey"]
+            elif ad.startswith("tf_"):
+                tfk = ad[3:]
+
+                def S(sk, tfk=tfk):
+                    return sk["tf"].get(tfk)
+            else:
+                def S(sk, ad=ad):
+                    return sk["motor"].get(ad)
 
             for sym, sk in skorlar.items():
+                ps = p.poz.get(sym)
+                if ps is None or sym in p.bekleyen:
+                    continue
                 s = S(sk)
-                if sym in p.poz and sym not in p.bekleyen and s is not None and s <= cikis:
-                    p.emir(sym, "SAT", p.poz[sym]["adet"], "Sinyal (skor %.2f)" % s, T, s)
-            if p.zarar_freni() or not endeks_ok:
+                if s is not None and s <= cikis:
+                    p.emir(sym, "SAT", ps["adet"], "Sinyal (skor %.2f)" % s, T, s)
+                elif durgun_gun > 0 and self.gun_sira - ps.get("gi", self.gun_sira) >= durgun_gun:
+                    risk = ps["giris"] - ps["ilk_stop"]
+                    if risk > 0 and sk["fiyat"] - ps["giris"] < durgun_r * risk:
+                        p.emir(sym, "SAT", ps["adet"], "Durgun pozisyon (%d gün)" % (self.gun_sira - ps["gi"]), T, s)
+            if p.zarar_freni() or not endeks_ok or p.koruma_engel(T):
                 continue
             adaylar = []
             for sym, sk in skorlar.items():
                 s = S(sk)
-                if s is None or s < giris or not sk["rejim"] or not sk["atr"]:
+                if s is None or s < giris or not sk["rejim"]:
                     continue
-                if sym in p.poz or sym in p.bekleyen or p.bekleme.get(sym) == d:
+                if sym in p.poz or sym in p.bekleyen or p.bekleme.get(sym) == d or p.kilitli(sym, T):
                     continue
-                if int(a.get("dinamik_evren", 0) or 0) > 0 and sym not in getattr(self, "_evren_set", ()):
+                if evren is not None and sym not in evren:
+                    continue
+                if not sk["atrs"].get(p.atr_tf):
                     continue
                 adaylar.append((s, sym))
             adaylar.sort(reverse=True)
@@ -349,24 +485,26 @@ class Konsey:
                 if len(p.poz) + p.bekleyen_al() >= maks:
                     break
                 sk = skorlar[sym]
-                adet = p.boyut(sk["fiyat"], sk["atr"], sym)
+                atr = sk["atrs"][p.atr_tf]
+                adet = p.boyut(sk["fiyat"], atr, sym)
                 if adet > 0:
-                    p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], sk["atr"])
+                    p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr)
 
-        for p in self.portfoyler.values():
+        for _, p in aktif_p:
             p.gun_guncelle()
             p.nokta(T)
 
-        # 3) karşılaştırma: BIST100 al-tut
-        ek = self._endeks_kapanis(T)
-        if ek:
-            if self.endeks_bas is None:
-                self.endeks_bas = ek
-            deger = round(self.portfoyler["konsey"].sermaye * ek / self.endeks_bas, 2)
-            if self.endeks_noktalar and self.endeks_noktalar[-1][0] // 3600 == T // 3600:
-                self.endeks_noktalar[-1] = [T, deger]
-            else:
-                self.endeks_noktalar.append([T, deger])
+        # 3) karşılaştırma: BIST100 al-tut (gerçek portföyün başladığı andan itibaren)
+        if gercek:
+            ek = self._endeks_kapanis(T)
+            if ek:
+                if self.endeks_bas is None:
+                    self.endeks_bas = ek
+                deger = round(self.portfoyler["konsey"].sermaye * ek / self.endeks_bas, 2)
+                if self.endeks_noktalar and self.endeks_noktalar[-1][0] // 3600 == T // 3600:
+                    self.endeks_noktalar[-1] = [T, deger]
+                else:
+                    self.endeks_noktalar.append([T, deger])
 
         for sym, sk in skorlar.items():
             self.son_skorlar[sym] = sk
@@ -375,8 +513,10 @@ class Konsey:
         """İşlem yapmadan, her hissenin en son kapanmış barına göre güncel skorunu hesapla (panel için)."""
         for sym, d in self.veri.items():
             adaylar = []
-            for tf in ("15m", "1h"):
-                s = d[tf]
+            for tf in (self.taban, "1h"):
+                s = d.get(tf)
+                if s is None:
+                    continue
                 i = len(s) - 1 if T is None else self._idx(s, T)
                 if i >= 0:
                     adaylar.append((s.te[i], s.c[i]))
@@ -394,19 +534,27 @@ class Konsey:
                     p.bolunme_uygula(sym, t, oran)
 
     # ------------------------------------------------------------ kalıcılık
+    ALANLAR = ("agirlik", "agirlik_gecmis", "tf_agirlik", "tf_agirlik_gecmis", "tf_ilk", "son_T", "baslangic_T",
+               "islem_bas_T", "gun", "gun_sira", "endeks_bas", "endeks_noktalar", "son_skorlar", "son_endeks_ok")
+
     def to_dict(self):
-        return {"portfoyler": {k: p.to_dict() for k, p in self.portfoyler.items()},
-                "agirlik": self.agirlik, "agirlik_gecmis": self.agirlik_gecmis,
-                "son_T": self.son_T, "baslangic_T": self.baslangic_T, "gun": self.gun,
-                "endeks_bas": self.endeks_bas, "endeks_noktalar": self.endeks_noktalar,
-                "son_skorlar": self.son_skorlar, "son_endeks_ok": self.son_endeks_ok}
+        d = {"portfoyler": {k: p.to_dict() for k, p in self.portfoyler.items()}}
+        for k in self.ALANLAR:
+            d[k] = getattr(self, k)
+        d["son_skorlar"] = {s: {x: v for x, v in sk.items() if x != "atrs"} for s, sk in self.son_skorlar.items()}
+        return d
 
     @classmethod
     def from_dict(cls, d, ayar):
         k = cls(ayar)
-        k.portfoyler = {ad: Portfoy.from_dict(pd, ayar) for ad, pd in d["portfoyler"].items()}
-        for kk in ("agirlik", "agirlik_gecmis", "son_T", "baslangic_T", "gun", "endeks_bas",
-                   "endeks_noktalar", "son_skorlar", "son_endeks_ok"):
+        for ad, pd in d["portfoyler"].items():
+            k.portfoyler[ad] = Portfoy.from_dict(pd, ayar)
+        for kk in cls.ALANLAR:
             if kk in d:
                 setattr(k, kk, d[kk])
+        # ayarda olmayan zaman dilimi ağırlıklarını at, yenileri başlangıç değeriyle ekle
+        on = k._tf_onsel()
+        k.tf_agirlik = {tf: float((k.tf_agirlik or {}).get(tf, on[tf])) for tf in k.oy_tfler}
+        for sk in k.son_skorlar.values():
+            sk.setdefault("atrs", {})
         return k

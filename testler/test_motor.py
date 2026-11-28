@@ -21,9 +21,9 @@ SEMBOLLER = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
 def veri_hazirla(simdi_tarih, drift=1.0):
     vy = VeriYoneticisi("/tmp/bist_test_cache", log=lambda *a: None)
     for i, s in enumerate(SEMBOLLER + ["XU100"]):
-        r15, r1 = sentetik.uret(s, date(2023, 12, 25), simdi_tarih, tohum=i + 7, endeks=(s == "XU100"),
-                                fiyat0=50 + 20 * i, drift_olcek=drift)
-        vy.ham_ata(s, r15, r1, kaynak="sentetik")
+        r5, r1 = sentetik.uret(s, date(2024, 6, 3), simdi_tarih, tohum=i + 7, endeks=(s == "XU100"),
+                               fiyat0=50 + 20 * i, drift_olcek=drift)
+        vy.ham_ata(s, {"5m": r5, "1h": r1}, kaynak="sentetik")
     return vy
 
 
@@ -74,7 +74,7 @@ def main():
     vy = veri_hazirla(simdi_tarih, drift)
     seriler = {s: vy.seriler(s, simdi) for s in SEMBOLLER}
     endeks = vy.seriler("XU100", simdi)
-    for tf in ("15m", "1h", "2h", "4h"):
+    for tf in ("5m", "15m", "1h", "2h", "4h", "1d"):
         s = seriler["AAA"][tf]
         print(tf, len(s), "ilk", datetime.fromtimestamp(s.ts[0], TZ), "son te", datetime.fromtimestamp(s.te[-1], TZ))
     t0 = time.time()
@@ -87,6 +87,7 @@ def main():
         sat = [x for x in p.islemler if x["yon"] == "SAT"]
         print("%-11s özk=%12.2f işlem=%4d kapanan=%4d açık=%d" % (ad, p.ozkaynak(), len(p.islemler), len(sat), len(p.poz)))
     print("ağırlık:", {m: round(w, 3) for m, w in k.agirlik.items()})
+    print("zaman dilimi ağırlığı:", {m: round(w, 3) for m, w in k.tf_agirlik.items()})
     h = kontrol(k, ayar)
     print("HATALAR:", h if h else "yok")
     pv = panel_verisi(k, ayar, "simulasyon")

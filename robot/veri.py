@@ -6,9 +6,12 @@ Kaynaklar:
   * borsapy : saidsurucu/borsapy (Borsa MCP'nin kullandığı kütüphane; TradingView kaynaklı)
   * otomatik: önce yahoo, olmazsa borsapy
 
-15 dk ve 1 saatlik barlar doğrudan çekilir; 2 ve 4 saatlik barlar 1 saatlik
-barlardan, BIST seansına hizalı olarak üretilir (seans 09:30 açılış emri,
-10:00-18:00 sürekli işlem, 18:10 kapanış).
+5 dakikalık (son 60 iş günü) ve 1 saatlik (son 2 yıl) barlar Yahoo'dan çekilir.
+15 dk, 1 saat, 2 saat, 4 saat ve günlük barlar 5 dakikalıklardan (5 dk verisi
+olmayan eski günlerde 1 saatlik barlardan) BIST seansına hizalı olarak üretilir:
+canlıda her döngüde yalnız 5 dakikalık barlar indirilir. 1 dakikalık veri (son
+~30 gün) yalnız analiz için isteğe bağlıdır. Gün içi veri 09:55 açılış eşleşmesiyle
+başlar ve 17:55-18:00 barıyla biter (18:00-18:10 kapanış seansı ayrı bar değildir).
 """
 from __future__ import annotations
 
@@ -21,6 +24,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -29,9 +33,12 @@ TABAN_DK = 9 * 60 + 30                      # 2s/4s kovaları için gün tabanı
 SEANS_SONU_DK = 18 * 60 + 10                # 18:10 kapanış seansı sonu
 GUN_BITTI_DK = 18 * 60 + 15                 # bu saatten sonra günün son barı kesinleşmiş sayılır
 
-ARALIK_SN = {"15m": 900, "1h": 3600}
-TAM_ARALIK = {"15m": "60d", "1h": "730d"}   # Yahoo sınırları: 15dk ~60 gün, 1s ~730 gün
-KISA_ARALIK = {"15m": "5d", "1h": "1mo"}
+VERI_SONU_DK = 18 * 60                      # gün içi barlar 18:00'de biter
+
+ARALIK_SN = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "1d": 86400}
+TF_DK = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "2h": 120, "4h": 240, "1d": 1440}
+TAM_ARALIK = {"1m": "7d", "5m": "60d", "15m": "60d", "1h": "730d"}   # Yahoo sınırları
+KISA_ARALIK = {"1m": "1d", "5m": "5d", "15m": "5d", "1h": "1mo"}
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
@@ -150,7 +157,7 @@ def kapali_barlar(seri, simdi):
     """Canlı modda henüz oluşmakta olan son barı çıkar (bakış-ileri hatasını önler). Seri ya da satır listesi alır."""
     satir = not isinstance(seri, Seri)
     if satir:
-        seri = Seri.satirlardan("15m", seri) if seri else Seri("15m", [], [], [], [], [], [])
+        seri = Seri.satirlardan("5m", seri) if seri else Seri("5m", [], [], [], [], [], [])
     n = len(seri)
     while n and seri.ts[n - 1] > simdi:
         n -= 1
@@ -160,38 +167,70 @@ def kapali_barlar(seri, simdi):
     return out.satirlar() if satir else out
 
 
-def ust_zaman_dilimi(s1h, dk, simdi):
-    """1 saatlik seriden 2s (dk=120) veya 4s (dk=240) seri üret. Yalnız tamamlanmış kovalar."""
-    kova_say = max(1, (SEANS_SONU_DK - TABAN_DK) // dk)
-    gruplar = []          # [(gun, kova, [indeksler])]
-    for i, t in enumerate(s1h.ts):
+def _kova_say(dk):
+    """Gün içi kova sayısı (09:30 tabanlı, veri 18:00'de biter). Artık süre kovanın yarısından
+    kısaysa son kovaya katılır: 1s -> 9 kova (17:30 ayrı, Yahoo ile aynı), 2s -> 4, 4s -> 2."""
+    span = VERI_SONU_DK - TABAN_DK
+    if dk >= span:
+        return 1
+    q, r = divmod(span, dk)
+    return q + (1 if r * 2 >= dk else 0)
+
+
+def topla(seri, dk, simdi, ad=None):
+    """Kısa barlı seriden dk dakikalık (dk >= 1440: günlük) seri üret. Yalnız tamamlanmış kovalar."""
+    gunluk = dk >= 1440
+    kova_say = 1 if gunluk else _kova_say(dk)
+    gruplar = []          # [(gun, kova, ilk, son)]
+    ts_ = seri.ts
+    for i in range(len(ts_)):
+        t = ts_[i]
         g = gun_no(t)
-        k = (dakika(t) - TABAN_DK) // dk
-        k = 0 if k < 0 else (kova_say - 1 if k > kova_say - 1 else k)
+        if gunluk:
+            k = 0
+        else:
+            k = (dakika(t) - TABAN_DK) // dk
+            k = 0 if k < 0 else (kova_say - 1 if k > kova_say - 1 else k)
         if gruplar and gruplar[-1][0] == g and gruplar[-1][1] == k:
-            gruplar[-1][2].append(i)
+            gruplar[-1][3] = i
         else:
-            gruplar.append((g, k, [i]))
+            gruplar.append([g, k, i, i])
     ts, te, o, h, l, c, v = [], [], [], [], [], [], []
-    for n, (g, k, idx) in enumerate(gruplar):
-        son_te = max(s1h.te[j] for j in idx)
-        t0 = s1h.ts[idx[0]]
-        if k < kova_say - 1:
-            nominal = gun_epoch(t0, TABAN_DK + (k + 1) * dk)
+    S_te, S_o, S_h, S_l, S_c, S_v = seri.te, seri.o, seri.h, seri.l, seri.c, seri.v
+    son_n = len(gruplar) - 1
+    for n, (g, k, a, b) in enumerate(gruplar):
+        son_te = max(S_te[a:b + 1])
+        t0 = ts_[a]
+        if gunluk or k == kova_say - 1:
+            nominal = gun_epoch(t0, VERI_SONU_DK)
         else:
-            nominal = gun_epoch(t0, SEANS_SONU_DK)
-        tamam = (son_te >= nominal) or (n < len(gruplar) - 1) or gun_bitti_mi(t0, simdi)
-        if not tamam:
+            nominal = gun_epoch(t0, TABAN_DK + (k + 1) * dk)
+        if not ((son_te >= nominal) or (n < son_n) or gun_bitti_mi(t0, simdi)):
             continue
-        ts.append(t0)
+        ts.append(gun_epoch(t0, TABAN_DK + (0 if gunluk else k * dk)))   # kovanın başlangıcı (Yahoo gibi)
         te.append(son_te)
-        o.append(s1h.o[idx[0]])
-        h.append(max(s1h.h[j] for j in idx))
-        l.append(min(s1h.l[j] for j in idx))
-        c.append(s1h.c[idx[-1]])
-        v.append(sum(s1h.v[j] for j in idx))
-    ad = "2h" if dk == 120 else ("4h" if dk == 240 else "%dm" % dk)
+        o.append(S_o[a])
+        h.append(max(S_h[a:b + 1]))
+        l.append(min(S_l[a:b + 1]))
+        c.append(S_c[b])
+        v.append(sum(S_v[a:b + 1]))
+    if ad is None:
+        ad = {5: "5m", 15: "15m", 30: "30m", 60: "1h", 120: "2h", 240: "4h"}.get(dk, "1d" if gunluk else "%dm" % dk)
     return Seri(ad, ts, o, h, l, c, v, te)
+
+
+def ust_zaman_dilimi(s1h, dk, simdi):
+    """Geriye uyumluluk: 1 saatlik seriden 2s/4s üret."""
+    return topla(s1h, dk, simdi)
+
+
+def birlestir(a, b):
+    """Aynı aralıklı iki seriyi uç uca ekle (a, b'nin ilk barından önce bitmeli)."""
+    if not len(a):
+        return b
+    if not len(b):
+        return a
+    return Seri(b.aralik, a.ts + b.ts, a.o + b.o, a.h + b.h, a.l + b.l, a.c + b.c, a.v + b.v, a.te + b.te)
 
 
 # ----------------------------------------------------------------- kaynaklar
@@ -240,14 +279,15 @@ def _http_json(url, zaman_asimi=25):
         return json.loads(r.read().decode("utf-8"))
 
 
-def yahoo_cek(sembol, aralik, rng):
-    """(satırlar, bölünmeler) döndürür. Satır: (ts, o, h, l, c, v)."""
+def yahoo_cek(sembol, aralik, rng, p1=None, p2=None):
+    """(satırlar, bölünmeler) döndürür. Satır: (ts, o, h, l, c, v). p1/p2 verilirse tarih aralığıyla çeker."""
     ysem = urllib.parse.quote(sembol + ".IS")
     son_hata = None
+    zaman = ("range=%s" % rng) if p1 is None else ("period1=%d&period2=%d" % (int(p1), int(p2)))
     for deneme in range(4):
         host = "query1.finance.yahoo.com" if deneme % 2 == 0 else "query2.finance.yahoo.com"
-        url = ("https://%s/v8/finance/chart/%s?interval=%s&range=%s"
-               "&includePrePost=false&events=div%%7Csplit" % (host, ysem, aralik, rng))
+        url = ("https://%s/v8/finance/chart/%s?interval=%s&%s"
+               "&includePrePost=false&events=div%%7Csplit" % (host, ysem, aralik, zaman))
         try:
             j = _http_json(url)
             ch = j.get("chart") or {}
@@ -286,8 +326,8 @@ def yahoo_cek(sembol, aralik, rng):
     raise VeriHatasi("%s %s: Yahoo'ya ulaşılamadı (%s)" % (sembol, aralik, son_hata))
 
 
-_BP_PERIYOT = {"15m": ["3mo", "1mo", "5d"], "1h": ["2y", "1y", "6mo", "3mo"]}
-_BP_KISA = {"15m": ["5d", "1mo"], "1h": ["1mo", "3mo"]}
+_BP_PERIYOT = {"1m": ["5d", "1d"], "5m": ["1mo", "5d"], "15m": ["3mo", "1mo", "5d"], "1h": ["2y", "1y", "6mo", "3mo"]}
+_BP_KISA = {"1m": ["1d", "5d"], "5m": ["5d", "1mo"], "15m": ["5d", "1mo"], "1h": ["1mo", "3mo"]}
 
 
 def borsapy_var_mi():
@@ -340,7 +380,7 @@ def _hiz_siniri(aralik_sn=0.12):
         _son_istek[0] = time.time()
 
 
-SAKLA_GUN = {"15m": 62, "1h": 800}
+SAKLA_GUN = {"1m": 35, "5m": 75, "15m": 62, "1h": 800}
 
 
 def _aralik_sec(aralik, son_ts, simdi):
@@ -352,27 +392,71 @@ def _aralik_sec(aralik, son_ts, simdi):
         return "1d", False
     if bosluk <= 4 * 86400:
         return "5d", False
-    if bosluk <= 25 * 86400:
+    if bosluk <= 25 * 86400 and aralik != "1m":
         return "1mo", False
     return TAM_ARALIK[aralik], True
+
+
+VARSAYILAN_ARALIKLAR = ("5m", "1h")
+
+
+def _bos(aralik):
+    return Seri(aralik, [], [], [], [], [], [])
+
+
+def seriler_uret(d, simdi):
+    """Ham 5dk/1s(/1dk) barlardan tüm zaman dilimlerini üret (yalnız kapanmış barlar).
+
+    1 saatlik seri: 5 dk verisinin ilk tam gününden önce Yahoo'nun 1 saatlik barları, sonrası 5 dk'lık
+    barların toplamı (canlıda yalnız 5 dk çekilir; geçmiş ve canlı aynı yoldan üretilir)."""
+    s1y = kapali_barlar(d["1h"], simdi) if d.get("1h") is not None else _bos("1h")
+    s5 = kapali_barlar(d["5m"], simdi) if d.get("5m") is not None else None
+    out = {}
+    if s5 is not None and len(s5):
+        t0 = s5.ts[0]
+        sinir = gun_epoch(t0, 0)
+        if dakika(t0) > 10 * 60 + 30:          # ilk gün yarımsa ertesi günden başla
+            sinir += 86400
+        j = bisect_left(s5.ts, sinir)
+        if j:
+            s5 = s5.dilim(j)
+        k = bisect_left(s1y.ts, sinir)
+        s1 = birlestir(s1y.dilim(0, k), topla(s5, 60, simdi, "1h"))
+        out["5m"] = s5
+        out["15m"] = topla(s5, 15, simdi, "15m")
+    else:
+        s1 = s1y
+        out["5m"] = _bos("5m")
+        out["15m"] = _bos("15m")
+    out["1h"] = s1
+    out["2h"] = topla(s1, 120, simdi, "2h")
+    out["4h"] = topla(s1, 240, simdi, "4h")
+    out["1d"] = topla(s1, 1440, simdi, "1d")
+    if d.get("1m") is not None:
+        out["1m"] = kapali_barlar(d["1m"], simdi)
+    return out
 
 
 class VeriYoneticisi:
     """Önbellekli, artımlı veri çekici. Yalnız eksik kısmı indirir; bölünme görülürse hisseyi baştan çeker."""
 
-    def __init__(self, klasor, kaynak="otomatik", log=print, isci=6):
+    def __init__(self, klasor, kaynak="otomatik", log=print, isci=6, araliklar=VARSAYILAN_ARALIKLAR):
         self.klasor = klasor
         self.kaynak = kaynak
         self.log = log
         self.isci = isci
+        self.araliklar = tuple(araliklar)
         os.makedirs(klasor, exist_ok=True)
-        self.ham = {}          # sym -> {"15m": Seri, "1h": Seri, "bol": [...], "kaynak": str}
+        self.ham = {}          # sym -> {"5m": Seri, "1h": Seri, ("1m": Seri), "bol": [...], "kaynak": str}
         self.kilit = threading.Lock()
         self.son_kaynak = None
 
-    def ham_ata(self, sym, rows15, rows1, bol=None, kaynak="?"):
-        self.ham[sym] = {"15m": Seri.satirlardan("15m", temizle(rows15)), "1h": Seri.satirlardan("1h", temizle(rows1)),
-                         "bol": [tuple(b) for b in (bol or [])], "kaynak": kaynak}
+    def ham_ata(self, sym, satirlar, bol=None, kaynak="?"):
+        """satirlar: {"5m": [...], "1h": [...], ("1m": [...])} Yahoo biçiminde satırlar."""
+        d = {"bol": [tuple(b) for b in (bol or [])], "kaynak": kaynak}
+        for ar, rows in satirlar.items():
+            d[ar] = Seri.satirlardan(ar, temizle(rows))
+        self.ham[sym] = d
 
     # -- önbellek
     def _yol(self, sym, aralik):
@@ -398,23 +482,46 @@ class VeriYoneticisi:
         hatalar = []
         for k in sira:
             try:
-                _hiz_siniri()
                 if k == "yahoo":
-                    rows, bol = yahoo_cek(sym, aralik, rng)
+                    if aralik == "1m" and tam:
+                        rows, bol = self._bir_dakika_parcali(sym)
+                    else:
+                        _hiz_siniri()
+                        rows, bol = yahoo_cek(sym, aralik, rng)
                 else:
                     if not borsapy_var_mi():
                         hatalar.append("borsapy kurulu değil")
                         continue
+                    _hiz_siniri()
                     rows, bol = borsapy_cek(sym, aralik, kisa=not tam)
                 return rows, bol, k
             except Exception as e:
                 hatalar.append(str(e))
         raise VeriHatasi("; ".join(hatalar))
 
-    def _sembol_guncelle(self, sym, tam):
+    def _bir_dakika_parcali(self, sym, gun=29):
+        """Yahoo 1 dk veriyi istek başına en fazla 7 gün verir; son ~30 günü 7'şer günlük parçalarla çek."""
+        simdi = int(time.time())
+        rows, bol = [], []
+        bas = simdi - gun * 86400
+        while bas < simdi:
+            son = min(simdi, bas + 7 * 86400)
+            _hiz_siniri()
+            try:
+                r, b = yahoo_cek(sym, "1m", None, bas, son)
+                rows += [x for x in r if bas <= x[0] < son]
+                bol += b
+            except VeriHatasi:
+                pass
+            bas = son
+        if not rows:
+            raise VeriHatasi("%s 1m: veri yok" % sym)
+        return rows, bol
+
+    def _sembol_guncelle(self, sym, tam, araliklar):
         sonuc = {"bol": []}
         simdi = time.time()
-        for aralik in ("15m", "1h"):
+        for aralik in araliklar:
             on = None if tam else self._oku(sym, aralik)
             eski = (on or {}).get("rows") or []
             son_ts = eski[-1][0] if eski else None
@@ -426,9 +533,9 @@ class VeriYoneticisi:
                 if "422" not in str(e) or not tam_mi:
                     raise
                 rows = None
-                for kisa in (["1y", "6mo", "3mo", "1mo"] if aralik == "1h" else ["1mo", "5d"]):
+                for kisa in {"1h": ["1y", "6mo", "3mo", "1mo"], "5m": ["1mo", "5d"], "15m": ["1mo", "5d"]}.get(aralik, ["5d", "1d"]):
                     try:
-                        rows, bol, kaynak = self._cek(sym, aralik, kisa, True)
+                        rows, bol, kaynak = self._cek(sym, aralik, kisa, False)
                         break
                     except VeriHatasi:
                         continue
@@ -454,25 +561,54 @@ class VeriYoneticisi:
             sonuc["kaynak"] = kaynak
         return sonuc
 
-    def guncelle(self, semboller, tam=False, ilerleme=None):
-        """Sembolleri çek/güncelle. Başarısız olanların listesini döndürür."""
+    def _onbellekten(self, sym, araliklar):
+        d = {"bol": [], "kaynak": "?"}
+        for ar in araliklar:
+            on = self._oku(sym, ar)
+            if not on or not on.get("rows"):
+                return None
+            d[ar] = Seri.satirlardan(ar, temizle(on["rows"]))
+            d["bol"] = sorted(set(d["bol"]) | set(tuple(b) for b in (on.get("bol") or [])))
+            d["kaynak"] = (on.get("kaynak") or "?") + " (önbellek)"
+        return d
+
+    def onbellek_yukle(self, semboller, araliklar=None):
+        """İnternete çıkmadan önbellekteki veriyi belleğe al (eksik olanların listesini döndürür)."""
+        araliklar = tuple(araliklar or self.araliklar)
+        eksik = []
+        for sym in semboller:
+            d = self._onbellekten(sym, araliklar)
+            if d:
+                self.ham[sym] = d
+            else:
+                eksik.append(sym)
+        return eksik
+
+    def guncelle(self, semboller, tam=False, ilerleme=None, araliklar=None):
+        """Sembolleri çek/güncelle. araliklar verilmezse yöneticinin varsayılanları. Başarısızları döndürür."""
+        araliklar = tuple(araliklar or self.araliklar)
         basarisiz = []
         tamam = [0]
 
         def is_(sym):
             try:
-                r = self._sembol_guncelle(sym, tam)
+                r = self._sembol_guncelle(sym, tam, araliklar)
                 with self.kilit:
+                    eski = self.ham.get(sym) or {}
+                    for ar, v in eski.items():           # bu turda çekilmeyen aralıkları koru
+                        if ar not in r and ar not in ("bol", "kaynak"):
+                            r[ar] = v
                     self.ham[sym] = r
                     self.son_kaynak = r.get("kaynak")
             except Exception as e:
-                on15, on1 = self._oku(sym, "15m"), self._oku(sym, "1h")
-                if on15 and on1 and on15.get("rows") and on1.get("rows"):
+                d = self._onbellekten(sym, araliklar)
+                if d:
                     with self.kilit:
-                        self.ham[sym] = {"15m": Seri.satirlardan("15m", temizle(on15["rows"])),
-                                         "1h": Seri.satirlardan("1h", temizle(on1["rows"])),
-                                         "bol": [tuple(b) for b in (on1.get("bol") or [])],
-                                         "kaynak": (on1.get("kaynak") or "?") + " (önbellek)"}
+                        eski = self.ham.get(sym) or {}
+                        for ar, v in eski.items():
+                            if ar not in d and ar not in ("bol", "kaynak"):
+                                d[ar] = v
+                        self.ham[sym] = d
                     self.log("UYARI %s güncellenemedi, önbellek kullanılıyor: %s" % (sym, e))
                 else:
                     basarisiz.append(sym)
@@ -485,7 +621,6 @@ class VeriYoneticisi:
 
         with ThreadPoolExecutor(max_workers=self.isci) as ex:
             list(ex.map(is_, semboller))
-        # artık evrende olmayan hisseleri bellekten at
         return basarisiz
 
     def birak(self, tut):
@@ -495,17 +630,21 @@ class VeriYoneticisi:
                 self.ham.pop(s, None)
 
     def seriler(self, sym, simdi=None):
-        """{"15m","1h","2h","4h"} -> Seri (yalnızca kapanmış barlar)."""
-        simdi = simdi or time.time()
+        """{"5m","15m","1h","2h","4h","1d"(,"1m")} -> Seri (yalnızca kapanmış barlar)."""
         d = self.ham.get(sym)
         if not d:
             return None
-        s15 = kapali_barlar(d["15m"], simdi)
-        s1 = kapali_barlar(d["1h"], simdi)
-        return {"15m": s15, "1h": s1,
-                "2h": ust_zaman_dilimi(s1, 120, simdi),
-                "4h": ust_zaman_dilimi(s1, 240, simdi)}
+        return seriler_uret(d, simdi or time.time())
 
     def bolunmeler(self, sym):
         d = self.ham.get(sym) or {}
         return [tuple(b) for b in d.get("bol") or []]
+
+    def son_bar(self, sym):
+        """En kısa aralıklı ham serinin son barı (fiyat ekranı için)."""
+        d = self.ham.get(sym) or {}
+        for ar in ("1m", "5m", "15m", "1h"):
+            s = d.get(ar)
+            if s is not None and len(s):
+                return s
+        return None

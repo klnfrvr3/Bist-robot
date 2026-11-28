@@ -11,7 +11,7 @@ permissions:
 jobs:
   analiz:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 175
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,8 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Simülasyonlar
         env:
-          ANALIZ_GUN: "1000"
           ANALIZ_HISSE: "120"
+          ANALIZ_ISCI: "4"
         run: python testler/analiz.py
       - name: Sonuçları 'analiz-sonuc' dalına yaz
         if: always()

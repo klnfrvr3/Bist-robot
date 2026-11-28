@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from .veri import tarih_str, yerel
+from .veri import gun_epoch, tarih_str, yerel
 
 
 def _r(x, n=2):
@@ -28,6 +28,11 @@ class Portfoy:
         self.son_fiyat = {}
         self.noktalar = []       # [[T, özkaynak], ...]
         self.bolunme_islenen = []
+        self.atr_tf = ayar.get("atr_zaman_dilimi", "4h")   # stop ve lot hesabında kullanılan ATR
+        self.koruma_bitis = 0    # bu ana kadar yeni alım yok (korumalar)
+        self.koruma_sebep = ""
+        self.kilit = {}          # sym -> bu ana kadar o hisseye girme (bekleme / düşük kâr)
+        self.gun_sira = 0        # Konsey'in işlem günü sayacı (durgun pozisyon için)
 
     # ------------------------------------------------------------ maliyetler
     def kom_orani(self):
@@ -75,9 +80,63 @@ class Portfoy:
         eq = self.ozkaynak()
         self.gun_bas = eq
         self.donmus = False
+        self._dusus_freni(T, eq)
         self.gunler[d] = {"tarih": d, "bas": _r(eq), "son": _r(eq), "islem": 0, "al": 0, "sat": 0,
                           "komisyon": 0.0, "gerceklesen": 0.0, "kazanan": 0, "kaybeden": 0}
         return True
+
+    # ------------------------------------------------------------ korumalar
+    def _dusus_freni(self, T, eq):
+        """MaxDrawdown: son N günün en yüksek gün sonu varlığından X% aşağıdaysa bugün yeni alım yok."""
+        a = self.ayar
+        if not a.get("korumalar"):
+            return
+        lim = float(a.get("koruma_dd_yuzde", 0) or 0)
+        n = int(a.get("koruma_dd_gun", 10) or 10)
+        if lim <= 0 or not self.gunler:
+            return
+        son_gunler = sorted(self.gunler)[-n:]
+        zirve = max(self.gunler[g]["son"] for g in son_gunler)
+        if zirve > 0 and (eq / zirve - 1) * 100.0 <= -lim:
+            self.koruma_bitis = max(self.koruma_bitis, gun_epoch(T, 23 * 60 + 59))
+            self.koruma_sebep = "düşüş freni (%d günde -%%%.1f)" % (n, (1 - eq / zirve) * 100)
+
+    def koruma_engel(self, T):
+        """Yeni alım engelli mi? Engelliyse sebebi döndürür."""
+        if self.ayar.get("korumalar") and T < self.koruma_bitis:
+            return self.koruma_sebep or "koruma"
+        return None
+
+    def kilitli(self, sym, T):
+        return self.ayar.get("korumalar") and T < self.kilit.get(sym, 0)
+
+    def _koruma_satis(self, sym, T, kz, kz_yuzde, sebep):
+        a = self.ayar
+        if not a.get("korumalar"):
+            return
+        bh = float(a.get("koruma_bekleme_saat", 0) or 0)
+        if bh > 0:                                                    # CooldownPeriod
+            self.kilit[sym] = max(self.kilit.get(sym, 0), T + bh * 3600)
+        if kz < 0 and (sebep.startswith("Stop") or sebep.startswith("İz")):   # StoplossGuard
+            n = 0
+            for t in reversed(self.islemler):
+                if t["T"] < T - 86400:
+                    break
+                if t["yon"] == "SAT" and t.get("kz", 0) < 0 and (t["sebep"].startswith("Stop") or t["sebep"].startswith("İz")):
+                    n += 1
+            if n >= int(a.get("koruma_stop_sayi", 3) or 3):
+                self.koruma_bitis = max(self.koruma_bitis, T + float(a.get("koruma_stop_bekle_saat", 4)) * 3600)
+                self.koruma_sebep = "%d stop / 24 saat" % n
+        lim = float(a.get("koruma_dusuk_kar_yuzde", 0) or 0)
+        if lim < 0:                                                   # LowProfitPairs
+            top = 0.0
+            for t in reversed(self.islemler):
+                if t["T"] < T - 10 * 86400:
+                    break
+                if t["yon"] == "SAT" and t["sembol"] == sym:
+                    top += t.get("kz_yuzde", 0.0)
+            if top <= lim:
+                self.kilit[sym] = max(self.kilit.get(sym, 0), T + 5 * 86400)
 
     def gun_guncelle(self):
         if self.gun in self.gunler:
@@ -147,7 +206,8 @@ class Portfoy:
         atr0 = e.get("atr") or atr or p * 0.02
         stop = p - float(self.ayar["stop_atr_kat"]) * atr0
         self.poz[sym] = {"adet": adet, "giris": p, "maliyet": maliyet, "T": T, "stop": stop,
-                         "ilk_stop": stop, "en_yuksek": p, "atr_giris": atr0, "skor": e.get("skor")}
+                         "ilk_stop": stop, "en_yuksek": p, "atr_giris": atr0, "skor": e.get("skor"),
+                         "gi": self.gun_sira}
         g = self._kayit(T)
         g["islem"] += 1
         g["al"] += 1
@@ -181,6 +241,7 @@ class Portfoy:
                               "sure_saat": _r((T - ps["T"]) / 3600.0, 1)})
         if sebep.startswith("Stop") or sebep.startswith("İz"):
             self.bekleme[sym] = tarih_str(T)
+        self._koruma_satis(sym, T, kz, kz / ps["maliyet"] * 100.0 if ps["maliyet"] else 0.0, sebep)
 
     def bar_isle(self, sym, o, h, l, c, T, atr, ts=None):
         """Bir sembolün yeni kapanan barı: bekleyen emirler açılışta (ts), stoplar bar içinde."""
@@ -234,7 +295,8 @@ class Portfoy:
     def to_dict(self):
         return {k: getattr(self, k) for k in (
             "ad", "sermaye", "nakit", "poz", "bekleyen", "islemler", "gunler", "gun", "gun_bas",
-            "donmus", "bekleme", "son_fiyat", "noktalar", "bolunme_islenen")}
+            "donmus", "bekleme", "son_fiyat", "noktalar", "bolunme_islenen", "atr_tf", "koruma_bitis",
+            "koruma_sebep", "kilit", "gun_sira")}
 
     @classmethod
     def from_dict(cls, d, ayar):
