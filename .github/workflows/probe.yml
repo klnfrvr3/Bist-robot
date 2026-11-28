@@ -1,0 +1,20 @@
+name: Veri yoklamasi
+on:
+  push:
+    branches: [probe2]
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: mkdir -p sonuc && python probe.py
+      - name: push
+        if: always()
+        run: |
+          cd sonuc && git init -q -b probe2-sonuc && git config user.name gha && git config user.email a@b.c
+          git add -A && git commit -qm sonuc && git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe2-sonuc
