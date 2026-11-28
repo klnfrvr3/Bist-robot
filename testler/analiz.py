@@ -46,29 +46,17 @@ ESKI_GUN = {"15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.20}
 SABIT = dict(tf_adaptif=False)
 YAVAS = dict(tf_pencere_gun=60, tf_adaptif_pay=0.25)
 KORUMASIZ = dict(korumalar=False, durgun_gun=0)
+J = dict(zaman_dilimleri=ESKI_TF, **YAVAS)          # canlıdaki ayar (2. turun en iyisi)
 SETLER = {
-    # eski çekirdek (15 dk'da emir) -> 5 dk'da emir -> + korumalar -> + durgun çıkış: etkileri tek tek
-    "a_eski_15dk": dict(zaman_dilimleri=ESKI_TF, taban_tf="15m", **SABIT, **KORUMASIZ),
-    "b_eski_5dk_emir": dict(zaman_dilimleri=ESKI_TF, **SABIT, **KORUMASIZ),
-    "c_eski_5dk_koruma": dict(zaman_dilimleri=ESKI_TF, **SABIT, durgun_gun=0),
-    "d_eski_5dk_koruma_durgun": dict(zaman_dilimleri=ESKI_TF, **SABIT),
-    "e_d_atr2s": dict(zaman_dilimleri=ESKI_TF, **SABIT, atr_zaman_dilimi="2h"),
-    "f_d_gunluk_oy": dict(zaman_dilimleri=ESKI_GUN, **SABIT),
-    "g_tum_tf_sabit": dict(**SABIT),
-    "h_tum_tf_yavas_uyum": dict(**YAVAS),
-    "i_tum_tf_hizli_uyum": {},
-    "j_eski_tf_yavas_uyum": dict(zaman_dilimleri=ESKI_TF, **YAVAS),
-    "sadece_1dk": dict(zaman_dilimleri={"1m": 1}, atr_zaman_dilimi="1m", taban_tf="1m"),
-    "sadece_5dk": dict(zaman_dilimleri={"5m": 1}, atr_zaman_dilimi="5m"),
-    "sadece_15dk": dict(zaman_dilimleri={"15m": 1}, atr_zaman_dilimi="15m"),
-    "sadece_1s": dict(zaman_dilimleri={"1h": 1}, atr_zaman_dilimi="1h"),
-    "sadece_4s": dict(zaman_dilimleri={"4h": 1}, atr_zaman_dilimi="4h"),
-    "sadece_gunluk": dict(zaman_dilimleri={"1d": 1}, atr_zaman_dilimi="1d"),
+    "j_canli": dict(J),
+    "m1_endeks_gunluk": dict(J, endeks_gunluk_filtre=True),
+    "m2_endeks_siki": dict(J, endeks_siki=True),
+    "m3_ayi_2poz": dict(J, ayi_max_pozisyon=2),
+    "m4_gunluk_ve_siki": dict(J, endeks_gunluk_filtre=True, endeks_siki=True),
+    "m5_ayi_2poz_siki": dict(J, ayi_max_pozisyon=2, endeks_siki=True),
 }
-ANA = [ad for ad in SETLER if not ad.startswith("sadece_")]
-ISLER = [("U", ad) for ad in ANA + ["sadece_1s", "sadece_4s", "sadece_gunluk"]] + \
-        [("K", ad) for ad in ANA + ["sadece_5dk", "sadece_15dk", "sadece_1s", "sadece_4s", "sadece_gunluk"]] + \
-        [("D", ad) for ad in ("sadece_1dk", "sadece_5dk", "sadece_15dk", "d_eski_5dk_koruma_durgun", "i_tum_tf_hizli_uyum")]
+ANA = list(SETLER)
+ISLER = [("U", ad) for ad in ANA] + [("K", ad) for ad in ANA]
 
 SERILER = None
 ENDEKS = None
@@ -199,13 +187,14 @@ def main():
     # 1 dk veri: son ~30 gün, yalnız D penceresinde evrene girebilecek hisseler
     bir_dk = sorted(_evren_birlesimi({s: tum[s] for s in birlesim}, PENCERE["D"], SON_T, N))
     t1 = time.time()
-    vy.guncelle(bir_dk, tam=True, araliklar=("1m",))
+    if any(p == "D" for p, _ in ISLER):
+        vy.guncelle(bir_dk, tam=True, araliklar=("1m",))
     print("veri (1dk): %d hisse, %.0f sn" % (len(bir_dk), time.time() - t1), flush=True)
     SERILER = {s: vy.seriler(s, simdi) for s in birlesim}
     ENDEKS = vy.seriler("XU100", simdi)
     t2 = time.time()
     SIG = {s: {tf: sinyal_hesapla(sr) for tf, sr in d.items()} for s, d in SERILER.items()}
-    ENDEKS_SIG = {tf: sinyal_hesapla(ENDEKS[tf]) for tf in ("1h", "4h")}
+    ENDEKS_SIG = {tf: sinyal_hesapla(ENDEKS[tf]) for tf in ("1h", "4h", "1d")}
     print("sinyaller: %.0f sn" % (time.time() - t2), flush=True)
     ornek = SERILER.get("THYAO") or next(iter(SERILER.values()))
     veri_ozet = {tf: [len(sr), datetime.fromtimestamp(sr.ts[0], TZ).strftime("%d.%m.%Y") if len(sr) else None]
@@ -241,7 +230,7 @@ def main():
             sat.append("| %s | %s | %s%s | %s | %s | %s | %s |" % (
                 r["ad"], c["toplam_yuzde"], "".join("%s | " % r["yillik"].get(y, {}).get("getiri", "") for y in yillar),
                 c["max_dusus"], c["sharpe"], c["isabet"], c["islem"], c["komisyon"]))
-        y = next((r for r in rs if r["ad"] == "i_tum_tf_hizli_uyum"), None)
+        y = next((r for r in rs if r["ad"] == "j_canli"), None)
         if y:
             sat += ["", "Tüm zaman dilimli ayardaki zaman dilimi gölge portföyleri (her biri tek başına, kendi ATR'siyle):", "",
                     "| Zaman dilimi | Getiri % | İşlem | İsabet % | Komisyon TL | Son ağırlık |", "|---|---|---|---|---|---|"]

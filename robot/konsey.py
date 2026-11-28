@@ -115,11 +115,11 @@ class Konsey:
         self.endeks = None
         self.endeks_sig = None
         if endeks and len(endeks.get("1h") or []) > 0:
-            self.endeks = {tf: _son(endeks[tf], son_bar, t0(tf)) for tf in ("1h", "4h", self.taban) if endeks.get(tf) is not None}
-            if endeks_sinyal and son_bar is None and bas_T is None:
+            self.endeks = {tf: _son(endeks[tf], son_bar, t0(tf)) for tf in ("1h", "4h", "1d", self.taban) if endeks.get(tf) is not None}
+            if endeks_sinyal and son_bar is None and bas_T is None and "1d" in endeks_sinyal:
                 self.endeks_sig = endeks_sinyal
             else:
-                self.endeks_sig = {tf: sinyal_hesapla(self.endeks[tf]) for tf in ("1h", "4h") if tf in self.endeks}
+                self.endeks_sig = {tf: sinyal_hesapla(self.endeks[tf]) for tf in ("1h", "4h", "1d") if tf in self.endeks}
         # likidite: o günden ÖNCEKİ 20 işlem gününün ortalama günlük TL hacmi (kayma maliyeti ve dinamik evren
         # için; geleceği kullanmaz, canlı ve simülasyon aynı sonucu verir)
         self.lik_gun = {}
@@ -259,17 +259,30 @@ class Konsey:
             return None
         return s.c[i] / s.c[i - n] > e.c[j] / e.c[j - n]
 
+    def _endeks_gunluk_ust(self, T):
+        """BIST100 son kapanmış günlük barı günlük EMA50'nin üstünde mi? Veri yoksa None."""
+        if not self.endeks or "1d" not in self.endeks or "1d" not in (self.endeks_sig or {}):
+            return None
+        s = self.endeks["1d"]
+        i = self._idx(s, T)
+        if i < 0 or _nan(self.endeks_sig["1d"]["ema50"][i]):
+            return None
+        return s.c[i] > self.endeks_sig["1d"]["ema50"][i]
+
     def _endeks_ok(self, T):
-        if not self.ayar.get("endeks_filtresi", True) or not self.endeks or "4h" not in self.endeks:
+        a = self.ayar
+        if not a.get("endeks_filtresi", True) or not self.endeks or "4h" not in self.endeks:
             return True
+        if a.get("endeks_gunluk_filtre") and self._endeks_gunluk_ust(T) is False:
+            return False
         s4 = self.endeks["4h"]
         i = self._idx(s4, T)
         if i >= 0 and not _nan(self.endeks_sig["4h"]["ema50"][i]):
-            if s4.c[i] > self.endeks_sig["4h"]["ema50"][i]:
-                return True
+            ust4 = s4.c[i] > self.endeks_sig["4h"]["ema50"][i]
             s1 = self.endeks["1h"]
             j = self._idx(s1, T)
-            return j >= 0 and self.endeks_sig["1h"]["st_yon"][j] == 1
+            st1 = j >= 0 and self.endeks_sig["1h"]["st_yon"][j] == 1
+            return (ust4 and st1) if a.get("endeks_siki") else (ust4 or st1)
         return True
 
     def _endeks_kapanis(self, T):
@@ -445,6 +458,9 @@ class Konsey:
         giris = float(a["giris_esigi"])
         cikis = float(a["cikis_esigi"])
         maks = int(a["max_acik_pozisyon"])
+        ayi_maks = int(a.get("ayi_max_pozisyon", 0) or 0)
+        if ayi_maks > 0 and self._endeks_gunluk_ust(T) is False:
+            maks = min(maks, ayi_maks)          # düşüş piyasasında daha az hisse
         durgun_gun = int(a.get("durgun_gun", 0) or 0)
         durgun_r = float(a.get("durgun_r", 0.5))
         evren = self._evren_set if dn > 0 else None
