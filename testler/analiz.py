@@ -39,7 +39,8 @@ def ts(y, m, d, sa=9, dk=0):
 
 
 SON_T = ts(2026, 11, 25, 18, 10)
-PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 10, 30)}
+PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 10, 30),
+           "U2": ts(2024, 4, 15), "U3": ts(2024, 6, 17), "U4": ts(2024, 9, 16), "K2": ts(2026, 9, 22)}
 
 ESKI_TF = {"15m": 0.15, "1h": 0.25, "2h": 0.25, "4h": 0.35}
 ESKI_GUN = {"15m": 0.10, "1h": 0.20, "2h": 0.20, "4h": 0.30, "1d": 0.20}
@@ -50,17 +51,16 @@ J = dict(zaman_dilimleri=ESKI_TF, **YAVAS)          # 2. turun en iyisi
 SIKI = dict(J, endeks_siki=True)                  # 3. tur: sıkı endeks süzgeci
 AYI = dict(SIKI, ayi_max_pozisyon=2)              # + düşüş piyasasında en fazla 2 hisse
 SETLER = {
-    "n1_siki_emir1s": dict(SIKI, taban_tf="1h"),
-    "n2_siki_emir15dk": dict(SIKI, taban_tf="15m"),
-    "n3_siki_emir5dk": dict(SIKI, taban_tf="5m"),
-    "n4_ayi_emir1s": dict(AYI, taban_tf="1h"),
-    "n5_ayi_emir15dk": dict(AYI, taban_tf="15m"),
-    "n6_ayi_emir5dk": dict(AYI, taban_tf="5m"),
-    "j_emir1s": dict(J, taban_tf="1h"),
-    "j_emir5dk": dict(J, taban_tf="5m"),
+    "A_canli_5dk": dict(J),
+    "B_siki_5dk": dict(SIKI),
+    "C_siki_ayi_5dk": dict(AYI),
+    "C_kopya": dict(AYI),
+    "D_siki_1s": dict(SIKI, taban_tf="1h", golge_tfler=[]),
+    "E_siki_ayi_1s": dict(AYI, taban_tf="1h", golge_tfler=[]),
+    "F_siki_ayi_15dk": dict(AYI, taban_tf="15m", golge_tfler=[]),
 }
 ANA = list(SETLER)
-ISLER = [("U", ad) for ad in ANA] + [("K", ad) for ad in ANA]
+ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "K", "K2") for ad in ANA]
 
 SERILER = None
 ENDEKS = None
@@ -218,13 +218,28 @@ def main():
            "%s · %d hisse (her gün o günkü en likit %d) · sermaye %s TL · komisyon binde 2 · son gün 25.11.2026" % (
                rapor["tarih"], len(SERILER), N, int(SERMAYE)), ""]
     adlar = {"K": "5 dk verili dönem (8 Eyl - 25 Kas 2026)", "U": "Uzun dönem (15 Şub 2024 - 25 Kas 2026)",
-             "D": "1 dk verili dönem (30 Eki - 25 Kas 2026)"}
-    for pen in ("K", "U", "D"):
+             "D": "1 dk verili dönem (30 Eki - 25 Kas 2026)", "U2": "15 Nis 2024 - 25 Kas 2026",
+             "U3": "17 Haz 2024 - 25 Kas 2026", "U4": "16 Eyl 2024 - 25 Kas 2026", "K2": "22 Eyl - 25 Kas 2026"}
+    import statistics as _st
+    sat += ["## Ayar başına ortalama (farklı başlangıç tarihleri)", "",
+            "| Ayar | Uzun: ort. getiri % | Uzun: en kötü % | Uzun: ort. maks. düşüş % | Uzun: ort. Sharpe | Düşüş dönemi: ort. % |",
+            "|---|---|---|---|---|---|"]
+    for ad in dict.fromkeys(r["ad"] for r in sonuclar):
+        u = [r for r in sonuclar if r["ad"] == ad and r["pencere"].startswith("U")]
+        k_ = [r for r in sonuclar if r["ad"] == ad and r["pencere"].startswith("K")]
+        if not u:
+            continue
+        sat.append("| %s | %.1f | %.1f | %.1f | %.2f | %s |" % (
+            ad, _st.mean(r["ist"]["toplam_yuzde"] for r in u), min(r["ist"]["toplam_yuzde"] for r in u),
+            _st.mean(r["ist"]["max_dusus"] for r in u), _st.mean((r["ist"]["sharpe"] or 0) for r in u),
+            "%.1f" % _st.mean(r["ist"]["toplam_yuzde"] for r in k_) if k_ else "-"))
+    sat.append("")
+    for pen in ("U", "U2", "U3", "U4", "K", "K2", "D"):
         rs = [r for r in sonuclar if r["pencere"] == pen]
         if not rs:
             continue
         sat += ["## " + adlar[pen], ""]
-        yillar = sorted({y for r in rs for y in r["yillik"]}) if pen == "U" else []
+        yillar = sorted({y for r in rs for y in r["yillik"]}) if pen.startswith("U") else []
         sat.append("| Ayar | Toplam % | " + "".join("%s | " % y for y in yillar) + "MaksDüş % | Sharpe | İsabet % | İşlem | Komisyon TL |")
         sat.append("|---|---|" + "---|" * len(yillar) + "---|---|---|---|---|")
         e = rs[0]
@@ -234,7 +249,7 @@ def main():
             sat.append("| %s | %s | %s%s | %s | %s | %s | %s |" % (
                 r["ad"], c["toplam_yuzde"], "".join("%s | " % r["yillik"].get(y, {}).get("getiri", "") for y in yillar),
                 c["max_dusus"], c["sharpe"], c["isabet"], c["islem"], c["komisyon"]))
-        y = next((r for r in rs if r["ad"] == "n3_siki_emir5dk"), None)
+        y = next((r for r in rs if r["ad"] == "C_siki_ayi_5dk"), None) if pen == "U" else None
         if y:
             sat += ["", "Tüm zaman dilimli ayardaki zaman dilimi gölge portföyleri (her biri tek başına, kendi ATR'siyle):", "",
                     "| Zaman dilimi | Getiri % | İşlem | İsabet % | Komisyon TL | Son ağırlık |", "|---|---|---|---|---|---|"]
