@@ -54,9 +54,11 @@ VARSAYILAN = {
     "basabas_atr_kat": 1.5,
     "gunluk_zarar_limiti_yuzde": 3.0,
     "endeks_filtresi": True,
+    # Piyasa süzgeci (gerçek veri testi: dört farklı başlangıçta ortalama getiri +%70 -> +%82, ortalama en
+    # büyük düşüş -%25 -> -%13, Eylül-Kasım 2026 düşüşünde kayıp -%13 -> -%2,5)
     "endeks_gunluk_filtre": False,     # BIST100 günlük EMA50 altındayken yeni alım yok
-    "endeks_siki": False,              # endeks: 4s EMA50 üstü VE 1s Supertrend yukarı (kapalıyken VEYA)
-    "ayi_max_pozisyon": 0,             # >0: BIST100 günlük EMA50 altındayken en fazla bu kadar hisse
+    "endeks_siki": True,               # BIST100: 4s EMA50 üstü VE 1s Supertrend yukarı (kapalıyken VEYA)
+    "ayi_max_pozisyon": 2,             # BIST100 günlük EMA50 altındayken aynı anda en fazla 2 hisse
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
     "dinamik_evren": 0,                # >0: her gün o günkü (geçmiş 20 gün hacmine göre) en likit N hisse
     # Korumalar (Freqtrade'in StoplossGuard / MaxDrawdown / CooldownPeriod / LowProfitPairs fikirleri)

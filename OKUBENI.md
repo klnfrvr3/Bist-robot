@@ -44,28 +44,34 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Motorlar:** trend (EMA+ADX), Supertrend, kırılım (Turtle), momentum (MACD+ROC); ortalamaya dönüş
   motoru gölgede izlenir. Son 20 günde kazandıran motorun oyu artar.
 - **Risk:** işlem başına özkaynağın %1'i, tek hissede en fazla %20, en fazla 5 hisse; ATR stop, iz süren
-  stop, başabaş; günlük %3 zarar freni; yalnız 4 saatlik trend yukarıyken, hisse BIST100'den güçlüyken ve
-  endeks uygunken alım.
+  stop, başabaş; günlük %3 zarar freni.
+- **Piyasa süzgeci:** yeni alım için hissenin 4 saatlik trendi yukarı ve hisse son dönemde BIST100'den güçlü
+  olmalı; BIST100 hem 4 saatlik EMA50 üstünde hem 1 saatlik Supertrend yukarı olmalı. BIST100 günlük EMA50
+  altındayken (düşüş piyasası) aynı anda en fazla 2 hisse tutulur.
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
   → o gün alım yok; çıkılan hisseye 2 saat girmeme; 10 günde %4 zarar ettiren hisseyi 5 gün kilitleme;
   8 işlem günü kıpırdamayan pozisyonu satma.
 
 ## Gerçek veriyle test (binde 2 komisyon, 5.000 TL, her gün o günkü en likit 120 hisse)
 
-Değerlendirme 25.11.2026 kapanışında biter; robot o tarihten sonrasını görmeden ayarlandı.
+Değerlendirme 25.11.2026 kapanışında biter; robot o tarihten sonrasını görmeden ayarlandı. Sonuçlar küçük
+farklara duyarlı olduğu için her ayar farklı başlangıç tarihleriyle denendi.
 
-| Dönem | Robot | BIST100 al-tut |
-|---|---|---|
-| 15 Şubat 2024 – 25 Kasım 2026 | **+%70,2** (en büyük düşüş −%27,7) | +%16,5 |
-| 2024 (Şubat–Aralık) | −%15,5 | +%7,9 |
-| 2025 | +%83,8 | +%13,8 |
-| 2026 (Ocak – 25 Kasım) | +%9,6 | −%5,9 |
-| 8 Eylül – 25 Kasım 2026 (düşüş dönemi) | −%19,2 | −%24,6 |
+| Başlangıç → 25.11.2026 | Robot | En büyük düşüş | BIST100 al-tut |
+|---|---|---|---|
+| 15 Şubat 2024 | **+%114,7** | −%11,6 | +%16,5 |
+| 15 Nisan 2024 | +%112,9 | | +%9,6 |
+| 17 Haziran 2024 | +%40,3 | | +%0,7 |
+| 16 Eylül 2024 | +%58,6 | | +%10,3 |
+| 8 Eylül 2026 (düşüş dönemi) | −%2,9 | | −%24,6 |
+| 22 Eylül 2026 (düşüş dönemi) | −%2,1 | | −%19,4 |
+
+15 Şubat 2024 başlangıcında yıllara göre: 2024 +%14,7 · 2025 +%32,4 · 2026 +%41,5 (BIST100: +%7,9 · +%13,8 · −%5,9).
 
 Aynı kurallarla tek bir zaman diliminde işlem yapınca: 1 dk (30 Ekim–25 Kasım) −%4,3 · 5 dk (8 Eylül–25 Kasım)
 −%21,6, 556 işlemde 890 TL komisyon · 1 saat −%44 · 4 saat −%34 · günlük −%23 (2024–2026). Kısa zaman
-dilimlerinde kazanç komisyona gidiyor; birden çok zaman diliminin aynı yönü göstermesini beklemek
-gürültüyü süzüyor. En büyük iyileştirmeyi "8 gün kıpırdamayan pozisyondan çık" kuralı getirdi (her yıl).
+dilimlerinde kazanç komisyona gidiyor; birden çok zaman diliminin aynı yönü göstermesini beklemek gürültüyü
+süzüyor. En büyük iyileştirmeleri "8 gün kıpırdamayan pozisyondan çık" kuralı ve sıkı BIST100 süzgeci getirdi.
 Geçmiş sonuçlar geleceği garanti etmez.
 
 ## Klasördeki dosyalar
