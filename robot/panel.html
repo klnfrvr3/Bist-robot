@@ -329,7 +329,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       </div>
       <div class="engines" id="motorKart"></div>
       <div class="card" style="margin:14px 0 12px" id="tfKart">
-        <div class="hd"><h3>Zaman dilimi yarışı</h3><span class="sub">her zaman dilimi aynı sermaye ve komisyonla, kendi ATR'siyle tek başına işlem yapar; son 20 günde kazandıranın ağırlığı artar</span><span class="spacer"></span><div class="legend" id="tfLegend"></div></div>
+        <div class="hd"><h3>Zaman dilimi yarışı</h3><span class="sub" id="tfAlt">her zaman dilimi aynı sermaye ve komisyonla, kendi ATR'siyle tek başına işlem yapar</span><span class="spacer"></span><div class="legend" id="tfLegend"></div></div>
         <div class="bd"><div class="chart" id="tfEgri"></div><div class="tw" id="tfTablo" style="margin-top:10px"></div></div>
       </div>
       <div class="note" style="margin-top:12px" id="arastirma"></div>
@@ -696,6 +696,8 @@ function tfCiz(){
   const seriler=[{ad:'Konsey (gerçek)',renk:'--s1',n:e.konsey||[]}].concat(Z.map(z=>({ad:TF_UZUN[z.kod]||z.kod,renk:TF_RENK[z.kod]||'--s7',n:e['tf_'+z.kod]||[],ince:true})));
   if(e.endeks&&e.endeks.length) seriler.push({ad:'BIST100',renk:'--bench',n:e.endeks,ince:true,kesik:true});
   $('#tfLegend').innerHTML=seriler.map(s=>`<span><i style="background:${css(s.renk)}"></i>${s.ad}</span>`).join('');
+  const a=AYAR||{}, golge=Z.filter(z=>!z.onsel).map(z=>TF_UZUN[z.kod]||z.kod);
+  $('#tfAlt').textContent=`her zaman dilimi aynı sermaye ve komisyonla, kendi ATR'siyle tek başına işlem yapar`+(a.tf_adaptif?`; ağırlığın %${N0.format((a.tf_adaptif_pay||0.5)*100)}'i son ${a.tf_pencere_gun||20} günde kazandıran zaman dilimine kayar`:'')+(golge.length?` · ${golge.join(' ve ')} yalnız yarışır, oy vermez`:'');
   cizgi($('#tfEgri'), seriler, {h:260, taban:PANEL.ozet.sermaye});
   $('#tfTablo').innerHTML=`<table><thead><tr><th class="l">Zaman dilimi</th><th>Konsey'deki ağırlık</th><th>Başlangıç ağırlığı</th><th>Getiri</th><th>İşlem</th><th>İsabet</th><th class="opt">Komisyon ₺</th><th class="opt">Açık</th></tr></thead><tbody>${Z.map(z=>{const s=z.ist||{}; return `<tr><td class="l"><i class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:${css(TF_RENK[z.kod]||'--s7')}"></i><b>${TF_UZUN[z.kod]||z.kod}</b></td><td class="num"><b>%${N2.format(z.agirlik)}</b></td><td class="num mut">%${N2.format(z.onsel)}</td><td>${yuzde(s.toplam_yuzde)}</td><td class="num">${s.islem??'—'}</td><td class="num">${s.isabet==null?'—':'%'+N2.format(s.isabet)}</td><td class="num opt">${s.komisyon==null?'—':TL.format(s.komisyon)}</td><td class="num opt">${z.acik||0}</td></tr>`;}).join('')}</tbody></table>`;
 }

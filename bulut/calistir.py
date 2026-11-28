@@ -266,10 +266,24 @@ class Bulut:
                         "skor": None if sk.get("konsey") is None else round(sk["konsey"], 3)})
         out.sort(key=lambda r: -(r["hacim_tl"] or 0))
         e = self.evren or {}
-        endeks = self.fiyat.get("XU100")
-        return {"hepsi": out, "endeks": {"fiyat": endeks["fiyat"], "degisim": endeks["degisim"]} if endeks else None,
+        return {"hepsi": out, "endeks": self._endeks_fiyat(),
                 "yip": e.get("yip") or [], "saat": yerel(self.fiyat_zaman).strftime("%d.%m %H:%M") if self.fiyat_zaman else None,
                 "kaynak": "TradingView (15 dk gecikmeli)"}
+
+    def _endeks_fiyat(self):
+        """BIST100 son değeri ve günlük değişimi (Yahoo 5 dk barlarından; TradingView taraması endeks vermiyor)."""
+        s = self.vy.son_bar(self.ayar["endeks"])
+        if s is None or not len(s):
+            return None
+        from robot.veri import gun_no
+        n = len(s)
+        son_gun = gun_no(s.ts[n - 1])
+        i = n - 1
+        while i >= 0 and gun_no(s.ts[i]) == son_gun:
+            i -= 1
+        onceki = s.c[i] if i >= 0 else None
+        return {"fiyat": round(s.c[n - 1], 2),
+                "degisim": round((s.c[n - 1] / onceki - 1) * 100, 2) if onceki else None}
 
     def yayinla(self, zorla=False, son=False):
         if not zorla and not son:

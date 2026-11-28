@@ -1,0 +1,27 @@
+name: Panel kontrolü
+
+# Canlı web panelini (GitHub Pages) başsız Chrome ile açıp telefon ve masaüstü ekran görüntüsü alır.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ekran görüntüleri
+        run: |
+          mkdir -p k && cd k
+          URL="https://klnfrvr3.github.io/Bist-robot/?t=$(date +%s)"
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --virtual-time-budget=15000 --window-size=390,2400 --force-device-scale-factor=2 --screenshot=telefon.png "$URL" || true
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --virtual-time-budget=15000 --window-size=1366,1800 --screenshot=masaustu.png "$URL" || true
+          curl -s "https://klnfrvr3.github.io/Bist-robot/veri/durum.json?t=$(date +%s)" -o durum.json || true
+          date -u > zaman.txt
+          ls -la
+      - name: Gönder
+        run: |
+          cd k && git init -q -b panel-kontrol && git config user.name gha && git config user.email actions@github.com
+          git add -A && git commit -qm "Panel kontrolü" && git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" panel-kontrol
