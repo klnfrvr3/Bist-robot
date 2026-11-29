@@ -48,6 +48,10 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Piyasa süzgeci:** yeni alım için hissenin 4 saatlik trendi yukarı ve hisse son dönemde BIST100'den güçlü
   olmalı; BIST100 hem 4 saatlik EMA50 üstünde hem 1 saatlik Supertrend yukarı olmalı. BIST100 günlük EMA50
   altındayken (düşüş piyasası) aynı anda en fazla 2 hisse tutulur.
+- **Düşüş piyasası savunması:** BIST100 günlük EMA50 altındayken hisselere ayrılmayan boştaki para gecelik
+  faizi izleyen BIST TLREF borsa yatırım fonuna (OPTLR) geçer. Fon hisse gibi alınıp satılır (binde 2
+  komisyon); stop konmaz, BIST100 EMA50'nin %2 üstüne çıkınca satılır ve para hisselere döner. İki hisselik
+  yer her zaman nakitte bekler. Altın fonu (GLDTR) da denendi; tutarlı katkı vermediği için kapalı.
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
   → o gün alım yok; çıkılan hisseye 2 saat girmeme; 10 günde %4 zarar ettiren hisseyi 5 gün kilitleme;
   8 işlem günü kıpırdamayan pozisyonu satma.
@@ -57,16 +61,23 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 Değerlendirme 25.11.2026 kapanışında biter; robot o tarihten sonrasını görmeden ayarlandı. Sonuçlar küçük
 farklara duyarlı olduğu için her ayar farklı başlangıç tarihleriyle denendi.
 
-| Başlangıç → 25.11.2026 | Robot | En büyük düşüş | BIST100 al-tut |
+| Başlangıç → 25.11.2026 | Robot (savunmalı) | Savunmasız | BIST100 al-tut |
 |---|---|---|---|
-| 15 Şubat 2024 | **+%114,7** | −%11,6 | +%16,5 |
-| 15 Nisan 2024 | +%112,9 | | +%9,6 |
-| 17 Haziran 2024 | +%40,3 | | +%0,7 |
-| 16 Eylül 2024 | +%58,6 | | +%10,3 |
-| 8 Eylül 2026 (düşüş dönemi) | −%2,9 | | −%24,6 |
-| 22 Eylül 2026 (düşüş dönemi) | −%2,1 | | −%19,4 |
+| 15 Şubat 2024 | **+%131,4** | +%123,7 | +%16,5 |
+| 15 Nisan 2024 | +%134,6 | +%121,1 | +%9,6 |
+| 17 Haziran 2024 | +%49,4 | +%44,1 | +%0,7 |
+| 16 Eylül 2024 | +%73,2 | +%67,8 | +%10,3 |
+| 1 Temmuz 2025 | +%36,7 | +%29,2 | +%6,3 |
+| 1 Eylül 2025 | +%15,0 | +%22,9 | −%5,7 |
+| 8 Eylül 2026 (düşüş dönemi) | **+%0,1** | −%3,5 | −%24,6 |
+| 22 Eylül 2026 (düşüş dönemi) | **+%1,3** | −%2,1 | −%19,4 |
 
-15 Şubat 2024 başlangıcında yıllara göre: 2024 +%14,7 · 2025 +%32,4 · 2026 +%41,5 (BIST100: +%7,9 · +%13,8 · −%5,9).
+Faiz fonunun Yahoo'da 1 saatlik verisi 23 Haziran 2025'te başlıyor; öncesinde savunma devreye giremediği için
+2024 başlangıçlı satırlardaki fark 2025 ortasından sonra oluşuyor. Kapanan savunma işlemlerinin kendi kârı
+(komisyon düşülmüş) her uzun dönem başlangıcında artıda: 331–574 TL. 1 Eylül 2025 başlangıcında toplam sonucun geride
+kalması, fona ayrılan nakit yüzünden bazı hisse alımlarının değişmesinden.
+
+15 Şubat 2024 başlangıcında yıllara göre: 2024 +%14,7 · 2025 +%35,6 · 2026 +%48,8 (BIST100: +%7,9 · +%13,8 · −%5,9).
 
 Aynı kurallarla tek bir zaman diliminde işlem yapınca: 1 dk (30 Ekim–25 Kasım) −%4,3 · 5 dk (8 Eylül–25 Kasım)
 −%21,6, 556 işlemde 890 TL komisyon · 1 saat −%44 · 4 saat −%34 · günlük −%23 (2024–2026). Kısa zaman

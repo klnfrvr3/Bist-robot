@@ -646,11 +646,14 @@ function svEtiket(x){ return x.savunma? ` <span class="tag" title="Düşüş piy
 function savunmaMetni(){
   const v=PANEL&&PANEL.savunma; if(!v||!v.acik) return '';
   const fa=s=>`${esc(s)} (${FON_AD[s]||'fon'})`;
+  const bant=v.bant?` ve BIST100 bu ortalamanın %${N0.format(v.bant*100)} üstüne çıkınca`:'';
+  let nereye = v.altin ? `altın fonunun (${esc(v.altin)}) kendi trendi yukarıysa ona, değilse gecelik faizi izleyen faiz fonuna (${esc(v.nakit||'—')})`
+                       : `gecelik faizi izleyen faiz fonuna (${esc(v.nakit||'—')})`;
   let simdi;
-  if(v.eldeki&&v.eldeki.length) simdi=`Şu an paranın bir kısmı ${v.eldeki.map(fa).join(', ')}'nda.`;
-  else if(v.ayi) simdi=`Şu an BIST100 düşüş trendinde; boştaki para ${v.hedef?fa(v.hedef):'—'}'na geçirilecek.`;
+  if(v.eldeki&&v.eldeki.length) simdi=`Şu an elde: ${v.eldeki.map(fa).join(', ')}.`;
+  else if(v.ayi) simdi=`Şu an BIST100 düşüş trendinde; boştaki para ${v.hedef?fa(v.hedef):'faiz fonu'} alınarak değerlendirilecek.`;
   else simdi='Şu an BIST100 düşüş trendinde değil; savunma devrede değil.';
-  return `<p style="margin:0 0 8px"><b>Düşüş piyasası savunması:</b> BIST100'ün günlük kapanışı günlük EMA50'nin altına inince hisselere ayrılmayan boştaki para, altın fonunun (${esc(v.altin||'—')}) kendi trendi yukarıysa ona, değilse gecelik faizi izleyen faiz fonuna (${esc(v.nakit||'—')}) geçer${v.kosul==='engel'?'; BIST100 süzgeci alımı engellediği sürece de aynı şekilde':''}. Bu fonlar borsada hisse gibi alınıp satıldığı için her işlemde binde 2 komisyon düşülür; stop konmaz, BIST100 toparlanınca satılır. ${simdi}</p>`;
+  return `<p style="margin:0 0 8px"><b>Düşüş piyasası savunması:</b> BIST100'ün günlük kapanışı 50 günlük üssel ortalamasının (EMA50) altına inince, hisselere ayrılmayan boştaki para ${nereye} geçer${v.kosul==='engel'?'; BIST100 süzgeci alımı engellediği sürece de aynı şekilde':''}. Bu fonlar borsada hisse gibi alınıp satıldığı için her işlemde binde 2 komisyon düşülür; stop konmaz, piyasa toparlanınca${bant} satılır ve para hisselere döner. ${simdi}</p>`;
 }
 function pozisyonCiz(){
   const P=PANEL.pozisyonlar;

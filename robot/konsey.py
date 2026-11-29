@@ -626,7 +626,8 @@ class Konsey:
         eldeki = [s for s, ps in p.poz.items() if ps.get("savunma")]
         return {"acik": bool(a.get("savunma")), "ayi": ust is False, "altin": altin, "nakit": nakit,
                 "altin_trend": tr, "hedef": (altin if tr else nakit) if ust is False else None,
-                "eldeki": eldeki, "kosul": a.get("savunma_kosul", "ayi")}
+                "eldeki": eldeki, "kosul": a.get("savunma_kosul", "ayi"),
+                "bant": float(a.get("savunma_bant", 0) or 0), "oran": self._endeks_gunluk_oran(T) if T else None}
 
     def skorlari_tazele(self, T=None):
         """İşlem yapmadan, her hissenin en son kapanmış barına göre güncel skorunu hesapla (panel için)."""
