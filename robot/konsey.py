@@ -89,8 +89,11 @@ class Konsey:
 
     # Borsa yatırım fonları (altın, gümüş, faiz): hisse sinyaliyle alınmaz, yalnız savunma kuralıyla
     FONLAR = {"GLDTR", "ZGOLD", "APGLD", "ISGLK", "GMSTR", "OPTLR", "ZTLRF", "ZTLRK", "NPTLR"}
-    # SPK'nın yeni açığa satışı yasakladığı dönem (2 Mart - 26 Haziran 2026; 29 Haziran'da yeniden serbest)
-    KISA_YASAK = [(datetime(2026, 3, 2, tzinfo=TZ).timestamp(), datetime(2026, 6, 29, tzinfo=TZ).timestamp())]
+    # SPK açığa satış yasakları: 6 Şubat 2023 depremlerinden 2 Ocak 2025'e (sonra yalnız BIST 50 serbest),
+    # 24 Mart - 29 Ağustos 2025, 2 Mart - 26 Haziran 2026
+    KISA_YASAK = [(0.0, datetime(2025, 1, 2, tzinfo=TZ).timestamp()),
+                  (datetime(2025, 3, 24, tzinfo=TZ).timestamp(), datetime(2025, 9, 1, tzinfo=TZ).timestamp()),
+                  (datetime(2026, 3, 2, tzinfo=TZ).timestamp(), datetime(2026, 6, 29, tzinfo=TZ).timestamp())]
 
     @staticmethod
     def savunma_varliklari(ayar):
@@ -611,6 +614,11 @@ class Konsey:
         p = self.portfoyler["konsey"]
         if not self.kisa_serbest(T) or not self._endeks_kisa_ok(T):
             return
+        derin = float(a.get("kisa_derinlik", 0) or 0)
+        if derin > 0:
+            o = self._endeks_gunluk_oran(T)
+            if o is None or o > 1.0 - derin:      # yalnız BIST100 günlük EMA50'nin bu oran kadar altındayken
+                return
         if p.zarar_freni() or p.koruma_engel(T):
             return
         maks = int(a.get("kisa_max_pozisyon", 2) or 0)

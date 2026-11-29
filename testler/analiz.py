@@ -58,9 +58,9 @@ SETLER = {
     "C_savunmasiz": dict(AYI, savunma=False),
     "S_canli": dict(SV),
     "A1_kisa": dict(KS),
-    "A2_kisa_odunc12": dict(KS, odunc_yillik_yuzde=12.0),
     "A3_kisa_tek": dict(KS, kisa_max_pozisyon=1),
     "A4_kisa_3": dict(KS, kisa_max_pozisyon=3),
+    "A5_kisa_derin5": dict(KS, kisa_derinlik=0.05),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "Y", "Y2", "K", "K2") for ad in ANA]

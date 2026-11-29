@@ -70,6 +70,7 @@ VARSAYILAN = {
     # Açığa satış (deneme): düşüş piyasasında BIST 50 hisselerinde ödünç alıp satma
     "aciga_satis": False,
     "kisa_max_pozisyon": 2,            # aynı anda en fazla açığa satış pozisyonu
+    "kisa_derinlik": 0.0,              # >0: yalnız BIST100 günlük EMA50'nin bu oran kadar altındayken (0,05 = %5)
     "kisa_evren": 50,                  # o günün en likit N hissesi (BIST 50'nin yaklaşık karşılığı)
     "odunc_yillik_yuzde": 6.0,         # ödünç pay ücreti (Takasbank'ta BIST 50 için çoğunlukla yıllık %3-5)
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
