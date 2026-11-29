@@ -190,7 +190,8 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
             return "AL sinyali · " + kor
         if hasattr(p, "kilitli") and p.kilitli(sym, T):
             return "AL sinyali · hisse beklemede"
-        if len(p.poz) + p.bekleyen_al() >= int(ayar["max_acik_pozisyon"]):
+        n = p.hisse_sayisi() if hasattr(p, "hisse_sayisi") else len(p.poz) + p.bekleyen_al()
+        if n >= int(ayar["max_acik_pozisyon"]):
             return "AL sinyali · pozisyon sınırı"
         if p.boyut(sk.get("fiyat"), (sk.get("atrs") or {}).get(p.atr_tf) or sk.get("atr"), sym) <= 0:
             return "AL sinyali · nakit yetersiz"
@@ -231,7 +232,10 @@ def panel_verisi(k, ayar, mod, durum=None):
         islemler.append(y)
 
     sinyaller = []
+    fonlar = getattr(k, "savunma_set", set())
     for sym in sorted(k.son_skorlar):
+        if sym in fonlar:
+            continue
         sk = k.son_skorlar[sym]
         sinyaller.append({
             "sembol": sym, "fiyat": sk.get("fiyat"), "konsey": None if sk.get("konsey") is None else _r(sk["konsey"], 3),
@@ -281,4 +285,5 @@ def panel_verisi(k, ayar, mod, durum=None):
             "tf_gecmis": (getattr(k, "tf_agirlik_gecmis", None) or [])[-120:],
             "koruma": {"engel": p.koruma_engel(k.son_T or 0) if hasattr(p, "koruma_engel") else None,
                        "kilitli": sorted(s for s, t in getattr(p, "kilit", {}).items() if t > (k.son_T or 0))},
+            "savunma": k.savunma_durumu() if hasattr(k, "savunma_durumu") else None,
             "durum": durum or {}}

@@ -65,7 +65,7 @@ class Konsey:
                 p = Portfoy("tf_" + tf, ayar)
                 p.atr_tf = tf
                 self.portfoyler["tf_" + tf] = p
-        self.savunma_set = set(self.savunma_varliklari(ayar))
+        self.savunma_set = set(self.savunma_varliklari(ayar)) | self.FONLAR
         self.agirlik = {m: 1.0 / len(MOTORLAR) for m in MOTORLAR}
         self.agirlik_gecmis = []
         self.tf_agirlik = self._tf_onsel()
@@ -85,6 +85,9 @@ class Konsey:
         self.endeks = None
         self.endeks_sig = None
         self.olaylar = []
+
+    # Borsa yatırım fonları (altın, gümüş, faiz): hisse sinyaliyle alınmaz, yalnız savunma kuralıyla
+    FONLAR = {"GLDTR", "ZGOLD", "APGLD", "ISGLK", "GMSTR", "OPTLR", "ZTLRF", "ZTLRK", "NPTLR"}
 
     @staticmethod
     def savunma_varliklari(ayar):
@@ -277,6 +280,16 @@ class Konsey:
         if i < 0 or _nan(self.endeks_sig["1d"]["ema50"][i]):
             return None
         return s.c[i] > self.endeks_sig["1d"]["ema50"][i]
+
+    def _endeks_gunluk_oran(self, T):
+        """BIST100 son kapanmış günlük kapanışı / günlük EMA50."""
+        if not self.endeks or "1d" not in self.endeks or "1d" not in (self.endeks_sig or {}):
+            return None
+        s = self.endeks["1d"]
+        i = self._idx(s, T)
+        if i < 0 or _nan(self.endeks_sig["1d"]["ema50"][i]) or not self.endeks_sig["1d"]["ema50"][i]:
+            return None
+        return s.c[i] / self.endeks_sig["1d"]["ema50"][i]
 
     def _endeks_ok(self, T):
         a = self.ayar
@@ -567,6 +580,11 @@ class Konsey:
         ya da faiz (TLREF) fonuna koy; piyasa toparlanınca sat. Emirler hisse gibi, binde 2 komisyonla."""
         a = self.ayar
         p = self.portfoyler["konsey"]
+        bant = float(a.get("savunma_bant", 0) or 0)
+        elde = any(s in p.poz or s in p.bekleyen for s in self.savunma_set)
+        if elde and bant > 0 and not ayi:
+            # elde savunma varken BIST100 EMA50'nin %bant üstüne çıkana dek düşüş sürüyor say (gidip gelme maliyeti)
+            ayi = self._endeks_gunluk_oran(T) is not None and self._endeks_gunluk_oran(T) < 1.0 + bant
         kosul = ayi or (a.get("savunma_kosul") == "engel" and not endeks_ok)
         altin, nakit = a.get("savunma_altin"), a.get("savunma_nakit")
         hedef = None
@@ -596,6 +614,19 @@ class Konsey:
             ad = "altın" if hedef == altin else "faiz fonu"
             p.emir(hedef, "AL", adet, "Savunma: %s (%s)" % (ad, "BIST100 düşüşte" if ayi else "endeks süzgeci kapalı"),
                    T, None, fiyat, None, savunma=True)
+
+    def savunma_durumu(self, T=None):
+        """Panel için: düşüş piyasası savunmasının şu anki hali."""
+        a = self.ayar
+        T = T or self.son_T or 0
+        p = self.portfoyler["konsey"]
+        ust = self._endeks_gunluk_ust(T) if T else None
+        altin, nakit = a.get("savunma_altin"), a.get("savunma_nakit")
+        tr = self._trend_yukari(altin, T, 0.01 if altin in p.poz else 0.0) if altin and T else None
+        eldeki = [s for s, ps in p.poz.items() if ps.get("savunma")]
+        return {"acik": bool(a.get("savunma")), "ayi": ust is False, "altin": altin, "nakit": nakit,
+                "altin_trend": tr, "hedef": (altin if tr else nakit) if ust is False else None,
+                "eldeki": eldeki, "kosul": a.get("savunma_kosul", "ayi")}
 
     def skorlari_tazele(self, T=None):
         """İşlem yapmadan, her hissenin en son kapanmış barına göre güncel skorunu hesapla (panel için)."""

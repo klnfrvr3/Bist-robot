@@ -56,10 +56,10 @@ SV = dict(AYI, savunma=True)
 SETLER = {
     "C_canli": dict(AYI),                                       # şu anki canlı ayar (savunmasız)
     "S1_altin_faiz": dict(SV),                                  # düşüşte boş nakit: altın (trendi yukarıysa) / faiz fonu
+    "S1_altin_faiz_bant1": dict(SV, savunma_bant=0.01),         # + çıkış için BIST100 EMA50'nin %1 üstüne çıkmalı
     "S2_faiz": dict(SV, savunma_altin=""),                      # düşüşte boş nakit: yalnız faiz fonu
-    "S3_altin": dict(SV, savunma_nakit=""),                     # düşüşte boş nakit: yalnız altın (trendi yukarıysa)
-    "S4_altin_faiz_engel": dict(SV, savunma_kosul="engel"),     # + endeks süzgeci alımı engellerken de
-    "S5_alimsiz": dict(SV, ayi_alim_yok=True),                  # düşüşte hiç hisse yok, tüm nakit savunmada
+    "S2_faiz_bant1": dict(SV, savunma_altin="", savunma_bant=0.01),
+    "S2_faiz_bant2": dict(SV, savunma_altin="", savunma_bant=0.02),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "Y", "Y2", "K", "K2") for ad in ANA]

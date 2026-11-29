@@ -566,7 +566,7 @@ function anlikCiz(){
   $('#anlikBaslik').innerHTML = (MOD==='canli'? `<span class="canli-nokta ${aktif?'':'dur'}"></span>Anlık durum` : 'Simülasyonun son durumu');
   $('#anlikAlt').textContent = `son bar ${o.son_bar||'—'} · ${P.length} açık pozisyon · nakit ${tl(o.nakit)}`;
   const ev = DURUM && DURUM.evren; $('#anlikEvren').textContent = ev? (ev.mod==='tum'? `${ev.sayi} hisse · YİP hariç` : `${ev.sayi} hisse (liste)`) : '';
-  let poz = P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num mut">${N2.format(x.stop)}</td></tr>`).join('');
+  let poz = P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b>${svEtiket(x)}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num mut">${x.savunma?'—':N2.format(x.stop)}</td></tr>`).join('');
   poz += B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${N0.format(x.adet)}</td><td colspan="4" class="l"><span class="side ${x.yon==='AL'?'al':'sat'}">${x.yon}</span> <span class="mut">emri bekliyor · ${esc(x.zaman)}</span></td></tr>`).join('');
   $('#anlikPoz').innerHTML = poz? `<table><thead><tr><th class="l">Hisse</th><th>Adet</th><th>Son fiyat</th><th>Net K/Z</th><th>%</th><th>Stop</th></tr></thead><tbody>${poz}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot sinyal bekliyor.</td></tr></tbody></table>';
   const L=PANEL.islemler.slice(0,10);
@@ -641,10 +641,21 @@ async function takipIslem(g){
   if(g.ekle) setTimeout(()=>fiyatYukle(false), 4000);
 }
 
+const FON_AD={GLDTR:'altın fonu',OPTLR:'faiz fonu',ZGOLD:'altın fonu',ZTLRF:'faiz fonu'};
+function svEtiket(x){ return x.savunma? ` <span class="tag" title="Düşüş piyasası savunması: stop yok, BIST100 toparlanınca satılır">savunma · ${FON_AD[x.sembol]||'fon'}</span>` : ''; }
+function savunmaMetni(){
+  const v=PANEL&&PANEL.savunma; if(!v||!v.acik) return '';
+  const fa=s=>`${esc(s)} (${FON_AD[s]||'fon'})`;
+  let simdi;
+  if(v.eldeki&&v.eldeki.length) simdi=`Şu an paranın bir kısmı ${v.eldeki.map(fa).join(', ')}'nda.`;
+  else if(v.ayi) simdi=`Şu an BIST100 düşüş trendinde; boştaki para ${v.hedef?fa(v.hedef):'—'}'na geçirilecek.`;
+  else simdi='Şu an BIST100 düşüş trendinde değil; savunma devrede değil.';
+  return `<p style="margin:0 0 8px"><b>Düşüş piyasası savunması:</b> BIST100'ün günlük kapanışı günlük EMA50'nin altına inince hisselere ayrılmayan boştaki para, altın fonunun (${esc(v.altin||'—')}) kendi trendi yukarıysa ona, değilse gecelik faizi izleyen faiz fonuna (${esc(v.nakit||'—')}) geçer${v.kosul==='engel'?'; BIST100 süzgeci alımı engellediği sürece de aynı şekilde':''}. Bu fonlar borsada hisse gibi alınıp satıldığı için her işlemde binde 2 komisyon düşülür; stop konmaz, BIST100 toparlanınca satılır. ${simdi}</p>`;
+}
 function pozisyonCiz(){
   const P=PANEL.pozisyonlar;
   $('#cPoz').textContent=P.length||'';
-  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th class="l">Giriş</th><th>Giriş skoru</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${N2.format(x.stop)}</td><td class="l num">${x.giris_zamani}</td><td class="num">${x.skor==null?'—':N2.format(x.skor)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
+  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th class="l">Giriş</th><th>Giriş skoru</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b>${svEtiket(x)}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td class="l num">${x.giris_zamani}</td><td class="num">${x.skor==null?'—':N2.format(x.skor)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
   const B=PANEL.bekleyen;
   $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${x.yon==='AL'?'al':'sat'}">${x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
 }
@@ -726,6 +737,7 @@ function ayarCizStatik(){
     <p style="margin:0 0 8px"><b>Zaman dilimleri:</b> emirler 5 dakikalık barların açılışında gerçekleşir, stoplar 5 dakikada bir izlenir. Kararlar ${Z.map(z=>TF_UZUN[z.kod]).join(', ')} oylarının ağırlıklı toplamıdır; ağırlıklar her gün, o zaman diliminin tek başına ne kadar kazandırdığına göre yeniden hesaplanır (Motorlar sekmesindeki “Zaman dilimi yarışı”).</p>
     <p style="margin:0 0 8px"><b>Risk:</b> işlem başına en fazla özkaynağın %${N2.format(a.islem_basina_risk_yuzde||1)}'i riske edilir (ATR'ye göre lot), tek hissede en fazla %${N0.format(a.max_pozisyon_yuzde||20)}, aynı anda en fazla ${a.max_acik_pozisyon||5} hisse; ATR'nin ${N2.format(a.stop_atr_kat||2)} katı ilk stop, ${N2.format(a.iz_suren_atr_kat||3)} katı iz süren stop, ${N2.format(a.basabas_atr_kat||1.5)} ATR kârda stop başabaşa çekilir; gün içinde %${N2.format(a.gunluk_zarar_limiti_yuzde||3)} zarar olursa o gün yeni alım yapılmaz.</p>
     <p style="margin:0 0 8px"><b>Piyasa süzgeci:</b> yeni alım için hissenin 4 saatlik trendi yukarı ve hisse son dönemde BIST100'den güçlü olmalı; BIST100 ${a.endeks_siki?'hem 4 saatlik EMA50 üstünde <b>hem de</b> 1 saatlik Supertrend yukarı':'4 saatlik EMA50 üstünde ya da 1 saatlik Supertrend yukarı'} olmalı${a.endeks_gunluk_filtre?' ve günlük EMA50 üstünde olmalı':''}.${a.ayi_max_pozisyon?` BIST100 günlük EMA50 altındayken (düşüş piyasası) aynı anda en fazla ${a.ayi_max_pozisyon} hisse tutulur.`:''}</p>
+    ${savunmaMetni()}
     <p style="margin:0"><b>Korumalar</b> ${a.korumalar?'açık':'kapalı'}: 24 saatte ${a.koruma_stop_sayi||3} zararlı stop olursa ${a.koruma_stop_bekle_saat||4} saat alım molası; son ${a.koruma_dd_gun||10} günün zirvesinden %${N2.format(a.koruma_dd_yuzde||8)} düşüşte o gün alım yok; bir hisseden çıkınca ${a.koruma_bekleme_saat||2} saat o hisseye girmez; bir hissede 10 günde toplam %${N2.format(Math.abs(a.koruma_dusuk_kar_yuzde||4))} zarar edilirse 5 gün o hisse kilitlenir; ${a.durgun_gun||8} işlem günü kıpırdamayan pozisyon satılır.${k.engel?` <span class="neg">Şu an: ${esc(k.engel)}.</span>`:''}${(k.kilitli||[]).length?` Beklemedeki hisseler: ${k.kilitli.map(esc).join(', ')}.`:''}</p>
   </div></div>`;
 }

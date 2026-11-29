@@ -165,6 +165,9 @@ class Bulut:
             except Exception as e:
                 self.log("UYARI hisse evreni: %s" % e)
         liste = list((self.evren or {}).get("hisseler") or self.ayar["hisseler"])
+        for s in Konsey.savunma_varliklari(self.ayar):      # altın / faiz fonu (düşüş piyasası savunması)
+            if s not in liste:
+                liste.append(s)
         if self.k is not None:
             for p in self.k.portfoyler.values():
                 for s in list(p.poz) + list(p.bekleyen):
