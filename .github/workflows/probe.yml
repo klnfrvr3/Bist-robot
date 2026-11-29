@@ -1,0 +1,19 @@
+name: Savunma varlıkları yoklaması
+on:
+  push:
+    branches: [probe3]
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python probe.py
+      - if: always()
+        run: |
+          cd sonuc && git init -q -b probe3-sonuc && git config user.name gha && git config user.email a@b.c
+          git add -A && git commit -qm sonuc && git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe3-sonuc
