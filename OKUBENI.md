@@ -52,6 +52,11 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   faizi izleyen BIST TLREF borsa yatırım fonuna (OPTLR) geçer. Fon hisse gibi alınıp satılır (binde 2
   komisyon); stop konmaz, BIST100 EMA50'nin %2 üstüne çıkınca satılır ve para hisselere döner. İki hisselik
   yer her zaman nakitte bekler. Altın fonu (GLDTR) da denendi; tutarlı katkı vermediği için kapalı.
+- **Açığa satış** (kodda var, kapalı): düşüş piyasasında en likit 50 hissede (BIST 50 karşılığı) ödünç alıp
+  satma; SPK yasak dönemleri (2023–2024, 24 Mart–29 Ağustos 2025, 2 Mart–26 Haziran 2026), yukarı adım
+  kuralı ve yıllık %6 ödünç ücretiyle denendi. Yalnız Eylül–Kasım 2026 düşüşünde kazandırdı (22 Eylül
+  başlangıcı: +%11,6, savunmayla +%1,3); diğer başlangıç tarihlerinde sonucu düşürdü (uzun dönem ortalaması
+  +%97 yerine +%74–93), bu yüzden kapalı.
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
   → o gün alım yok; çıkılan hisseye 2 saat girmeme; 10 günde %4 zarar ettiren hisseyi 5 gün kilitleme;
   8 işlem günü kıpırdamayan pozisyonu satma.
