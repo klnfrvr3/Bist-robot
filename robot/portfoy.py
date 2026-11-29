@@ -66,6 +66,12 @@ class Portfoy:
     def rezerv(self):
         return sum(e.get("rezerv", 0.0) for e in self.bekleyen.values() if e["yon"] == "AL")
 
+    def hisse_sayisi(self):
+        """Savunma varlıkları (altın / faiz fonu) hariç açık pozisyon + bekleyen alım sayısı."""
+        n = sum(1 for ps in self.poz.values() if not ps.get("savunma"))
+        n += sum(1 for e in self.bekleyen.values() if e["yon"] == "AL" and not e.get("savunma"))
+        return n
+
     def bekleyen_al(self):
         return sum(1 for e in self.bekleyen.values() if e["yon"] == "AL")
 
@@ -174,10 +180,12 @@ class Portfoy:
             return 0
         return adet
 
-    def emir(self, sym, yon, adet, sebep, T, skor=None, fiyat=None, atr=None):
+    def emir(self, sym, yon, adet, sebep, T, skor=None, fiyat=None, atr=None, savunma=False):
         if adet <= 0 or sym in self.bekleyen:
             return False
         e = {"yon": yon, "adet": int(adet), "sebep": sebep, "T": T, "skor": skor, "atr": atr}
+        if savunma:
+            e["savunma"] = True
         if yon == "AL" and fiyat:
             e["rezerv"] = adet * fiyat * (1 + self.kom_orani() + 2 * self.kayma(sym))
         self.bekleyen[sym] = e
@@ -204,10 +212,12 @@ class Portfoy:
         maliyet = adet * p + k
         self.nakit -= maliyet
         atr0 = e.get("atr") or atr or p * 0.02
-        stop = p - float(self.ayar["stop_atr_kat"]) * atr0
+        stop = 0.0 if e.get("savunma") else p - float(self.ayar["stop_atr_kat"]) * atr0
         self.poz[sym] = {"adet": adet, "giris": p, "maliyet": maliyet, "T": T, "stop": stop,
                          "ilk_stop": stop, "en_yuksek": p, "atr_giris": atr0, "skor": e.get("skor"),
                          "gi": self.gun_sira}
+        if e.get("savunma"):
+            self.poz[sym]["savunma"] = True       # altın / faiz fonu: stop yok, kararını savunma kuralı verir
         g = self._kayit(T)
         g["islem"] += 1
         g["al"] += 1
@@ -215,6 +225,8 @@ class Portfoy:
         self.islemler.append({"T": T, "sembol": sym, "yon": "AL", "adet": adet, "fiyat": _r(p, 4),
                               "tutar": _r(adet * p), "komisyon": _r(k), "sebep": e["sebep"],
                               "skor": None if e.get("skor") is None else _r(e["skor"], 3)})
+        if e.get("savunma"):
+            self.islemler[-1]["savunma"] = True
 
     def _sat_gerceklestir(self, sym, fiyat, T, sebep):
         ps = self.poz.pop(sym, None)
@@ -239,6 +251,9 @@ class Portfoy:
                               "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100.0, 2),
                               "giris_fiyat": _r(ps["giris"], 4), "giris_T": ps["T"],
                               "sure_saat": _r((T - ps["T"]) / 3600.0, 1)})
+        if ps.get("savunma"):
+            self.islemler[-1]["savunma"] = True
+            return
         if sebep.startswith("Stop") or sebep.startswith("İz"):
             self.bekleme[sym] = tarih_str(T)
         self._koruma_satis(sym, T, kz, kz / ps["maliyet"] * 100.0 if ps["maliyet"] else 0.0, sebep)
@@ -253,7 +268,7 @@ class Portfoy:
             elif e["yon"] == "SAT" and sym in self.poz:
                 self._sat_gerceklestir(sym, o, acilis, e["sebep"])
         ps = self.poz.get(sym)
-        if ps:
+        if ps and not ps.get("savunma"):
             if l <= ps["stop"]:
                 fiyat = min(o, ps["stop"])
                 sebep = "İz süren stop" if ps["stop"] > ps["ilk_stop"] + 1e-9 else "Stop-loss"
@@ -314,5 +329,5 @@ class Portfoy:
             out.append({"sembol": s, "adet": ps["adet"], "giris": _r(ps["giris"], 4), "fiyat": _r(f, 4),
                         "deger": _r(deger), "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100, 2),
                         "stop": _r(ps["stop"], 4), "giris_zamani": yerel(ps["T"]).strftime("%d.%m.%Y %H:%M"),
-                        "skor": ps.get("skor")})
+                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma"))})
         return out

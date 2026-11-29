@@ -59,6 +59,13 @@ VARSAYILAN = {
     "endeks_gunluk_filtre": False,     # BIST100 günlük EMA50 altındayken yeni alım yok
     "endeks_siki": True,               # BIST100: 4s EMA50 üstü VE 1s Supertrend yukarı (kapalıyken VEYA)
     "ayi_max_pozisyon": 2,             # BIST100 günlük EMA50 altındayken aynı anda en fazla 2 hisse
+    "ayi_alim_yok": False,             # BIST100 günlük EMA50 altındayken hiç hisse alma
+    # Savunma: düşüş piyasasında boştaki para altın fonuna (kendi trendi yukarıysa) ya da faiz fonuna
+    "savunma": False,
+    "savunma_altin": "GLDTR",          # QNB Portföy Altın Katılım BYF
+    "savunma_nakit": "OPTLR",          # Osmanlı Portföy BIST TLREF Endeksi BYF (gecelik faiz)
+    "savunma_kosul": "ayi",            # ayi: BIST100 günlük EMA50 altında; engel: ayrıca endeks süzgeci alımı engellerken
+    "savunma_rezerv": 1.0,             # düşüşte izin verilen hisse alımları için ayrılan nakdin katı
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
     "dinamik_evren": 0,                # >0: her gün o günkü (geçmiş 20 gün hacmine göre) en likit N hisse
     # Korumalar (Freqtrade'in StoplossGuard / MaxDrawdown / CooldownPeriod / LowProfitPairs fikirleri)
@@ -151,6 +158,10 @@ def dogrula(a):
             v = v if v in ("tum", "liste") else "tum"
         elif k in ("veri_kaynagi",):
             v = v if v in ("otomatik", "yahoo", "borsapy") else "otomatik"
+        elif k in ("savunma_altin", "savunma_nakit"):
+            v = str(v or "").strip().upper().replace(".IS", "")
+        elif k == "savunma_kosul":
+            v = v if v in ("ayi", "engel") else "ayi"
         elif k == "endeks":
             v = str(v).strip().upper() or "XU100"
         out[k] = v
