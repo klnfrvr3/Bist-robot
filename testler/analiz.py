@@ -52,14 +52,15 @@ KORUMASIZ = dict(korumalar=False, durgun_gun=0)
 J = dict(zaman_dilimleri=ESKI_TF, **YAVAS)          # 2. turun en iyisi
 SIKI = dict(J, endeks_siki=True)                  # 3. tur: sıkı endeks süzgeci
 AYI = dict(SIKI, ayi_max_pozisyon=2)              # + düşüş piyasasında en fazla 2 hisse
-SV = dict(AYI, savunma=True)
+SV = dict(AYI)                                    # canlı ayar: düşüşte boş nakit faiz fonuna (çıkışta %2 bant)
+KS = dict(SV, aciga_satis=True)                   # + düşüşte BIST 50'de açığa satış (deneme)
 SETLER = {
-    "C_canli": dict(AYI),                                       # şu anki canlı ayar (savunmasız)
-    "S1_altin_faiz": dict(SV),                                  # düşüşte boş nakit: altın (trendi yukarıysa) / faiz fonu
-    "S1_altin_faiz_bant1": dict(SV, savunma_bant=0.01),         # + çıkış için BIST100 EMA50'nin %1 üstüne çıkmalı
-    "S2_faiz": dict(SV, savunma_altin=""),                      # düşüşte boş nakit: yalnız faiz fonu
-    "S2_faiz_bant1": dict(SV, savunma_altin="", savunma_bant=0.01),
-    "S2_faiz_bant2": dict(SV, savunma_altin="", savunma_bant=0.02),
+    "C_savunmasiz": dict(AYI, savunma=False),
+    "S_canli": dict(SV),
+    "A1_kisa": dict(KS),
+    "A2_kisa_odunc12": dict(KS, odunc_yillik_yuzde=12.0),
+    "A3_kisa_tek": dict(KS, kisa_max_pozisyon=1),
+    "A4_kisa_3": dict(KS, kisa_max_pozisyon=3),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "Y", "Y2", "K", "K2") for ad in ANA]
@@ -107,7 +108,7 @@ def _golge_ozet(p, bas):
     gunler = sorted(g)
     b, s = g[gunler[0]]["bas"], g[gunler[-1]]["son"]
     isl = [t for t in p.islemler if t["T"] >= bas]
-    sat = [t for t in isl if t["yon"] == "SAT"]
+    sat = [t for t in isl if "kz" in t]
     kaz = [t for t in sat if t["kz"] > 0]
     return {"getiri": round((s / b - 1) * 100, 2) if b else None, "islem": len(isl),
             "isabet": round(len(kaz) / len(sat) * 100, 1) if sat else None,
@@ -164,7 +165,7 @@ def calistir(is_):
             out["golge"][gad] = _golge_ozet(gp, bas)
     sebep = {}
     for x in p.islemler:
-        if x["yon"] == "SAT":
+        if "kz" in x:
             s = x["sebep"].split(" (")[0]
             sebep[s] = sebep.get(s, 0) + 1
     out["sebep"] = sebep
@@ -172,6 +173,11 @@ def calistir(is_):
     sv = [x for x in p.islemler if x.get("savunma")]
     out["savunma"] = {"islem": len(sv), "kz": round(sum(x.get("kz", 0) for x in sv if x["yon"] == "SAT")),
                       "komisyon": round(sum(x["komisyon"] for x in sv))}
+    ks = [x for x in p.islemler if x.get("kisa")]
+    kk = [x for x in ks if "kz" in x]
+    out["kisa"] = {"islem": len(ks), "kz": round(sum(x["kz"] for x in kk)), "kazanan": sum(1 for x in kk if x["kz"] > 0),
+                   "kapanan": len(kk), "odunc": round(sum(x.get("odunc", 0) for x in kk)),
+                   "komisyon": round(sum(x["komisyon"] for x in ks))}
     out["endeks_toplam"], out["endeks_yillik"] = _endeks(k)
     print("bitti %s/%s %.0f sn: %+.2f%%" % (pencere, ad, time.time() - t0, st["toplam_yuzde"]), flush=True)
     return out
@@ -291,18 +297,20 @@ def main():
         sat += ["## " + adlar[pen], ""]
         yillar = sorted({y for r in rs for y in r["yillik"]}) if pen.startswith("U") else []
         sat.append("| Ayar | Toplam % | " + "".join("%s | " % y for y in yillar) +
-                   "MaksDüş % | Sharpe | İsabet % | İşlem | Komisyon TL | Düşüş günlerinde % | Savunma işlem / K-Z TL |")
-        sat.append("|---|---|" + "---|" * len(yillar) + "---|---|---|---|---|---|---|")
+                   "MaksDüş % | Sharpe | İsabet % | İşlem | Komisyon TL | Düşüş günlerinde % | Savunma işlem / K-Z TL | Açığa satış kapanan / kazanan / K-Z TL / ödünç TL |")
+        sat.append("|---|---|" + "---|" * len(yillar) + "---|---|---|---|---|---|---|---|")
         e = rs[0]
         sat.append("| BIST100 al-tut | %s | " % e.get("endeks_toplam") + "".join("%s | " % e["endeks_yillik"].get(y, "") for y in yillar) +
-                   " | | | | | %s (%d gün) | |" % (e["ayi"]["endeks"], e["ayi"]["gun"]))
+                   " | | | | | %s (%d gün) | | |" % (e["ayi"]["endeks"], e["ayi"]["gun"]))
         for r in sorted(rs, key=lambda r: -(r["ist"]["toplam_yuzde"] or -999)):
             c = r["ist"]
-            sat.append("| %s | %s | %s%s | %s | %s | %s | %s | %s | %s / %s |" % (
+            kz = r.get("kisa") or {}
+            sat.append("| %s | %s | %s%s | %s | %s | %s | %s | %s | %s / %s | %s / %s / %s / %s |" % (
                 r["ad"], c["toplam_yuzde"], "".join("%s | " % r["yillik"].get(y, {}).get("getiri", "") for y in yillar),
                 c["max_dusus"], c["sharpe"], c["isabet"], c["islem"], c["komisyon"], r["ayi"]["getiri"],
-                r["savunma"]["islem"], r["savunma"]["kz"]))
-        y = next((r for r in rs if r["ad"] == "C_canli"), None) if pen == "U" else None
+                r["savunma"]["islem"], r["savunma"]["kz"], kz.get("kapanan", 0), kz.get("kazanan", 0), kz.get("kz", 0),
+                kz.get("odunc", 0)))
+        y = next((r for r in rs if r["ad"] == "S_canli"), None) if pen == "U" else None
         if y:
             sat += ["", "Tüm zaman dilimli ayardaki zaman dilimi gölge portföyleri (her biri tek başına, kendi ATR'siyle):", "",
                     "| Zaman dilimi | Getiri % | İşlem | İsabet % | Komisyon TL | Son ağırlık |", "|---|---|---|---|---|---|"]

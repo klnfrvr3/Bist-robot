@@ -14,10 +14,11 @@ from __future__ import annotations
 import math
 import time
 from bisect import bisect_left, bisect_right
+from datetime import datetime
 
 from .motorlar import MOTORLAR, sinyal_hesapla
 from .portfoy import Portfoy
-from .veri import tarih_str, gun_no
+from .veri import tarih_str, gun_no, TZ
 
 ZAMAN_DILIMLERI = ["1m", "5m", "15m", "1h", "2h", "4h", "1d"]
 TF_SIRA = {tf: i for i, tf in enumerate(ZAMAN_DILIMLERI)}
@@ -88,6 +89,8 @@ class Konsey:
 
     # Borsa yatırım fonları (altın, gümüş, faiz): hisse sinyaliyle alınmaz, yalnız savunma kuralıyla
     FONLAR = {"GLDTR", "ZGOLD", "APGLD", "ISGLK", "GMSTR", "OPTLR", "ZTLRF", "ZTLRK", "NPTLR"}
+    # SPK'nın yeni açığa satışı yasakladığı dönem (2 Mart - 26 Haziran 2026; 29 Haziran'da yeniden serbest)
+    KISA_YASAK = [(datetime(2026, 3, 2, tzinfo=TZ).timestamp(), datetime(2026, 6, 29, tzinfo=TZ).timestamp())]
 
     @staticmethod
     def savunma_varliklari(ayar):
@@ -251,9 +254,19 @@ class Konsey:
         for tf in set(self.oy_tfler) | {self.ayar.get("atr_zaman_dilimi", "4h")}:
             atrs[tf] = self._atr(sym, tf, T)
         atr = atrs.get(self.ayar.get("atr_zaman_dilimi", "4h"))
+        asagi = False
+        if self.ayar.get("aciga_satis"):
+            for tf in ("4h", "2h"):
+                s = d.get(tf)
+                i = self._idx(s, T) if s is not None else -1
+                if i >= 0 and not _nan(sg[tf]["ema50"][i]):
+                    asagi = s.c[i] < sg[tf]["ema50"][i]
+                    break
+            if asagi and self.ayar.get("goreli_guc_filtresi", False) and self.endeks:
+                asagi = self._goreli_guc(sym, T) is False      # BIST100'den zayıf
         if self.ayar.get("goreli_guc_filtresi", False) and rejim and self.endeks:
             rejim = self._goreli_guc(sym, T) is not False
-        return {"konsey": konsey, "motor": motor_skor, "tf": tf_skor, "rejim": rejim,
+        return {"konsey": konsey, "motor": motor_skor, "tf": tf_skor, "rejim": rejim, "asagi": asagi,
                 "atr": atr, "atrs": atrs, "fiyat": fiyat, "T": T}
 
     def _aktif(self):
@@ -290,6 +303,20 @@ class Konsey:
         if i < 0 or _nan(self.endeks_sig["1d"]["ema50"][i]) or not self.endeks_sig["1d"]["ema50"][i]:
             return None
         return s.c[i] / self.endeks_sig["1d"]["ema50"][i]
+
+    def _endeks_kisa_ok(self, T):
+        """Açığa satış için BIST100 süzgeci: 4 saatlik EMA50 altında VE 1 saatlik Supertrend aşağı."""
+        if not self.endeks or "4h" not in self.endeks or "1h" not in self.endeks:
+            return False
+        s4 = self.endeks["4h"]
+        i = self._idx(s4, T)
+        if i < 0 or _nan(self.endeks_sig["4h"]["ema50"][i]):
+            return False
+        j = self._idx(self.endeks["1h"], T)
+        return s4.c[i] < self.endeks_sig["4h"]["ema50"][i] and j >= 0 and self.endeks_sig["1h"]["st_yon"][j] == -1
+
+    def kisa_serbest(self, T):
+        return not any(a <= T < b for a, b in self.KISA_YASAK)
 
     def _endeks_ok(self, T):
         a = self.ayar
@@ -457,6 +484,8 @@ class Konsey:
                     sira.append((gl[1][k], sym2))
             sira.sort(reverse=True)
             self._evren_set = {x for _, x in sira[:dn]}
+            # açığa satış yalnız BIST 50 paylarında serbest: o günün en likit 50 hissesi yaklaşık karşılığı
+            self._kisa_set = {x for _, x in sira[:int(a.get("kisa_evren", 50) or 50)]}
 
         # evren dışındaki, hiçbir portföyde pozisyonu/emri olmayan hisseyi işleme (sonucu değiştirmez, hızlandırır)
         if dn > 0:
@@ -509,6 +538,17 @@ class Konsey:
                 if ps is None or sym in p.bekleyen or sym in self.savunma_set:
                     continue
                 s = S(sk)
+                if ps.get("kisa"):
+                    # açığa satış: skor yukarı dönünce ya da BIST100 düşüş trendinden çıkınca geri al
+                    if s is not None and s >= -cikis:
+                        p.emir(sym, "SAT", ps["adet"], "Geri al: sinyal (skor %.2f)" % s, T, s)
+                    elif not ayi:
+                        p.emir(sym, "SAT", ps["adet"], "Geri al: BIST100 toparlandı", T, s)
+                    elif durgun_gun > 0 and self.gun_sira - ps.get("gi", self.gun_sira) >= durgun_gun:
+                        risk = ps["ilk_stop"] - ps["giris"]
+                        if risk > 0 and ps["giris"] - sk["fiyat"] < durgun_r * risk:
+                            p.emir(sym, "SAT", ps["adet"], "Geri al: durgun (%d gün)" % (self.gun_sira - ps["gi"]), T, s)
+                    continue
                 if s is not None and s <= cikis:
                     p.emir(sym, "SAT", ps["adet"], "Sinyal (skor %.2f)" % s, T, s)
                 elif durgun_gun > 0 and self.gun_sira - ps.get("gi", self.gun_sira) >= durgun_gun:
@@ -539,6 +579,9 @@ class Konsey:
                 if adet > 0:
                     p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr)
 
+        if gercek and a.get("aciga_satis") and ayi:
+            self._kisa_gir(T, skorlar, giris)
+
         if gercek and a.get("savunma") and self.savunma_set:
             self._savunma(T, skorlar, ayi, endeks_ok)
 
@@ -560,6 +603,42 @@ class Konsey:
 
         for sym, sk in skorlar.items():
             self.son_skorlar[sym] = sk
+
+    def _kisa_gir(self, T, skorlar, giris):
+        """Düşüş piyasasında BIST 50 (en likit 50) hisselerinde açığa satış: konsey skoru -giriş eşiğinin altında,
+        hissenin 4 saatlik trendi aşağı ve BIST100'den zayıf. Ödünç ücreti ve yukarı adım kuralı uygulanır."""
+        a = self.ayar
+        p = self.portfoyler["konsey"]
+        if not self.kisa_serbest(T) or not self._endeks_kisa_ok(T):
+            return
+        if p.zarar_freni() or p.koruma_engel(T):
+            return
+        maks = int(a.get("kisa_max_pozisyon", 2) or 0)
+        if p.kisa_sayisi() >= maks:
+            return
+        d = tarih_str(T)
+        kume = getattr(self, "_kisa_set", None)
+        adaylar = []
+        for sym, sk in skorlar.items():
+            s = sk["konsey"]
+            if s is None or s > -giris or not sk.get("asagi") or sym in self.savunma_set:
+                continue
+            if kume is not None and sym not in kume:
+                continue
+            if sym in p.poz or sym in p.bekleyen or p.bekleme.get(sym) == d or p.kilitli(sym, T):
+                continue
+            if not sk["atrs"].get(p.atr_tf):
+                continue
+            adaylar.append((s, sym))
+        adaylar.sort()
+        for s, sym in adaylar:
+            if p.kisa_sayisi() >= maks:
+                break
+            sk = skorlar[sym]
+            atr = sk["atrs"][p.atr_tf]
+            adet = p.boyut(sk["fiyat"], atr, sym)
+            if adet > 0 and p.emir(sym, "AC", adet, "Açığa satış (skor %.2f)" % s, T, s, sk["fiyat"], atr):
+                p.bekleyen[sym]["yukari_adim"] = True
 
     def _trend_yukari(self, sym, T, bant=0.0):
         """Savunma varlığının kendi trendi: son günlük kapanış günlük EMA50'nin üstünde mi?
@@ -604,6 +683,8 @@ class Konsey:
             # düşüş piyasasında izin verilen (en fazla ayi_max_pozisyon) hisse alımları için nakit ayır
             slot = int(a.get("ayi_max_pozisyon", 0) or a["max_acik_pozisyon"])
             bos = max(0, slot - p.hisse_sayisi())
+            if a.get("aciga_satis") and self.kisa_serbest(T):
+                bos += max(0, int(a.get("kisa_max_pozisyon", 2) or 0) - p.kisa_sayisi())
             yer = bos * eq * float(a["max_pozisyon_yuzde"]) / 100.0 * float(a.get("savunma_rezerv", 1.0))
         serbest = p.nakit - p.rezerv() - yer - 0.02 * eq
         if serbest < 0.10 * eq:

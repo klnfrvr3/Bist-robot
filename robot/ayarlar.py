@@ -67,6 +67,11 @@ VARSAYILAN = {
     "savunma_kosul": "ayi",            # ayi: BIST100 günlük EMA50 altında; engel: ayrıca endeks süzgeci alımı engellerken
     "savunma_bant": 0.02,              # savunmadan çıkış için BIST100'ün EMA50'yi bu oran kadar aşması (0,01 = %1)
     "savunma_rezerv": 1.0,             # düşüşte izin verilen hisse alımları için ayrılan nakdin katı
+    # Açığa satış (deneme): düşüş piyasasında BIST 50 hisselerinde ödünç alıp satma
+    "aciga_satis": False,
+    "kisa_max_pozisyon": 2,            # aynı anda en fazla açığa satış pozisyonu
+    "kisa_evren": 50,                  # o günün en likit N hissesi (BIST 50'nin yaklaşık karşılığı)
+    "odunc_yillik_yuzde": 6.0,         # ödünç pay ücreti (Takasbank'ta BIST 50 için çoğunlukla yıllık %3-5)
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
     "dinamik_evren": 0,                # >0: her gün o günkü (geçmiş 20 gün hacmine göre) en likit N hisse
     # Korumalar (Freqtrade'in StoplossGuard / MaxDrawdown / CooldownPeriod / LowProfitPairs fikirleri)

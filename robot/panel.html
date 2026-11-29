@@ -544,7 +544,7 @@ function secDoldur(sel, liste, etiketF, degerF){
 
 function islemTablo(liste, kompakt){
   if(!liste.length) return '<table><tbody><tr class="empty"><td>İşlem yok</td></tr></tbody></table>';
-  const rows=liste.map(x=>`<tr><td class="l num">${kompakt?x.zaman.slice(11):x.zaman}</td><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${x.yon==='AL'?'al':'sat'}">${x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.tutar)}</td><td class="num">${TL.format(x.komisyon)}</td><td>${x.kz!=null?kzSpan(x.kz):'<span class="mut">—</span>'}</td><td>${x.kz_yuzde!=null?yuzde(x.kz_yuzde):''}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('');
+  const rows=liste.map(x=>`<tr><td class="l num">${kompakt?x.zaman.slice(11):x.zaman}</td><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.tutar)}</td><td class="num">${TL.format(x.komisyon)}</td><td>${x.kz!=null?kzSpan(x.kz):'<span class="mut">—</span>'}</td><td>${x.kz_yuzde!=null?yuzde(x.kz_yuzde):''}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('');
   return `<table><thead><tr><th class="l">Zaman</th><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th>Fiyat</th><th>Tutar ₺</th><th>Komisyon ₺</th><th>Net K/Z</th><th>%</th><th class="l">Sebep</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
@@ -567,10 +567,10 @@ function anlikCiz(){
   $('#anlikAlt').textContent = `son bar ${o.son_bar||'—'} · ${P.length} açık pozisyon · nakit ${tl(o.nakit)}`;
   const ev = DURUM && DURUM.evren; $('#anlikEvren').textContent = ev? (ev.mod==='tum'? `${ev.sayi} hisse · YİP hariç` : `${ev.sayi} hisse (liste)`) : '';
   let poz = P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b>${svEtiket(x)}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num mut">${x.savunma?'—':N2.format(x.stop)}</td></tr>`).join('');
-  poz += B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${N0.format(x.adet)}</td><td colspan="4" class="l"><span class="side ${x.yon==='AL'?'al':'sat'}">${x.yon}</span> <span class="mut">emri bekliyor · ${esc(x.zaman)}</span></td></tr>`).join('');
+  poz += B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${N0.format(x.adet)}</td><td colspan="4" class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span> <span class="mut">emri bekliyor · ${esc(x.zaman)}</span></td></tr>`).join('');
   $('#anlikPoz').innerHTML = poz? `<table><thead><tr><th class="l">Hisse</th><th>Adet</th><th>Son fiyat</th><th>Net K/Z</th><th>%</th><th>Stop</th></tr></thead><tbody>${poz}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot sinyal bekliyor.</td></tr></tbody></table>';
   const L=PANEL.islemler.slice(0,10);
-  $('#anlikIslem').innerHTML = L.length? `<table><thead><tr><th class="l">Zaman</th><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th>Fiyat</th><th>Net K/Z</th></tr></thead><tbody>${L.map(x=>`<tr><td class="l num">${x.zaman.slice(0,5)} ${x.zaman.slice(11)}</td><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${x.yon==='AL'?'al':'sat'}">${x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td>${x.kz!=null?kzSpan(x.kz):'<span class="mut">—</span>'}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Henüz işlem yok</td></tr></tbody></table>';
+  $('#anlikIslem').innerHTML = L.length? `<table><thead><tr><th class="l">Zaman</th><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th>Fiyat</th><th>Net K/Z</th></tr></thead><tbody>${L.map(x=>`<tr><td class="l num">${x.zaman.slice(0,5)} ${x.zaman.slice(11)}</td><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td>${x.kz!=null?kzSpan(x.kz):'<span class="mut">—</span>'}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Henüz işlem yok</td></tr></tbody></table>';
 }
 
 let KZ_TUR = localStorage.getItem('kzTur') || 'hafta';
@@ -642,7 +642,10 @@ async function takipIslem(g){
 }
 
 const FON_AD={GLDTR:'altın fonu',OPTLR:'faiz fonu',ZGOLD:'altın fonu',ZTLRF:'faiz fonu'};
-function svEtiket(x){ return x.savunma? ` <span class="tag" title="Düşüş piyasası savunması: stop yok, BIST100 toparlanınca satılır">savunma · ${FON_AD[x.sembol]||'fon'}</span>` : ''; }
+function svEtiket(x){ if(x.kisa) return ` <span class="tag" title="Açığa satış: fiyat düştükçe kazanır; stop girişin üstünde">açığa satış</span>`;
+  return x.savunma? ` <span class="tag" title="Düşüş piyasası savunması: stop yok, BIST100 toparlanınca satılır">savunma · ${FON_AD[x.sembol]||'fon'}</span>` : ''; }
+const YON_AD={AC:'AÇIĞA SAT'};
+function yonSinif(y){ return (y==='AL'||y==='GERİ AL')?'al':'sat'; }
 function savunmaMetni(){
   const v=PANEL&&PANEL.savunma; if(!v||!v.acik) return '';
   const fa=s=>`${esc(s)} (${FON_AD[s]||'fon'})`;
@@ -660,14 +663,14 @@ function pozisyonCiz(){
   $('#cPoz').textContent=P.length||'';
   $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th class="l">Giriş</th><th>Giriş skoru</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b>${svEtiket(x)}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td class="l num">${x.giris_zamani}</td><td class="num">${x.skor==null?'—':N2.format(x.skor)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
   const B=PANEL.bekleyen;
-  $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${x.yon==='AL'?'al':'sat'}">${x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
+  $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
 }
 
 function islemlerCiz(){
   const ara=$('#islemAra').value.trim().toUpperCase(), yon=$('#islemYon').value;
   const L=PANEL.islemler.filter(x=>(!ara||x.sembol.includes(ara))&&(!yon||x.yon===yon));
   $('#cIslem').textContent=PANEL.islemler.length||'';
-  const sat=L.filter(x=>x.yon==='SAT'); const top=sat.reduce((a,x)=>a+x.kz,0);
+  const sat=L.filter(x=>x.kz!=null); const top=sat.reduce((a,x)=>a+x.kz,0);
   $('#islemOzet').innerHTML=`${L.length} işlem · kapanan işlemlerin net K/Z toplamı ${kzSpan(top)}`;
   $('#islemTablo').innerHTML=islemTablo(L.slice(0,600));
 }

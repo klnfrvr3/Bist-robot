@@ -89,7 +89,7 @@ def tablolar(p):
 
 
 def istatistik(p):
-    satislar = [t for t in p.islemler if t["yon"] == "SAT"]
+    satislar = [t for t in p.islemler if "kz" in t]          # kapanan işlemler (satış / açığa satışı geri alma)
     kazanc = [t["kz"] for t in satislar if t["kz"] > 0]
     kayip = [t["kz"] for t in satislar if t["kz"] <= 0]
     gunler = [p.gunler[k] for k in sorted(p.gunler)]
@@ -172,7 +172,7 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
     if s is None:
         return "VERİ YOK"
     if sym in p.bekleyen:
-        return "EMİR: " + p.bekleyen[sym]["yon"]
+        return "EMİR: " + {"AC": "AÇIĞA SAT"}.get(p.bekleyen[sym]["yon"], p.bekleyen[sym]["yon"])
     if sym in p.poz:
         return "SAT" if s <= ayar["cikis_esigi"] else "TUT"
     if s >= ayar["giris_esigi"]:

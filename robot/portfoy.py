@@ -58,19 +58,29 @@ class Portfoy:
 
     # ------------------------------------------------------------ değerleme
     def poz_degeri(self):
-        return sum(p["adet"] * self.son_fiyat.get(s, p["giris"]) for s, p in self.poz.items())
+        top = 0.0
+        for s, p in self.poz.items():
+            f = self.son_fiyat.get(s, p["giris"])
+            # açığa satış: yatırılan teminat (giriş değeri) + (giriş - son fiyat) × adet
+            top += p["adet"] * (2 * p["giris"] - f) if p.get("kisa") else p["adet"] * f
+        return top
 
     def ozkaynak(self):
         return self.nakit + self.poz_degeri()
 
     def rezerv(self):
-        return sum(e.get("rezerv", 0.0) for e in self.bekleyen.values() if e["yon"] == "AL")
+        return sum(e.get("rezerv", 0.0) for e in self.bekleyen.values() if e["yon"] in ("AL", "AC"))
 
     def hisse_sayisi(self):
         """Savunma varlıkları (altın / faiz fonu) hariç açık pozisyon + bekleyen alım sayısı."""
-        n = sum(1 for ps in self.poz.values() if not ps.get("savunma"))
+        n = sum(1 for ps in self.poz.values() if not ps.get("savunma") and not ps.get("kisa"))
         n += sum(1 for e in self.bekleyen.values() if e["yon"] == "AL" and not e.get("savunma"))
         return n
+
+    def kisa_sayisi(self):
+        """Açığa satış pozisyonu + bekleyen açığa satış emri sayısı."""
+        return sum(1 for ps in self.poz.values() if ps.get("kisa")) + \
+            sum(1 for e in self.bekleyen.values() if e["yon"] == "AC")
 
     def bekleyen_al(self):
         return sum(1 for e in self.bekleyen.values() if e["yon"] == "AL")
@@ -128,7 +138,7 @@ class Portfoy:
             for t in reversed(self.islemler):
                 if t["T"] < T - 86400:
                     break
-                if t["yon"] == "SAT" and t.get("kz", 0) < 0 and (t["sebep"].startswith("Stop") or t["sebep"].startswith("İz")):
+                if "kz" in t and t["kz"] < 0 and (t["sebep"].startswith("Stop") or t["sebep"].startswith("İz")):
                     n += 1
             if n >= int(a.get("koruma_stop_sayi", 3) or 3):
                 self.koruma_bitis = max(self.koruma_bitis, T + float(a.get("koruma_stop_bekle_saat", 4)) * 3600)
@@ -139,7 +149,7 @@ class Portfoy:
             for t in reversed(self.islemler):
                 if t["T"] < T - 10 * 86400:
                     break
-                if t["yon"] == "SAT" and t["sembol"] == sym:
+                if "kz" in t and t["sembol"] == sym:
                     top += t.get("kz_yuzde", 0.0)
             if top <= lim:
                 self.kilit[sym] = max(self.kilit.get(sym, 0), T + 5 * 86400)
@@ -186,7 +196,7 @@ class Portfoy:
         e = {"yon": yon, "adet": int(adet), "sebep": sebep, "T": T, "skor": skor, "atr": atr}
         if savunma:
             e["savunma"] = True
-        if yon == "AL" and fiyat:
+        if yon in ("AL", "AC") and fiyat:
             e["rezerv"] = adet * fiyat * (1 + self.kom_orani() + 2 * self.kayma(sym))
         self.bekleyen[sym] = e
         return True
@@ -228,10 +238,71 @@ class Portfoy:
         if e.get("savunma"):
             self.islemler[-1]["savunma"] = True
 
+    def _ac_gerceklestir(self, sym, e, o, T, atr):
+        """Açığa satış: payı ödünç alıp sat. Giriş değeri kadar nakit teminatta bekler."""
+        p = o * (1 - self.kayma(sym))
+        adet = e["adet"]
+        k = self.komisyon(adet * p)
+        if adet * p + k > self.nakit:
+            adet = math.floor(self.nakit / (p * (1 + self.kom_orani())))
+            k = self.komisyon(adet * p)
+            while adet > 0 and adet * p + k > self.nakit:
+                adet -= 1
+                k = self.komisyon(adet * p)
+        if adet <= 0:
+            return
+        self.nakit -= adet * p + k
+        atr0 = e.get("atr") or atr or p * 0.02
+        stop = p + float(self.ayar["stop_atr_kat"]) * atr0
+        self.poz[sym] = {"adet": adet, "giris": p, "maliyet": adet * p + k, "T": T, "stop": stop,
+                         "ilk_stop": stop, "en_yuksek": p, "en_dusuk": p, "atr_giris": atr0,
+                         "skor": e.get("skor"), "gi": self.gun_sira, "kisa": True}
+        g = self._kayit(T)
+        g["islem"] += 1
+        g["sat"] += 1
+        g["komisyon"] = _r(g["komisyon"] + k)
+        self.islemler.append({"T": T, "sembol": sym, "yon": "AÇIĞA SAT", "adet": adet, "fiyat": _r(p, 4),
+                              "tutar": _r(adet * p), "komisyon": _r(k), "sebep": e["sebep"],
+                              "skor": None if e.get("skor") is None else _r(e["skor"], 3), "kisa": True})
+
+    def odunc_ucreti(self, ps, T):
+        """Ödünç pay ücreti: giriş değeri × yıllık oran × gün / 365."""
+        oran = float(self.ayar.get("odunc_yillik_yuzde", 0) or 0) / 100.0
+        return ps["adet"] * ps["giris"] * oran * max(0.0, T - ps["T"]) / (365 * 86400.0)
+
+    def _kap_gerceklestir(self, sym, ps, fiyat, T, sebep):
+        """Açığa satışı kapat: payı geri al, teminatı ve kârı/zararı nakde ekle, ödünç ücretini öde."""
+        q = fiyat * (1 + self.kayma(sym))
+        deger = ps["adet"] * q
+        k = self.komisyon(deger)
+        ucret = self.odunc_ucreti(ps, T)
+        iade = ps["adet"] * 2 * ps["giris"] - deger - k - ucret
+        self.nakit += iade
+        kz = iade - ps["maliyet"]
+        g = self._kayit(T)
+        g["islem"] += 1
+        g["al"] += 1
+        g["komisyon"] = _r(g["komisyon"] + k)
+        g["gerceklesen"] = _r(g["gerceklesen"] + kz)
+        if kz > 0:
+            g["kazanan"] += 1
+        else:
+            g["kaybeden"] += 1
+        self.islemler.append({"T": T, "sembol": sym, "yon": "GERİ AL", "adet": ps["adet"], "fiyat": _r(q, 4),
+                              "tutar": _r(deger), "komisyon": _r(k), "odunc": _r(ucret), "sebep": sebep,
+                              "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100.0, 2),
+                              "giris_fiyat": _r(ps["giris"], 4), "giris_T": ps["T"],
+                              "sure_saat": _r((T - ps["T"]) / 3600.0, 1), "kisa": True})
+        if sebep.startswith("Stop") or sebep.startswith("İz"):
+            self.bekleme[sym] = tarih_str(T)
+        self._koruma_satis(sym, T, kz, kz / ps["maliyet"] * 100.0 if ps["maliyet"] else 0.0, sebep)
+
     def _sat_gerceklestir(self, sym, fiyat, T, sebep):
         ps = self.poz.pop(sym, None)
         if not ps:
             return
+        if ps.get("kisa"):
+            return self._kap_gerceklestir(sym, ps, fiyat, T, sebep)
         p = fiyat * (1 - self.kayma(sym))
         deger = ps["adet"] * p
         k = self.komisyon(deger)
@@ -263,12 +334,36 @@ class Portfoy:
         acilis = ts if ts is not None else T
         e = self.bekleyen.pop(sym, None)
         if e:
-            if e["yon"] == "AL" and sym not in self.poz:
+            if e["yon"] == "AC" and sym not in self.poz:
+                onceki = self.son_fiyat.get(sym)
+                if e.get("yukari_adim") and onceki is not None and o < onceki - 1e-9:
+                    # yukarı adım kuralı: açığa satış son fiyatın altından yapılamaz; 1 saat bekle, sonra vazgeç
+                    e["deneme"] = e.get("deneme", 0) + 1
+                    if e["deneme"] < 12:
+                        self.bekleyen[sym] = e
+                else:
+                    self._ac_gerceklestir(sym, e, o, acilis, atr)
+            elif e["yon"] == "AL" and sym not in self.poz:
                 self._al_gerceklestir(sym, e, o, acilis, atr)
             elif e["yon"] == "SAT" and sym in self.poz:
                 self._sat_gerceklestir(sym, o, acilis, e["sebep"])
         ps = self.poz.get(sym)
-        if ps and not ps.get("savunma"):
+        if ps and ps.get("kisa"):
+            if h >= ps["stop"]:
+                fiyat = max(o, ps["stop"])
+                sebep = "İz süren stop" if ps["stop"] < ps["ilk_stop"] - 1e-9 else "Stop-loss"
+                self._sat_gerceklestir(sym, fiyat, T, sebep)
+            else:
+                ps["en_dusuk"] = min(ps.get("en_dusuk", ps["giris"]), c)
+                a = self.ayar
+                if atr and atr > 0:
+                    yeni = ps["en_dusuk"] + float(a["iz_suren_atr_kat"]) * atr
+                    if c <= ps["giris"] - float(a["basabas_atr_kat"]) * ps["atr_giris"]:
+                        basabas = ps["giris"] * (1 - 2 * self.kom_orani() - 2 * self.kayma(sym))
+                        yeni = min(yeni, basabas)
+                    if yeni < ps["stop"]:
+                        ps["stop"] = yeni
+        elif ps and not ps.get("savunma"):
             if l <= ps["stop"]:
                 fiyat = min(o, ps["stop"])
                 sebep = "İz süren stop" if ps["stop"] > ps["ilk_stop"] + 1e-9 else "Stop-loss"
@@ -294,8 +389,9 @@ class Portfoy:
         degisti = False
         if ps and ps["T"] < t_bol:
             ps["adet"] = int(math.floor(ps["adet"] * oran + 1e-9))
-            for k in ("giris", "stop", "ilk_stop", "en_yuksek", "atr_giris"):
-                ps[k] = ps[k] / oran
+            for k in ("giris", "stop", "ilk_stop", "en_yuksek", "en_dusuk", "atr_giris"):
+                if k in ps:
+                    ps[k] = ps[k] / oran
             if sym in self.son_fiyat:
                 self.son_fiyat[sym] /= oran
             degisti = True
@@ -325,9 +421,12 @@ class Portfoy:
         for s, ps in sorted(self.poz.items()):
             f = self.son_fiyat.get(s, ps["giris"])
             deger = ps["adet"] * f
-            kz = deger - self.komisyon(deger) - ps["maliyet"]
+            if ps.get("kisa"):
+                kz = ps["adet"] * (ps["giris"] - f) - (ps["maliyet"] - ps["adet"] * ps["giris"]) - self.komisyon(deger)
+            else:
+                kz = deger - self.komisyon(deger) - ps["maliyet"]
             out.append({"sembol": s, "adet": ps["adet"], "giris": _r(ps["giris"], 4), "fiyat": _r(f, 4),
                         "deger": _r(deger), "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100, 2),
                         "stop": _r(ps["stop"], 4), "giris_zamani": yerel(ps["T"]).strftime("%d.%m.%Y %H:%M"),
-                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma"))})
+                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma")), "kisa": bool(ps.get("kisa"))})
         return out

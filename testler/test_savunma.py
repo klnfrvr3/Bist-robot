@@ -41,9 +41,13 @@ def main():
     hata = []
     sonuc = {}
     for ad, fark in (("kapali", {"savunma": False}), ("acik", {"savunma": True, "savunma_altin": "GLDTR", "savunma_bant": 0.0}),
-                     ("varsayilan", {}), ("engel", {"savunma": True, "savunma_altin": "GLDTR", "savunma_kosul": "engel"})):
+                     ("varsayilan", {}), ("engel", {"savunma": True, "savunma_altin": "GLDTR", "savunma_kosul": "engel"}),
+                     ("kisa", {"aciga_satis": True, "kisa_evren": 8, "giris_esigi": 0.2}),
+                     ("kisa_kapali", {"aciga_satis": False, "kisa_evren": 8, "giris_esigi": 0.2})):
         ayar = A.dogrula(dict(fark, hisseler=SEMBOLLER, evren="liste", simulasyon_gun=365))
         k = Konsey(ayar)
+        if ad.startswith("kisa"):
+            k.KISA_YASAK = []          # sentetik verinin düşüş dönemi yasak aylarına denk geliyor
         k.hazirla(seriler, endeks)
         k.son_T = simdi - 365 * 86400
         k.calistir()
@@ -56,9 +60,32 @@ def main():
             sum(1 for x in sv if x["sembol"] == "OPTLR"), [s for s, ps in p.poz.items() if ps.get("savunma")]))
         if hisse_fon or golge_fon:
             hata.append("%s: fonlar hisse gibi alındı (%d / gölge %d)" % (ad, len(hisse_fon), len(golge_fon)))
-        if ad == "kapali" and sv:
+        if ad in ("kapali",) and sv:
             hata.append("kapalıyken savunma işlemi var")
-        if ad != "kapali" and not sv:
+        kisa = [x for x in p.islemler if x.get("kisa")]
+        if ad == "kisa":
+            ac = [x for x in kisa if x["yon"] == "AÇIĞA SAT"]
+            kap = [x for x in kisa if x["yon"] == "GERİ AL"]
+            print("   açığa satış: %d açılış, %d kapanış, K/Z %.2f, ödünç ücreti %.2f" % (
+                len(ac), len(kap), sum(x["kz"] for x in kap), sum(x.get("odunc", 0) for x in kap)))
+            for x in kisa[:4]:
+                print("   ", datetime.fromtimestamp(x["T"], TZ).strftime("%d.%m.%Y %H:%M"), x["yon"], x["sembol"],
+                      x["fiyat"], x["sebep"], x.get("kz", ""))
+            if not ac:
+                hata.append("açığa satış hiç yapılmadı")
+            for x in kap:   # K/Z = adet × (giriş - çıkış) - iki komisyon - ödünç ücreti
+                gir = next(y for y in ac if y["sembol"] == x["sembol"] and y["T"] == x["giris_T"])
+                bek = x["adet"] * (x["giris_fiyat"] - x["fiyat"]) - x["komisyon"] - gir["komisyon"] - x["odunc"]
+                if abs(bek - x["kz"]) > 0.05:
+                    hata.append("açığa satış K/Z hatalı: %s beklenen %.2f" % (x, bek))
+                    break
+            if Konsey(ayar).kisa_serbest(datetime(2026, 4, 1, tzinfo=TZ).timestamp()):
+                hata.append("SPK yasak dönemi tanımlı değil")
+            if any(sym in p.poz and ps.get("kisa") for sym, ps in p.poz.items()) and not k._endeks_gunluk_ust(k.son_T) is False:
+                pass
+        elif kisa:
+            hata.append("%s: açığa satış kapalıyken açığa satış var" % ad)
+        if ad not in ("kapali", "kisa_kapali") and not ad.startswith("kisa") and not sv:
             hata.append("%s: hiç savunma işlemi yok" % ad)
         # savunma alımları yalnız koşul varken; satışlar sebepli
         for x in sv:
