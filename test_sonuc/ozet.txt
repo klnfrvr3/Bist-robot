@@ -1,0 +1,1 @@
+uygulama_calisiyor=1 cokme=0
