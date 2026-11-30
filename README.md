@@ -50,8 +50,10 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   altındayken (düşüş piyasası) aynı anda en fazla 2 hisse tutulur.
 - **Açığa satış (açık):** BIST100 günlük EMA50 altındayken (düşüş piyasası), BIST100 4 saatlik EMA50 altında ve
   1 saatlik Supertrend aşağıyken, o günün en likit 50 hissesinde (BIST 50 karşılığı) trendi aşağı ve endeksten
-  zayıf olanlar açığa satılır (aynı anda en fazla 2). Stop girişin üstünde, iz süren stop düşüşü takip eder.
+  zayıf olanlar açığa satılır (aynı anda en fazla 3). Stop girişin üstünde, iz süren stop düşüşü takip eder.
   Yukarı adım kuralı, yıllık %6 ödünç ücreti ve SPK yasak dönemleri uygulanır. Borsa dışına (fon, altın) çıkılmaz.
+  Testte (8 başlangıç tarihi) açığa satışsız sürüme göre 8 başlangıcın 7'sinde daha iyi: ör. 15 Şubat 2024
+  başlangıcı +%131,8 (açığa satışsız +%123,7), 22 Eylül 2026 başlangıcı +%9,5 (açığa satışsız −%2,1; BIST100 −%19,4).
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
   → o gün alım yok; çıkılan hisseye 2 saat girmeme; 10 günde %4 zarar ettiren hisseyi 5 gün kilitleme;
   8 işlem günü kıpırdamayan pozisyonu satma.
