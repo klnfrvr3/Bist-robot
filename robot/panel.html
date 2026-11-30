@@ -726,30 +726,34 @@ function evrenBilgi(){
   if(!e || e.mod!=='tum' || !e.izinli) return 'Liste ilk veri güncellemesinde KAP ve TradingView\'dan oluşturulur, her gün yenilenir.';
   return `${e.tarih}: Yıldız/Ana/Alt pazarda ${e.izinli} pay (YİP'teki ${e.yip} pay hariç) · hacim şartını ${e.uygun} pay geçti · en likit ${e.sayi} izleniyor`;
 }
+const ISSUE_URL='https://github.com/klnfrvr3/Bist-robot/issues/new';
+function sifirlaAc(sermaye){
+  const t=encodeURIComponent('SIFIRLA '+Math.round(sermaye));
+  const b=encodeURIComponent('Robot bu sermayeyle sıfırdan başlasın. (Bu sayfada yalnızca yeşil "Create" / "Submit new issue" düğmesine basın.)');
+  const l=document.createElement('a'); l.href=`${ISSUE_URL}?title=${t}&body=${b}`; l.target='_blank'; l.rel='noopener'; document.body.appendChild(l); l.click(); l.remove();
+}
 function ayarCizStatik(){
-  const a=AYAR||{}, o=(PANEL&&PANEL.ozet)||{}, Z=(PANEL&&PANEL.zaman_dilimleri)||[];
-  const url=AYAR_EK.sifirla_url||'#';
-  const k=PANEL&&PANEL.koruma||{};
+  const o=(PANEL&&PANEL.ozet)||{};
+  const ilk=(AYAR_EK&&AYAR_EK.ilk_sermaye)||o.sermaye||5000;
   $('#ayarForm').innerHTML=`
-  <div class="card" style="margin-bottom:12px"><div class="hd"><h3>Sermaye</h3><span class="sub">tek girdiniz budur; robot siz sıfırlayana kadar bu parayla işlem yapar</span></div><div class="bd">
-    <p style="margin:0 0 8px">Başlangıç sermayesi <b class="num">${tl(o.sermaye)}</b> · başlangıç <b>${esc(o.baslangic||'—')}</b> · şu anki varlık <b class="num">${tl(o.ozkaynak)}</b></p>
-    <p style="margin:0 0 10px">Komisyon: her alışta ve her satışta işlem tutarının <b>binde 2</b>'si (sabit, değişmez).</p>
-    <a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Sermayeyi belirle / sıfırdan başlat</a>
-    <div class="note" style="margin-top:10px">Açılan GitHub sayfasında <b>Run workflow</b> → sermayeyi yazın → onay kutusuna <b>EVET</b> yazın → <b>Run workflow</b>. Robot birkaç dakika içinde o sermayeyle sıfırdan başlar ve bu sayfa kendiliğinden güncellenir. İsterseniz bunu Claude'a yazarak da yaptırabilirsiniz.</div>
+  <div class="card" style="margin-bottom:12px"><div class="hd"><h3>Sermaye</h3></div><div class="bd">
+    <p style="margin:0 0 10px">Şu anki başlangıç sermayesi <b class="num">${tl(o.sermaye)}</b> · şu anki varlık <b class="num">${tl(o.ozkaynak)}</b></p>
+    <div class="row" style="margin:0">
+      <input type="number" id="yeniSermaye" min="1000" step="100" value="${Math.round(o.sermaye||ilk)}" style="width:160px"> <span class="mut">TL</span>
+      <button class="btn primary" id="sermayeBtn">Bu sermayeyle başlat</button>
+    </div>
   </div></div>
-  <div class="card" style="margin-bottom:12px"><div class="hd"><h3>Robot nasıl çalışıyor</h3></div><div class="bd" style="line-height:1.55">
-    <p style="margin:0 0 8px"><b>Kendi kendine:</b> GitHub'ın sunucusunda her iş günü 09:40–18:40 arası çalışır; bilgisayarınızın ya da telefonunuzun açık olması gerekmez. Her 5 dakikada bir tüm hisselerin yeni barlarını indirir, kararlarını verir, bu sayfayı günceller. Veri Yahoo ve TradingView'den ~15 dakika gecikmelidir; robot her barı sırayla işlediği için gecikme kararları değiştirmez.</p>
-    <p style="margin:0 0 8px"><b>Hisseler:</b> Yakın İzleme Pazarı hariç tüm BIST paylarından en likit ${(DURUM&&DURUM.evren&&DURUM.evren.sayi)||150} tanesi indirilir; her gün o günkü (geçmiş 20 gün hacmine göre) en likit ${(DURUM&&DURUM.evren&&DURUM.evren.dinamik)||120} tanesinde işlem yapılabilir.</p>
-    <p style="margin:0 0 8px"><b>Zaman dilimleri:</b> emirler 5 dakikalık barların açılışında gerçekleşir, stoplar 5 dakikada bir izlenir. Kararlar ${Z.map(z=>TF_UZUN[z.kod]).join(', ')} oylarının ağırlıklı toplamıdır; ağırlıklar her gün, o zaman diliminin tek başına ne kadar kazandırdığına göre yeniden hesaplanır (Motorlar sekmesindeki “Zaman dilimi yarışı”).</p>
-    <p style="margin:0 0 8px"><b>Risk:</b> işlem başına en fazla özkaynağın %${N2.format(a.islem_basina_risk_yuzde||1)}'i riske edilir (ATR'ye göre lot), tek hissede en fazla %${N0.format(a.max_pozisyon_yuzde||20)}, aynı anda en fazla ${a.max_acik_pozisyon||5} hisse; ATR'nin ${N2.format(a.stop_atr_kat||2)} katı ilk stop, ${N2.format(a.iz_suren_atr_kat||3)} katı iz süren stop, ${N2.format(a.basabas_atr_kat||1.5)} ATR kârda stop başabaşa çekilir; gün içinde %${N2.format(a.gunluk_zarar_limiti_yuzde||3)} zarar olursa o gün yeni alım yapılmaz.</p>
-    <p style="margin:0 0 8px"><b>Piyasa süzgeci:</b> yeni alım için hissenin 4 saatlik trendi yukarı ve hisse son dönemde BIST100'den güçlü olmalı; BIST100 ${a.endeks_siki?'hem 4 saatlik EMA50 üstünde <b>hem de</b> 1 saatlik Supertrend yukarı':'4 saatlik EMA50 üstünde ya da 1 saatlik Supertrend yukarı'} olmalı${a.endeks_gunluk_filtre?' ve günlük EMA50 üstünde olmalı':''}.${a.ayi_max_pozisyon?` BIST100 günlük EMA50 altındayken (düşüş piyasası) aynı anda en fazla ${a.ayi_max_pozisyon} hisse tutulur.`:''}</p>
-    ${savunmaMetni()}
-    <p style="margin:0"><b>Korumalar</b> ${a.korumalar?'açık':'kapalı'}: 24 saatte ${a.koruma_stop_sayi||3} zararlı stop olursa ${a.koruma_stop_bekle_saat||4} saat alım molası; son ${a.koruma_dd_gun||10} günün zirvesinden %${N2.format(a.koruma_dd_yuzde||8)} düşüşte o gün alım yok; bir hisseden çıkınca ${a.koruma_bekleme_saat||2} saat o hisseye girmez; bir hissede 10 günde toplam %${N2.format(Math.abs(a.koruma_dusuk_kar_yuzde||4))} zarar edilirse 5 gün o hisse kilitlenir; ${a.durgun_gun||8} işlem günü kıpırdamayan pozisyon satılır.${k.engel?` <span class="neg">Şu an: ${esc(k.engel)}.</span>`:''}${(k.kilitli||[]).length?` Beklemedeki hisseler: ${k.kilitli.map(esc).join(', ')}.`:''}</p>
-  </div></div>`;
+  <div class="card"><div class="hd"><h3>Başlangıç ayarlarına döndür</h3></div><div class="bd">
+    <p style="margin:0 0 10px">Tüm işlemler silinir, robot <b class="num">${tl(o.sermaye||ilk)}</b> sermayeyle sıfırdan başlar.</p>
+    <button class="btn" id="sifirlaBtn">Başlangıç ayarlarına döndür</button>
+  </div></div>
+  <div class="note" style="margin-top:10px">Düğmeye basınca GitHub'da hazır bir sayfa açılır; oradaki yeşil düğmeye basmanız yeterli. Robot birkaç dakika içinde yeniden başlar.</div>`;
+  $('#sermayeBtn').onclick=()=>{ const v=Number($('#yeniSermaye').value); if(!(v>=1000)){ alert('Sermaye en az 1.000 TL olmalı'); return; } if(confirm(tl(v)+' sermayeyle sıfırdan başlatılsın mı? Tüm işlemler silinir.')) sifirlaAc(v); };
+  $('#sifirlaBtn').onclick=()=>{ if(confirm('Tüm işlemler silinip robot sıfırdan başlasın mı?')) sifirlaAc(o.sermaye||ilk); };
 }
 
 function ayarCiz(){
-  if(STATIK) return ayarCizStatik();
+  return ayarCizStatik();
   const a=AYAR; if(!a) return;
   const num=(k,l,h,step='any')=>`<div class="f"><label for="a_${k}">${l}</label><input type="number" step="${step}" id="a_${k}" value="${a[k]}">${h?`<div class="h">${h}</div>`:''}</div>`;
   const chk=(k,l)=>`<label class="chk"><input type="checkbox" id="a_${k}" ${a[k]?'checked':''}> ${l}</label>`;
@@ -855,7 +859,7 @@ function stripCiz(){
   $('#mesaj').textContent=m;
   const p=$('#prog'); if(d.is==='simulasyon'){ p.style.display='inline-block'; p.querySelector('i').style.width=Math.round(100*d.ilerleme)+'%'; } else p.style.display='none';
   let b='';
-  if(STATIK){ b=`<a class="btn ghost" href="${esc(d.sifirla_url||AYAR_EK.sifirla_url||'#')}" target="_blank" rel="noopener">Sermayeyi belirle / sıfırla</a>`; }
+  if(STATIK){ b=''; }
   else if(MOD==='canli' && d.canli_var){ b += `<button class="btn ghost" id="b_gun">Şimdi güncelle</button> `; b += d.canli_aktif? `<button class="btn" id="b_dur">Duraklat</button>`:`<button class="btn primary" id="b_dev">Devam et</button>`; }
   if(MOD==='simulasyon' && d.sim_var){ b += `<button class="btn" id="b_sim" ${d.is==='simulasyon'?'disabled':''}>Simülasyonu yeniden çalıştır</button>`; }
   const sb=$('#stripBtns'); if(sb.dataset.h!==b){ sb.innerHTML=b; sb.dataset.h=b;

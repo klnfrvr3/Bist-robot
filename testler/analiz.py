@@ -55,12 +55,10 @@ AYI = dict(SIKI, ayi_max_pozisyon=2)              # + düşüş piyasasında en 
 SV = dict(AYI)                                    # canlı ayar: düşüşte boş nakit faiz fonuna (çıkışta %2 bant)
 KS = dict(SV, aciga_satis=True)                   # + düşüşte BIST 50'de açığa satış (deneme)
 SETLER = {
-    "C_savunmasiz": dict(AYI, savunma=False),
-    "S_canli": dict(SV),
-    "A1_kisa": dict(KS),
-    "A3_kisa_tek": dict(KS, kisa_max_pozisyon=1),
-    "A4_kisa_3": dict(KS, kisa_max_pozisyon=3),
-    "A5_kisa_derin5": dict(KS, kisa_derinlik=0.05),
+    "C_savunmasiz": dict(AYI, savunma=False, aciga_satis=False),
+    "K_canli": dict(AYI, savunma=False, aciga_satis=True),
+    "K_canli_3": dict(AYI, savunma=False, aciga_satis=True, kisa_max_pozisyon=3),
+    "S_faiz": dict(AYI, savunma=True, aciga_satis=False),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "Y", "Y2", "K", "K2") for ad in ANA]

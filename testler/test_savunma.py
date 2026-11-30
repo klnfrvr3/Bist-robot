@@ -40,8 +40,10 @@ def main():
     endeks = vy.seriler("XU100", simdi)
     hata = []
     sonuc = {}
-    for ad, fark in (("kapali", {"savunma": False}), ("acik", {"savunma": True, "savunma_altin": "GLDTR", "savunma_bant": 0.0}),
-                     ("varsayilan", {}), ("engel", {"savunma": True, "savunma_altin": "GLDTR", "savunma_kosul": "engel"}),
+    for ad, fark in (("kapali", {"savunma": False, "aciga_satis": False}),
+                     ("acik", {"savunma": True, "aciga_satis": False, "savunma_altin": "GLDTR", "savunma_bant": 0.0}),
+                     ("varsayilan", {"savunma": True, "aciga_satis": False}),
+                     ("engel", {"savunma": True, "aciga_satis": False, "savunma_altin": "GLDTR", "savunma_kosul": "engel"}),
                      ("kisa", {"aciga_satis": True, "kisa_evren": 8, "giris_esigi": 0.2}),
                      ("kisa_kapali", {"aciga_satis": False, "kisa_evren": 8, "giris_esigi": 0.2})):
         ayar = A.dogrula(dict(fark, hisseler=SEMBOLLER, evren="liste", simulasyon_gun=365))

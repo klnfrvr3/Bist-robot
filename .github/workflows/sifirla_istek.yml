@@ -1,0 +1,49 @@
+name: Panelden sıfırlama isteği
+
+# Paneldeki "Bu sermayeyle başlat" / "Başlangıç ayarlarına döndür" düğmeleri "SIFIRLA <sermaye>" başlıklı
+# bir GitHub kaydı (issue) açar. Yalnız depo sahibinin açtığı kayıt işlenir.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+jobs:
+  sifirla:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'SIFIRLA')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Komutu yaz
+        env:
+          BASLIK: ${{ github.event.issue.title }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, time
+          m = re.match(r"^SIFIRLA\s+([\d.,]+)\s*$", os.environ["BASLIK"].strip())
+          if not m:
+              print("Başlık 'SIFIRLA 5000' biçiminde olmalı"); sys.exit(1)
+          s = m.group(1)
+          s = s.replace(".", "").replace(",", ".") if re.search(r"\d\.\d{3}", s) else s.replace(",", ".")
+          sermaye = float(s)
+          if not 1000 <= sermaye <= 1e9:
+              print("Sermaye 1.000 TL ile 1 milyar TL arasında olmalı"); sys.exit(1)
+          os.makedirs("k", exist_ok=True)
+          json.dump({"id": os.environ["GITHUB_RUN_ID"], "sermaye": sermaye, "baslangic": "", "zaman": time.time()},
+                    open("k/komut.json", "w"))
+          open(os.environ["GITHUB_ENV"], "a").write("SERMAYE=%d\n" % sermaye)
+          PY
+          cd k && git init -q -b komut && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
+          git add -A && git commit -qm "Sıfırla: $SERMAYE TL"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" komut
+
+      - name: Robotu çalıştır ve kaydı kapat
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NO: ${{ github.event.issue.number }}
+        run: |
+          gh workflow run robot.yml -R "${{ github.repository }}" || true
+          gh issue comment "$NO" -R "${{ github.repository }}" --body "Tamam: robot $SERMAYE TL sermayeyle sıfırdan başlıyor. Panel birkaç dakika içinde güncellenir." || true
+          gh issue close "$NO" -R "${{ github.repository }}" || true

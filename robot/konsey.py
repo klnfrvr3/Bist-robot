@@ -587,6 +587,11 @@ class Konsey:
 
         if gercek and a.get("savunma") and self.savunma_set:
             self._savunma(T, skorlar, ayi, endeks_ok)
+        elif gercek:      # savunma kapatıldıysa elde kalan fonu sat
+            p = self.portfoyler["konsey"]
+            for sym in list(p.poz):
+                if p.poz[sym].get("savunma") and sym in skorlar and sym not in p.bekleyen:
+                    p.emir(sym, "SAT", p.poz[sym]["adet"], "Savunma kapatıldı", T)
 
         for _, p in aktif_p:
             p.gun_guncelle()

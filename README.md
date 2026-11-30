@@ -27,9 +27,9 @@ gerçek saatin ~15–25 dakika gerisindedir.
 ## Sermaye (tek girdiniz)
 
 Robot, verdiğiniz sermayeyle siz sıfırlayana kadar işlem yapar; kâr ederse büyür, zarar ederse küçülür.
-Sermayeyi belirlemek / sıfırdan başlatmak için panelde **Sermayeyi belirle / sıfırla** düğmesine basın:
-açılan GitHub sayfasında **Run workflow** → sermayeyi yazın → onay kutusuna **EVET** yazın → **Run workflow**.
-Birkaç dakika içinde robot o sermayeyle sıfırdan başlar. Bunu Claude'a yazarak da yaptırabilirsiniz.
+Panelin **Ayarlar** sekmesinde yalnız iki şey var: sermayeyi yazıp **Bu sermayeyle başlat** ve
+**Başlangıç ayarlarına döndür**. Düğmeye basınca GitHub'da hazır bir sayfa açılır; yeşil düğmeye basmanız
+yeterli, robot birkaç dakika içinde o sermayeyle sıfırdan başlar. Geri kalan her şeyi robot kendisi seçer.
 
 Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'si.
 
@@ -48,15 +48,10 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Piyasa süzgeci:** yeni alım için hissenin 4 saatlik trendi yukarı ve hisse son dönemde BIST100'den güçlü
   olmalı; BIST100 hem 4 saatlik EMA50 üstünde hem 1 saatlik Supertrend yukarı olmalı. BIST100 günlük EMA50
   altındayken (düşüş piyasası) aynı anda en fazla 2 hisse tutulur.
-- **Düşüş piyasası savunması:** BIST100 günlük EMA50 altındayken hisselere ayrılmayan boştaki para gecelik
-  faizi izleyen BIST TLREF borsa yatırım fonuna (OPTLR) geçer. Fon hisse gibi alınıp satılır (binde 2
-  komisyon); stop konmaz, BIST100 EMA50'nin %2 üstüne çıkınca satılır ve para hisselere döner. İki hisselik
-  yer her zaman nakitte bekler. Altın fonu (GLDTR) da denendi; tutarlı katkı vermediği için kapalı.
-- **Açığa satış** (kodda var, kapalı): düşüş piyasasında en likit 50 hissede (BIST 50 karşılığı) ödünç alıp
-  satma; SPK yasak dönemleri (2023–2024, 24 Mart–29 Ağustos 2025, 2 Mart–26 Haziran 2026), yukarı adım
-  kuralı ve yıllık %6 ödünç ücretiyle denendi. Yalnız Eylül–Kasım 2026 düşüşünde kazandırdı (22 Eylül
-  başlangıcı: +%11,6, savunmayla +%1,3); diğer başlangıç tarihlerinde sonucu düşürdü (uzun dönem ortalaması
-  +%97 yerine +%74–93), bu yüzden kapalı.
+- **Açığa satış (açık):** BIST100 günlük EMA50 altındayken (düşüş piyasası), BIST100 4 saatlik EMA50 altında ve
+  1 saatlik Supertrend aşağıyken, o günün en likit 50 hissesinde (BIST 50 karşılığı) trendi aşağı ve endeksten
+  zayıf olanlar açığa satılır (aynı anda en fazla 2). Stop girişin üstünde, iz süren stop düşüşü takip eder.
+  Yukarı adım kuralı, yıllık %6 ödünç ücreti ve SPK yasak dönemleri uygulanır. Borsa dışına (fon, altın) çıkılmaz.
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
   → o gün alım yok; çıkılan hisseye 2 saat girmeme; 10 günde %4 zarar ettiren hisseyi 5 gün kilitleme;
   8 işlem günü kıpırdamayan pozisyonu satma.

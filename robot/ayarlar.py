@@ -61,14 +61,14 @@ VARSAYILAN = {
     "ayi_max_pozisyon": 2,             # BIST100 günlük EMA50 altındayken aynı anda en fazla 2 hisse
     "ayi_alim_yok": False,             # BIST100 günlük EMA50 altındayken hiç hisse alma
     # Savunma: düşüş piyasasında boştaki para altın fonuna (kendi trendi yukarıysa) ya da faiz fonuna
-    "savunma": True,                   # 7. tur analizine göre açık: düşüş piyasasında boş nakit faiz fonuna
+    "savunma": False,                  # kullanıcı isteği: borsa dışına (fonlara) çıkılmaz
     "savunma_altin": "",               # altın fonu (ör. GLDTR); testte tutarlı katkı vermediği için kapalı
     "savunma_nakit": "OPTLR",          # BIST TLREF (gecelik faiz) endeksi borsa yatırım fonu
     "savunma_kosul": "ayi",            # ayi: BIST100 günlük EMA50 altında; engel: ayrıca endeks süzgeci alımı engellerken
     "savunma_bant": 0.02,              # savunmadan çıkış için BIST100'ün EMA50'yi bu oran kadar aşması (0,01 = %1)
     "savunma_rezerv": 1.0,             # düşüşte izin verilen hisse alımları için ayrılan nakdin katı
     # Açığa satış (deneme): düşüş piyasasında BIST 50 hisselerinde ödünç alıp satma
-    "aciga_satis": False,
+    "aciga_satis": True,               # kullanıcı isteği: düşüş piyasasında açığa satış
     "kisa_max_pozisyon": 2,            # aynı anda en fazla açığa satış pozisyonu
     "kisa_derinlik": 0.0,              # >0: yalnız BIST100 günlük EMA50'nin bu oran kadar altındayken (0,05 = %5)
     "kisa_evren": 50,                  # o günün en likit N hissesi (BIST 50'nin yaklaşık karşılığı)
