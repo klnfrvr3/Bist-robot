@@ -27,9 +27,10 @@ gerçek saatin ~15–25 dakika gerisindedir.
 ## Sermaye (tek girdiniz)
 
 Robot, verdiğiniz sermayeyle siz sıfırlayana kadar işlem yapar; kâr ederse büyür, zarar ederse küçülür.
-Panelin **Ayarlar** sekmesinde yalnız iki şey var: sermayeyi yazıp **Bu sermayeyle başlat** ve
-**Başlangıç ayarlarına döndür**. Düğmeye basınca GitHub'da hazır bir sayfa açılır; yeşil düğmeye basmanız
-yeterli, robot birkaç dakika içinde o sermayeyle sıfırdan başlar. Geri kalan her şeyi robot kendisi seçer.
+Panelin **Ayarlar** sekmesinde tek bir düğme var: sermayeyi yazıp **Bu sermayeyle sıfırdan başlat**.
+İlk kullanımda bir kez onay anahtarı istenir (cihaz hatırlar), böylece herkese açık sayfadan başkası robotu
+sıfırlayamaz. İstek ntfy.sh üzerinden robota gider; robot en geç 10–15 dakika içinde o sermayeyle baştan başlar.
+GitHub'da sizin bir şey yapmanız gerekmez. Geri kalan her şeyi robot kendisi seçer.
 
 Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'si.
 

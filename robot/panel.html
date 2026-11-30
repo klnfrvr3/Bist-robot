@@ -726,30 +726,42 @@ function evrenBilgi(){
   if(!e || e.mod!=='tum' || !e.izinli) return 'Liste ilk veri güncellemesinde KAP ve TradingView\'dan oluşturulur, her gün yenilenir.';
   return `${e.tarih}: Yıldız/Ana/Alt pazarda ${e.izinli} pay (YİP'teki ${e.yip} pay hariç) · hacim şartını ${e.uygun} pay geçti · en likit ${e.sayi} izleniyor`;
 }
-const ISSUE_URL='https://github.com/klnfrvr3/Bist-robot/issues/new';
-function sifirlaAc(sermaye){
-  const t=encodeURIComponent('SIFIRLA '+Math.round(sermaye));
-  const b=encodeURIComponent('Robot bu sermayeyle sıfırdan başlasın. (Bu sayfada yalnızca yeşil "Create" / "Submit new issue" düğmesine basın.)');
-  const l=document.createElement('a'); l.href=`${ISSUE_URL}?title=${t}&body=${b}`; l.target='_blank'; l.rel='noopener'; document.body.appendChild(l); l.click(); l.remove();
+const KOMUT_KONU='bistkonsey-d298c564c91fa7dc';
+const ZINCIR_URL='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/zincir.json?ref=zincir';
+async function sha(x){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)); return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join(''); }
+function anahtarOku(){ try{return localStorage.getItem('onayAnahtari')||'';}catch(e){return '';} }
+function anahtarYaz(k){ try{localStorage.setItem('onayAnahtari',k);}catch(e){} }
+async function sifirlaGonder(sermaye){
+  const m=$('#sifirlaMesaj');
+  const k=(anahtarOku()||($('#onayAnahtar')&&$('#onayAnahtar').value)||'').trim().toUpperCase();
+  if(!k){ m.textContent='Onay anahtarını yazın.'; return; }
+  m.textContent='Gönderiliyor…';
+  try{
+    const z=await (await fetch(ZINCIR_URL,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'})).json();
+    let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
+    if(await sha(v)!==z.v){ m.textContent='Onay anahtarı yanlış.'; return; }
+    anahtarYaz(k);
+    const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify({s:sermaye,n:z.n-1,x:v})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    m.textContent='İstek alındı. Robot en geç 10–15 dakika içinde '+tl(sermaye)+' ile sıfırdan başlar; bu sayfa kendiliğinden güncellenir.';
+    ayarCizStatik(true);
+  }catch(e){ m.textContent='Gönderilemedi, internet bağlantısını kontrol edip tekrar deneyin.'; }
 }
-function ayarCizStatik(){
+function ayarCizStatik(korumaMesaj){
   const o=(PANEL&&PANEL.ozet)||{};
-  const ilk=(AYAR_EK&&AYAR_EK.ilk_sermaye)||o.sermaye||5000;
+  const eski=korumaMesaj&&$('#sifirlaMesaj')?$('#sifirlaMesaj').textContent:'';
   $('#ayarForm').innerHTML=`
-  <div class="card" style="margin-bottom:12px"><div class="hd"><h3>Sermaye</h3></div><div class="bd">
-    <p style="margin:0 0 10px">Şu anki başlangıç sermayesi <b class="num">${tl(o.sermaye)}</b> · şu anki varlık <b class="num">${tl(o.ozkaynak)}</b></p>
-    <div class="row" style="margin:0">
-      <input type="number" id="yeniSermaye" min="1000" step="100" value="${Math.round(o.sermaye||ilk)}" style="width:160px"> <span class="mut">TL</span>
-      <button class="btn primary" id="sermayeBtn">Bu sermayeyle başlat</button>
+  <div class="card"><div class="hd"><h3>Sermaye</h3></div><div class="bd">
+    <p style="margin:0 0 10px">Başlangıç sermayesi <b class="num">${tl(o.sermaye)}</b> (${esc(o.baslangic||'—')}) · şu anki varlık <b class="num">${tl(o.ozkaynak)}</b></p>
+    <div class="row" style="margin:0;flex-wrap:wrap;gap:8px">
+      <input type="number" id="yeniSermaye" min="1000" step="100" value="${Math.round(o.sermaye||5000)}" style="width:150px"> <span class="mut">TL</span>
+      ${anahtarOku()?'':'<input type="text" id="onayAnahtar" placeholder="Onay anahtarı (bir kez)" autocomplete="off" style="width:190px;text-transform:uppercase">'}
+      <button class="btn primary" id="sermayeBtn">Bu sermayeyle sıfırdan başlat</button>
     </div>
-  </div></div>
-  <div class="card"><div class="hd"><h3>Başlangıç ayarlarına döndür</h3></div><div class="bd">
-    <p style="margin:0 0 10px">Tüm işlemler silinir, robot <b class="num">${tl(o.sermaye||ilk)}</b> sermayeyle sıfırdan başlar.</p>
-    <button class="btn" id="sifirlaBtn">Başlangıç ayarlarına döndür</button>
-  </div></div>
-  <div class="note" style="margin-top:10px">Düğmeye basınca GitHub'da hazır bir sayfa açılır; oradaki yeşil düğmeye basmanız yeterli. Robot birkaç dakika içinde yeniden başlar.</div>`;
-  $('#sermayeBtn').onclick=()=>{ const v=Number($('#yeniSermaye').value); if(!(v>=1000)){ alert('Sermaye en az 1.000 TL olmalı'); return; } if(confirm(tl(v)+' sermayeyle sıfırdan başlatılsın mı? Tüm işlemler silinir.')) sifirlaAc(v); };
-  $('#sifirlaBtn').onclick=()=>{ if(confirm('Tüm işlemler silinip robot sıfırdan başlasın mı?')) sifirlaAc(o.sermaye||ilk); };
+    <div class="note" id="sifirlaMesaj" style="margin-top:10px">${esc(eski)||'Tüm işlemler silinir, robot yazdığınız sermayeyle baştan başlar.'}</div>
+  </div></div>`;
+  $('#sermayeBtn').onclick=()=>{ const v=Number($('#yeniSermaye').value); if(!(v>=1000)){ $('#sifirlaMesaj').textContent='Sermaye en az 1.000 TL olmalı.'; return; }
+    if(confirm(tl(v)+' ile sıfırdan başlatılsın mı? Tüm işlemler silinir.')) sifirlaGonder(v); };
 }
 
 function ayarCiz(){

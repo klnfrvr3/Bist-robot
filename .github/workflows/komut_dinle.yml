@@ -1,0 +1,73 @@
+name: Uygulamadan sermaye / sıfırlama isteğini al
+
+# Uygulamadaki "Bu sermayeyle sıfırdan başlat" düğmesi isteği ntfy.sh/bistkonsey-d298c564c91fa7dc konusuna yazar.
+# Bu iş 10 dakikada bir istekleri okur; onay anahtarı tek kullanımlık karma zinciriyle doğrulanır
+# (zincir dalındaki zincir.json: n ve v = sha256^n(anahtar)). Geçerli istek komut dalına yazılır.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: komut-dinle
+  cancel-in-progress: false
+
+jobs:
+  dinle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: İstekleri oku ve doğrula
+        env:
+          KONU: bistkonsey-d298c564c91fa7dc
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone -q --depth 1 -b zincir "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" z
+          python3 - <<'PY'
+          import hashlib, json, os, sys, time, urllib.request
+          z = json.load(open("z/zincir.json"))
+          url = "https://ntfy.sh/%s/json?poll=1&since=12h" % os.environ["KONU"]
+          try:
+              satirlar = urllib.request.urlopen(url, timeout=30).read().decode("utf-8").splitlines()
+          except Exception as e:
+              print("ntfy okunamadı:", e); sys.exit(0)
+          kabul = None
+          for sat in satirlar:
+              try:
+                  m = json.loads(sat)
+                  if m.get("event") != "message":
+                      continue
+                  i = json.loads(m.get("message") or "{}")
+                  x, n, s = str(i["x"]), int(i["n"]), float(i["s"])
+              except Exception:
+                  continue
+              if n != z["n"] - 1 or hashlib.sha256(x.encode()).hexdigest() != z["v"]:
+                  continue
+              if not 1000 <= s <= 1e9:
+                  continue
+              z = {"n": n, "v": x, "konu": z.get("konu")}
+              kabul = {"id": m["id"], "sermaye": s, "baslangic": "", "zaman": float(m["time"])}
+          if not kabul:
+              print("Yeni geçerli istek yok."); sys.exit(0)
+          json.dump(z, open("z/zincir.json", "w"))
+          os.makedirs("k", exist_ok=True)
+          json.dump(kabul, open("k/komut.json", "w"))
+          open(os.environ["GITHUB_ENV"], "a").write("YENI=1\nSERMAYE=%d\n" % kabul["sermaye"])
+          print("Kabul: %.0f TL" % kabul["sermaye"])
+          PY
+      - name: Komutu yaz ve robotu çalıştır
+        if: env.YENI == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd z && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
+          git commit -qam "Zincir ilerledi" && git push -q origin zincir && cd ..
+          cd k && git init -q -b komut && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
+          git add -A && git commit -qm "Sıfırla: $SERMAYE TL (uygulamadan)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" komut
+          gh workflow run robot.yml -R "$REPO" || true
