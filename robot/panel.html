@@ -726,6 +726,7 @@ function evrenBilgi(){
   if(!e || e.mod!=='tum' || !e.izinli) return 'Liste ilk veri güncellemesinde KAP ve TradingView\'dan oluşturulur, her gün yenilenir.';
   return `${e.tarih}: Yıldız/Ana/Alt pazarda ${e.izinli} pay (YİP'teki ${e.yip} pay hariç) · hacim şartını ${e.uygun} pay geçti · en likit ${e.sayi} izleniyor`;
 }
+window.guncellemeDurumu=()=>{ try{ stripCiz(); }catch(e){} };
 const KOMUT_KONU='bistkonsey-d298c564c91fa7dc';
 const ZINCIR_URL='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/zincir.json?ref=zincir';
 async function sha(x){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)); return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join(''); }
@@ -871,7 +872,7 @@ function stripCiz(){
   $('#mesaj').textContent=m;
   const p=$('#prog'); if(d.is==='simulasyon'){ p.style.display='inline-block'; p.querySelector('i').style.width=Math.round(100*d.ilerleme)+'%'; } else p.style.display='none';
   let b='';
-  if(STATIK){ b=''; }
+  if(STATIK){ b=''; try{ if(window.Uygulama&&Uygulama.guncellemeVar()) b=`<button class="btn primary" onclick="Uygulama.guncelle()">Güncelle (${esc(Uygulama.yeniSurum())})</button>`; }catch(e){} }
   else if(MOD==='canli' && d.canli_var){ b += `<button class="btn ghost" id="b_gun">Şimdi güncelle</button> `; b += d.canli_aktif? `<button class="btn" id="b_dur">Duraklat</button>`:`<button class="btn primary" id="b_dev">Devam et</button>`; }
   if(MOD==='simulasyon' && d.sim_var){ b += `<button class="btn" id="b_sim" ${d.is==='simulasyon'?'disabled':''}>Simülasyonu yeniden çalıştır</button>`; }
   const sb=$('#stripBtns'); if(sb.dataset.h!==b){ sb.innerHTML=b; sb.dataset.h=b;

@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = calismaNo
-        versionName = "2.0.$calismaNo"
+        versionName = "2.1.$calismaNo"
     }
 
     // Sabit imza anahtarı: yeni sürümler eskisinin üzerine (veriler silinmeden) kurulabilsin.

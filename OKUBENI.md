@@ -27,6 +27,12 @@ gerçek saatin ~15–25 dakika gerisindedir.
 ## Sermaye (tek girdiniz)
 
 Robot, verdiğiniz sermayeyle siz sıfırlayana kadar işlem yapar; kâr ederse büyür, zarar ederse küçülür.
+**Uygulamalar ve güncelleme:** telefon (APK) ve Windows (EXE) uygulamaları GitHub'daki **Releases**
+sayfasındadır: https://github.com/klnfrvr3/Bist-robot/releases/latest. Uygulamalar açılışta oradaki son
+sürümü denetler; yenisi varsa "Güncelle" diye sorar, onaylayınca kendini günceller (telefonda üstte de
+"Güncelle" düğmesi çıkar). Robotun kuralları bulutta güncellendiği için çoğu değişiklik uygulamaya kendiliğinden
+yansır; yeni uygulama sürümü yalnız uygulamanın kendisi değiştiğinde çıkar.
+
 Panelin **Ayarlar** sekmesinde tek bir düğme var: sermayeyi yazıp **Bu sermayeyle sıfırdan başlat**.
 İlk kullanımda bir kez onay anahtarı istenir (cihaz hatırlar), böylece herkese açık sayfadan başkası robotu
 sıfırlayamaz. İstek ntfy.sh üzerinden robota gider; robot en geç 10–15 dakika içinde o sermayeyle baştan başlar.

@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -24,6 +25,15 @@ public class MainActivity extends Activity {
     static final String ALAN = "klnfrvr3.github.io";
     private WebView web;
     private boolean hatada = false;
+    private Guncelleyici guncelleyici;
+
+    /** Panel bu köprüyle "Güncelle" düğmesini gösterir ve güncellemeyi başlatır. */
+    public class Kopru {
+        @JavascriptInterface public int surum() { return Guncelleyici.kendiSurum(MainActivity.this); }
+        @JavascriptInterface public boolean guncellemeVar() { return guncelleyici != null && guncelleyici.yeniVar(); }
+        @JavascriptInterface public String yeniSurum() { return guncelleyici == null ? "" : guncelleyici.yeniAd(); }
+        @JavascriptInterface public void guncelle() { runOnUiThread(() -> { if (guncelleyici != null) guncelleyici.indirKur(); }); }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -64,8 +74,12 @@ public class MainActivity extends Activity {
                 if (url != null && url.startsWith(PANEL)) hatada = false;
             }
         });
+        web.addJavascriptInterface(new Kopru(), "Uygulama");
         setContentView(web);
         web.loadUrl(PANEL);
+        guncelleyici = new Guncelleyici(this, () -> web.evaluateJavascript(
+                "window.guncellemeDurumu&&window.guncellemeDurumu()", null));
+        guncelleyici.denetle(true);
     }
 
     private void baglantiYok() {
@@ -84,6 +98,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (hatada && web != null) web.loadUrl(PANEL);
+        if (guncelleyici != null) guncelleyici.denetle(false);
     }
 
     @Override
