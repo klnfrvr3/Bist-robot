@@ -994,7 +994,7 @@ $('#tema').onclick=()=>{ const t=document.documentElement.dataset.theme==='dark'
 let rz; addEventListener('resize',()=>{clearTimeout(rz); rz=setTimeout(hepsiniCiz,200);});
 if(STATIK){
   MOD='canli'; $('#modSec').style.display='none';
-  const ab=$$('#tabs button').find(b=>b.dataset.p==='ayar'); if(ab) ab.textContent='Robot';
+  const ab=$$('#tabs button').find(b=>b.dataset.p==='ayar'); if(ab) ab.textContent='Ayarlar';
   $('#altBaslik').textContent='Bulutta kendi kendine çalışan sanal al-sat · 5 dk\'dan günlüğe';
   $('#fiyatBaslik').textContent='Tüm BIST hisseleri';
   $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
