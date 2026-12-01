@@ -389,7 +389,7 @@ class Bulut:
                     dinlenme_log = tr.date()
                     self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
                     self.yayinla(son=True)
-                time.sleep(max(5, min(600, kalan - DONGU - 150)))
+                time.sleep(max(5, min(240, kalan - DONGU - 150)))
                 try:
                     if self.komut_uygula():          # uygulamadan gelen sıfırlama seans dışında da uygulanır
                         self.yayinla(zorla=True)
@@ -428,7 +428,7 @@ class Bulut:
     def dinleyiciyi_tetikle(self):
         """Uygulamadan gelen istekleri (sıfırlama, kullanıcı) okuyan işi ~10 dakikada bir başlat:
         GitHub'ın kendi zamanlayıcısı bunu çoğu zaman saatte bire düşürüyor."""
-        if os.environ.get("BULUT_YAYIN") != "1" or time.time() - getattr(self, "_son_dinle", 0) < 540:
+        if os.environ.get("BULUT_YAYIN") != "1" or time.time() - getattr(self, "_son_dinle", 0) < 230:
             return
         self._son_dinle = time.time()
         try:
