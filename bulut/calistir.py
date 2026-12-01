@@ -373,6 +373,7 @@ class Bulut:
         tatil_gunu = None
         dinlenme_log = None
         while True:
+            self.dinleyiciyi_tetikle()
             tr = simdi_tr()
             dk = tr.hour * 60 + tr.minute
             kalan = self.bitis - time.time()
@@ -423,6 +424,18 @@ class Bulut:
             self.log("HATA son adım: %s" % e)
         self.fiyat_guncelle()
         self.yayinla(son=True)
+
+    def dinleyiciyi_tetikle(self):
+        """Uygulamadan gelen istekleri (sıfırlama, kullanıcı) okuyan işi ~10 dakikada bir başlat:
+        GitHub'ın kendi zamanlayıcısı bunu çoğu zaman saatte bire düşürüyor."""
+        if os.environ.get("BULUT_YAYIN") != "1" or time.time() - getattr(self, "_son_dinle", 0) < 540:
+            return
+        self._son_dinle = time.time()
+        try:
+            subprocess.run(["gh", "workflow", "run", "komut_dinle.yml", "-R", REPO], timeout=60,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
 
     def sonrakini_baslat(self):
         if os.environ.get("BULUT_YAYIN") != "1":

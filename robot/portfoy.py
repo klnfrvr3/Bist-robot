@@ -291,7 +291,7 @@ class Portfoy:
         self.islemler.append({"T": T, "sembol": sym, "yon": "GERİ AL", "adet": ps["adet"], "fiyat": _r(q, 4),
                               "tutar": _r(deger), "komisyon": _r(k), "odunc": _r(ucret), "sebep": sebep,
                               "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100.0, 2),
-                              "giris_fiyat": _r(ps["giris"], 4), "giris_T": ps["T"],
+                              "giris_fiyat": _r(ps["giris"], 4), "giris_T": ps["T"], "iade": _r(iade),
                               "sure_saat": _r((T - ps["T"]) / 3600.0, 1), "kisa": True})
         if sebep.startswith("Stop") or sebep.startswith("İz"):
             self.bekleme[sym] = tarih_str(T)

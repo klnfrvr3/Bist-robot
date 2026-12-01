@@ -233,12 +233,23 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   </div>
 </header>
 
+<div id="giris" class="hidden" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div class="card" style="width:100%;max-width:360px"><div class="hd"><h3>BIST Konsey Robotu</h3></div><div class="bd">
+    <p class="mut" style="margin:0 0 12px">Devam etmek için giriş yapın.</p>
+    <input id="gAd" placeholder="Kullanıcı adı" autocomplete="username" style="width:100%;margin-bottom:8px">
+    <input id="gSifre" type="password" placeholder="Şifre" autocomplete="current-password" style="width:100%;margin-bottom:12px">
+    <button class="btn primary" id="gBtn" style="width:100%">Giriş</button>
+    <div class="note" id="gMesaj" style="margin-top:10px"></div>
+  </div></div>
+</div>
+
 <div class="wrap">
   <div class="strip">
     <span class="msg" id="mesaj">Yükleniyor…</span>
     <span class="progress" id="prog"><i></i></span>
     <span class="spacer"></span>
     <span id="stripBtns"></span>
+    <span class="pill" id="oturumBilgi" style="display:none"></span>
   </div>
 
   <div id="bos" class="card empty-state hidden"></div>
@@ -726,6 +737,66 @@ function evrenBilgi(){
   if(!e || e.mod!=='tum' || !e.izinli) return 'Liste ilk veri güncellemesinde KAP ve TradingView\'dan oluşturulur, her gün yenilenir.';
   return `${e.tarih}: Yıldız/Ana/Alt pazarda ${e.izinli} pay (YİP'teki ${e.yip} pay hariç) · hacim şartını ${e.uygun} pay geçti · en likit ${e.sayi} izleniyor`;
 }
+const KULLANICI_URL='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/kullanicilar.json?ref=kullanicilar';
+function oturum(){ try{ return JSON.parse(localStorage.getItem('oturum')||'null'); }catch(e){ return null; } }
+function yonetici(){ const o=oturum(); return !!(o&&o.rol==='yonetici'); }
+async function zincirAl(){ return await (await fetch(ZINCIR_URL,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'})).json(); }
+async function kullanicilarAl(){ try{ const r=await fetch(KULLANICI_URL,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'}); if(!r.ok) return []; return (await r.json()).kullanicilar||[]; }catch(e){ return []; } }
+const hex=b=>[...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('');
+async function pbkdf2(sifre,tuz){ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(sifre),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(tuz),iterations:150000},k,256)); }
+async function girisYap(){
+  const ad=$('#gAd').value.trim().toLowerCase(), sf=$('#gSifre').value, m=$('#gMesaj');
+  if(!ad||!sf){ m.textContent='Kullanıcı adı ve şifre gerekli.'; return; }
+  m.textContent='Kontrol ediliyor…';
+  try{
+    if(ad==='yonetici'){
+      const z=await zincirAl(); const k=sf.trim().toUpperCase(); let v=k; for(let i=0;i<z.n;i++) v=await sha(v);
+      if(v!==z.v){ m.textContent='Kullanıcı adı ya da şifre yanlış.'; return; }
+      anahtarYaz(k); localStorage.setItem('oturum',JSON.stringify({ad,rol:'yonetici'}));
+    } else {
+      const u=(await kullanicilarAl()).find(x=>x.ad===ad);
+      if(!u||await pbkdf2(sf,u.tuz)!==u.karma){ m.textContent='Kullanıcı adı ya da şifre yanlış.'; return; }
+      localStorage.setItem('oturum',JSON.stringify({ad,rol:'kullanici'}));
+    }
+    oturumCiz();
+  }catch(e){ m.textContent='Bağlantı hatası, tekrar deneyin.'; }
+}
+function cikisYap(){ try{ localStorage.removeItem('oturum'); localStorage.removeItem('onayAnahtari'); }catch(e){} oturumCiz(); }
+function oturumCiz(){
+  const o=oturum();
+  $('#giris').classList.toggle('hidden', !!o);
+  const b=$('#oturumBilgi');
+  if(o){ b.style.display=''; b.innerHTML=`${esc(o.ad)} · <a href="#" id="cikisL">Çıkış</a>`; $('#cikisL').onclick=e=>{e.preventDefault(); cikisYap();}; }
+  else { b.style.display='none'; }
+  const t=document.querySelector('#tabs button[data-p="ayar"]'); if(t) t.style.display=(o&&o.rol==='yonetici')?'':'none';
+  if(o&&o.rol!=='yonetici'&&$('#p-ayar').classList.contains('on')){ const k=document.querySelector('#tabs button[data-p="kazanc"]'); if(k) k.click(); }
+  if(o&&o.rol==='yonetici') ayarCizStatik();
+}
+async function yoneticiGonder(ileti){
+  const k=anahtarOku(); if(!k) throw new Error('anahtar yok');
+  const z=await zincirAl(); let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
+  if(await sha(v)!==z.v) throw new Error('anahtar');
+  const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify(Object.assign(ileti,{n:z.n-1,x:v}))});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+}
+async function kullaniciCiz(){
+  const el=$('#kulListe'); if(!el) return;
+  const L=await kullanicilarAl();
+  el.innerHTML = L.length? L.map(u=>`<div class="row" style="margin:0 0 6px;gap:8px"><b>${esc(u.ad)}</b><span class="spacer"></span><button class="btn" data-sil="${esc(u.ad)}">Sil</button></div>`).join('') : '<p class="mut" style="margin:0">Henüz kullanıcı yok.</p>';
+  el.querySelectorAll('[data-sil]').forEach(b=>b.onclick=async()=>{ if(!confirm(b.dataset.sil+' silinsin mi?')) return;
+    try{ await yoneticiGonder({tip:'kullanici_sil',ad:b.dataset.sil}); $('#kulMesaj').textContent='Silme isteği gönderildi; birkaç dakika içinde listeden kalkar.'; }catch(e){ $('#kulMesaj').textContent='Gönderilemedi.'; } });
+}
+async function kullaniciEkle(){
+  const ad=$('#kAd').value.trim().toLowerCase(), sf=$('#kSifre').value, m=$('#kulMesaj');
+  if(!/^[a-z0-9._-]{3,20}$/.test(ad)||ad==='yonetici'){ m.textContent='Kullanıcı adı 3-20 karakter olmalı (harf, rakam, . _ -).'; return; }
+  if(sf.length<6){ m.textContent='Şifre en az 6 karakter olmalı.'; return; }
+  m.textContent='Gönderiliyor…';
+  try{ const tuz=hex(crypto.getRandomValues(new Uint8Array(16))); const karma=await pbkdf2(sf,tuz);
+    await yoneticiGonder({tip:'kullanici_ekle',ad,tuz,karma});
+    m.textContent=`"${ad}" hesabı açılıyor; birkaç dakika içinde giriş yapabilir.`; $('#kAd').value=''; $('#kSifre').value='';
+  }catch(e){ m.textContent='Gönderilemedi, tekrar deneyin.'; }
+}
 window.guncellemeDurumu=()=>{ try{ stripCiz(); }catch(e){} };
 const KOMUT_KONU='bistkonsey-d298c564c91fa7dc';
 const ZINCIR_URL='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/zincir.json?ref=zincir';
@@ -738,12 +809,8 @@ async function sifirlaGonder(sermaye){
   if(!k){ m.textContent='Onay anahtarını yazın.'; return; }
   m.textContent='Gönderiliyor…';
   try{
-    const z=await (await fetch(ZINCIR_URL,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'})).json();
-    let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
-    if(await sha(v)!==z.v){ m.textContent='Onay anahtarı yanlış.'; return; }
     anahtarYaz(k);
-    const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify({s:sermaye,n:z.n-1,x:v})});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    await yoneticiGonder({tip:'sifirla',s:sermaye});
     m.textContent='İstek alındı. Robot en geç 10–15 dakika içinde '+tl(sermaye)+' ile sıfırdan başlar; bu sayfa kendiliğinden güncellenir.';
     ayarCizStatik(true);
   }catch(e){ m.textContent='Gönderilemedi, internet bağlantısını kontrol edip tekrar deneyin.'; }
@@ -760,7 +827,18 @@ function ayarCizStatik(korumaMesaj){
       <button class="btn primary" id="sermayeBtn">Bu sermayeyle sıfırdan başlat</button>
     </div>
     <div class="note" id="sifirlaMesaj" style="margin-top:10px">${esc(eski)||'Tüm işlemler silinir, robot yazdığınız sermayeyle baştan başlar.'}</div>
+  </div></div>
+  <div class="card" style="margin-top:12px"><div class="hd"><h3>Kullanıcılar</h3></div><div class="bd">
+    <p class="mut" style="margin:0 0 10px">Açtığınız hesaplar aynı verileri görür; sermaye ve kullanıcı ayarlarını yalnız yönetici yapar.</p>
+    <div id="kulListe" style="margin-bottom:10px">Yükleniyor…</div>
+    <div class="row" style="margin:0;flex-wrap:wrap;gap:8px">
+      <input id="kAd" placeholder="Kullanıcı adı" autocomplete="off" style="width:150px">
+      <input id="kSifre" type="text" placeholder="Şifre" autocomplete="off" style="width:150px">
+      <button class="btn primary" id="kEkle">Hesap aç</button>
+    </div>
+    <div class="note" id="kulMesaj" style="margin-top:10px"></div>
   </div></div>`;
+  $('#kEkle').onclick=kullaniciEkle; kullaniciCiz();
   $('#sermayeBtn').onclick=()=>{ const v=Number($('#yeniSermaye').value); if(!(v>=1000)){ $('#sifirlaMesaj').textContent='Sermaye en az 1.000 TL olmalı.'; return; }
     if(confirm(tl(v)+' ile sıfırdan başlatılsın mı? Tüm işlemler silinir.')) sifirlaGonder(v); };
 }
@@ -888,7 +966,8 @@ function hepsiniCiz(){
   if(PANEL.bos){ $('#bos').classList.remove('hidden'); $('#icerik').classList.add('hidden'); bosCiz(); return; }
   $('#bos').classList.add('hidden'); $('#icerik').classList.remove('hidden');
   anlikCiz(); kpiCiz(PANEL.ozet); egriCiz(); kazancCiz(); pozisyonCiz(); islemlerCiz(); sinyalCiz(); motorCiz();
-  if(!$('#ayarForm').innerHTML || !document.activeElement || !$('#ayarForm').contains(document.activeElement)) ayarCiz();
+  const af=$('#ayarForm'); const yazili=[...af.querySelectorAll('#kAd,#kSifre,#onayAnahtar')].some(e=>e.value);
+  if(!af.innerHTML || (!yazili && !af.contains(document.activeElement))) ayarCiz();
 }
 
 async function yenile(){
@@ -920,7 +999,8 @@ if(STATIK){
   $('#fiyatBaslik').textContent='Tüm BIST hisseleri';
   $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
 }
-modAyarla(MOD); yenile(); setInterval(yenile, STATIK? 60000 : 5000);
+$('#gBtn').onclick=girisYap; $('#gSifre').addEventListener('keydown',e=>{ if(e.key==='Enter') girisYap(); });
+modAyarla(MOD); oturumCiz(); yenile(); setInterval(yenile, STATIK? 60000 : 5000);
 </script>
 </body>
 </html>

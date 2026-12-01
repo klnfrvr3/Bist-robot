@@ -27,46 +27,83 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           git clone -q --depth 1 -b zincir "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" z
+          git clone -q --depth 1 -b kullanicilar "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" u
           python3 - <<'PY'
-          import hashlib, json, os, sys, time, urllib.request
+          import hashlib, json, os, re, sys, time, urllib.request
           z = json.load(open("z/zincir.json"))
+          ku = json.load(open("u/kullanicilar.json"))
           url = "https://ntfy.sh/%s/json?poll=1&since=12h" % os.environ["KONU"]
           try:
               satirlar = urllib.request.urlopen(url, timeout=30).read().decode("utf-8").splitlines()
           except Exception as e:
               print("ntfy okunamadı:", e); sys.exit(0)
           kabul = None
+          kul_degisti = False
           for sat in satirlar:
               try:
                   m = json.loads(sat)
                   if m.get("event") != "message":
                       continue
                   i = json.loads(m.get("message") or "{}")
-                  x, n, s = str(i["x"]), int(i["n"]), float(i["s"])
+                  x, n = str(i["x"]), int(i["n"])
               except Exception:
                   continue
               if n != z["n"] - 1 or hashlib.sha256(x.encode()).hexdigest() != z["v"]:
                   continue
-              if not 1000 <= s <= 1e9:
+              tip = i.get("tip", "sifirla")
+              if tip == "sifirla":
+                  try:
+                      s = float(i["s"])
+                  except Exception:
+                      continue
+                  if not 1000 <= s <= 1e9:
+                      continue
+                  kabul = {"id": m["id"], "sermaye": s, "baslangic": "", "zaman": float(m["time"])}
+              elif tip in ("kullanici_ekle", "kullanici_sil"):
+                  ad = str(i.get("ad", "")).lower()
+                  if not re.match(r"^[a-z0-9._-]{3,20}$", ad) or ad == "yonetici":
+                      continue
+                  L = [u for u in ku["kullanicilar"] if u["ad"] != ad]
+                  if tip == "kullanici_ekle":
+                      tuz, karma = str(i.get("tuz", "")), str(i.get("karma", ""))
+                      if not re.match(r"^[0-9a-f]{32}$", tuz) or not re.match(r"^[0-9a-f]{64}$", karma):
+                          continue
+                      L.append({"ad": ad, "tuz": tuz, "karma": karma, "eklendi": int(m["time"])})
+                  ku["kullanicilar"] = L
+                  kul_degisti = True
+                  print("Kullanıcı:", tip, ad)
+              else:
                   continue
               z = {"n": n, "v": x, "konu": z.get("konu")}
-              kabul = {"id": m["id"], "sermaye": s, "baslangic": "", "zaman": float(m["time"])}
-          if not kabul:
+          if not kabul and not kul_degisti:
               print("Yeni geçerli istek yok."); sys.exit(0)
           json.dump(z, open("z/zincir.json", "w"))
-          os.makedirs("k", exist_ok=True)
-          json.dump(kabul, open("k/komut.json", "w"))
-          open(os.environ["GITHUB_ENV"], "a").write("YENI=1\nSERMAYE=%d\n" % kabul["sermaye"])
-          print("Kabul: %.0f TL" % kabul["sermaye"])
+          env = open(os.environ["GITHUB_ENV"], "a")
+          env.write("ZINCIR=1\n")
+          if kul_degisti:
+              json.dump(ku, open("u/kullanicilar.json", "w"), ensure_ascii=False, indent=1)
+              env.write("KUL=1\n")
+          if kabul:
+              os.makedirs("k", exist_ok=True)
+              json.dump(kabul, open("k/komut.json", "w"))
+              env.write("YENI=1\nSERMAYE=%d\n" % kabul["sermaye"])
+              print("Kabul: %.0f TL" % kabul["sermaye"])
           PY
+      - name: Zinciri ve kullanıcıları yaz
+        if: env.ZINCIR == '1'
+        run: |
+          cd z && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
+          git commit -qam "Zincir ilerledi" && git push -q origin zincir && cd ..
+          if [ "$KUL" = "1" ]; then
+            cd u && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
+            git commit -qam "Kullanıcılar güncellendi" && git push -q origin kullanicilar && cd ..
+          fi
       - name: Komutu yaz ve robotu çalıştır
         if: env.YENI == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          cd z && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
-          git commit -qam "Zincir ilerledi" && git push -q origin zincir && cd ..
           cd k && git init -q -b komut && git config user.name "BIST Konsey Robotu" && git config user.email actions@github.com
           git add -A && git commit -qm "Sıfırla: $SERMAYE TL (uygulamadan)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" komut

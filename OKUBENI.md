@@ -33,6 +33,10 @@ sürümü denetler; yenisi varsa "Güncelle" diye sorar, onaylayınca kendini g�
 "Güncelle" düğmesi çıkar). Robotun kuralları bulutta güncellendiği için çoğu değişiklik uygulamaya kendiliğinden
 yansır; yeni uygulama sürümü yalnız uygulamanın kendisi değiştiğinde çıkar.
 
+**Giriş ve kullanıcılar:** panel kullanıcı adı ve şifreyle açılır. Yönetici (kullanıcı adı `yonetici`)
+Ayarlar sekmesinden sermayeyi belirler ve başka kullanıcılara hesap açar/siler; açılan hesaplar aynı verileri
+görür. Not: veriler herkese açık GitHub deposunda durduğu için giriş ekranı bir erişim kapısıdır, gizlilik sağlamaz.
+
 Panelin **Ayarlar** sekmesinde tek bir düğme var: sermayeyi yazıp **Bu sermayeyle sıfırdan başlat**.
 İlk kullanımda bir kez onay anahtarı istenir (cihaz hatırlar), böylece herkese açık sayfadan başkası robotu
 sıfırlayamaz. İstek ntfy.sh üzerinden robota gider; robot en geç 10–15 dakika içinde o sermayeyle baştan başlar.
@@ -59,6 +63,9 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   1 saatlik Supertrend aşağıyken, o günün en likit 50 hissesinde (BIST 50 karşılığı) trendi aşağı ve endeksten
   zayıf olanlar açığa satılır (aynı anda en fazla 3). Stop girişin üstünde, iz süren stop düşüşü takip eder.
   Yukarı adım kuralı, yıllık %6 ödünç ücreti ve SPK yasak dönemleri uygulanır. Borsa dışına (fon, altın) çıkılmaz.
+- **Günde en az 1 işlem:** gün içinde hiç işlem olmadıysa saat 15:00'ten sonra robot en güçlü fırsatı açar:
+  BIST100'ün 1 saatlik trendi yukarıysa en yüksek skorlu hisseyi alır, aşağıysa en zayıf BIST 50 hissesini
+  açığa satar. Testte (8 başlangıç tarihi) uzun dönem ortalaması +%73'ten +%97'ye çıktı.
   Testte (8 başlangıç tarihi) açığa satışsız sürüme göre 8 başlangıcın 7'sinde daha iyi: ör. 15 Şubat 2024
   başlangıcı +%131,8 (açığa satışsız +%123,7), 22 Eylül 2026 başlangıcı +%9,5 (açığa satışsız −%2,1; BIST100 −%19,4).
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş

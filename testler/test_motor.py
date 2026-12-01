@@ -49,7 +49,7 @@ def kontrol(k, ayar):
             if x["yon"] in ("AL", "AÇIĞA SAT"):
                 nakit -= x["tutar"] + x["komisyon"]
             elif x["yon"] == "GERİ AL":      # teminat (2 × giriş değeri) - geri alım tutarı - komisyon - ödünç ücreti
-                nakit += 2 * x["adet"] * x["giris_fiyat"] - x["tutar"] - x["komisyon"] - x.get("odunc", 0)
+                nakit += x["iade"] if "iade" in x else 2 * x["adet"] * x["giris_fiyat"] - x["tutar"] - x["komisyon"] - x.get("odunc", 0)
             else:
                 nakit += x["tutar"] - x["komisyon"]
         if abs(nakit - p.nakit) > 0.5 + 0.01 * len(p.islemler):

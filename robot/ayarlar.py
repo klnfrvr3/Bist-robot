@@ -57,7 +57,7 @@ VARSAYILAN = {
     # Piyasa süzgeci (gerçek veri testi: dört farklı başlangıçta ortalama getiri +%70 -> +%82, ortalama en
     # büyük düşüş -%25 -> -%13, Eylül-Kasım 2026 düşüşünde kayıp -%13 -> -%2,5)
     "endeks_gunluk_filtre": False,     # BIST100 günlük EMA50 altındayken yeni alım yok
-    "endeks_siki": False,              # BIST100 4s EMA50 üstü YA DA 1s Supertrend yukarı yeter
+    "endeks_siki": True,               # BIST100 4s EMA50 üstü VE 1s Supertrend yukarı (10. tur: gevşetmek zararlı)
     "ayi_max_pozisyon": 2,             # BIST100 günlük EMA50 altındayken aynı anda en fazla 2 hisse
     "ayi_alim_yok": False,             # BIST100 günlük EMA50 altındayken hiç hisse alma
     # Savunma: düşüş piyasasında boştaki para altın fonuna (kendi trendi yukarıysa) ya da faiz fonuna
@@ -72,7 +72,7 @@ VARSAYILAN = {
     "kisa_max_pozisyon": 3,            # aynı anda en fazla açığa satış pozisyonu (testte 2den iyi)
     "kisa_derinlik": 0.0,              # >0: yalnız BIST100 günlük EMA50'nin bu oran kadar altındayken (0,05 = %5)
     "kisa_evren": 50,
-    "kisa_genis": True,                # düşüşte BIST100 4s EMA50 altı YA DA 1s Supertrend aşağı yeter; çıkış: endeks tam yukarı
+    "kisa_genis": False,               # True: düşüşte 4s EMA50 altı YA DA 1s ST aşağı yeter (10. tur: zararlı)
     "gunluk_min_islem": 1,             # gün içinde hiç işlem yoksa 15:00'ten sonra en güçlü fırsatı aç
     "gunluk_min_saat": 900,            # dakika (15:00)
     "odunc_yillik_yuzde": 6.0,         # ödünç pay ücreti (Takasbank'ta BIST 50 için çoğunlukla yıllık %3-5)
