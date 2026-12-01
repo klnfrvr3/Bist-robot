@@ -751,8 +751,8 @@ async function girisYap(){
   m.textContent='Kontrol ediliyor…';
   try{
     if(ad==='yonetici'){
-      const z=await zincirAl(); const k=sf.trim().toUpperCase(); let v=k; for(let i=0;i<z.n;i++) v=await sha(v);
-      if(v!==z.v){ m.textContent='Kullanıcı adı ya da şifre yanlış.'; return; }
+      const z=await zincirAl(); const k=await anahtarBul(z,[sf.trim(), sf.trim().toUpperCase()]);
+      if(!k){ m.textContent='Kullanıcı adı ya da şifre yanlış.'; return; }
       anahtarYaz(k); localStorage.setItem('oturum',JSON.stringify({ad,rol:'yonetici'}));
     } else {
       const u=(await kullanicilarAl()).find(x=>x.ad===ad);
@@ -773,19 +773,49 @@ function oturumCiz(){
   if(o&&o.rol!=='yonetici'&&$('#p-ayar').classList.contains('on')){ const k=document.querySelector('#tabs button[data-p="kazanc"]'); if(k) k.click(); }
   if(o&&o.rol==='yonetici') ayarCizStatik();
 }
+async function anahtarBul(z,adaylar){
+  for(const k of adaylar){ if(!k) continue; let v=k; for(let i=0;i<z.n;i++) v=await sha(v); if(v===z.v) return k; }
+  return null;
+}
 async function yoneticiGonder(ileti){
-  const k=anahtarOku(); if(!k) throw new Error('anahtar yok');
-  const z=await zincirAl(); let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
-  if(await sha(v)!==z.v) throw new Error('anahtar');
+  const z=await zincirAl();
+  let bek=''; try{ bek=localStorage.getItem('bekleyenAnahtar')||''; }catch(e){}
+  const k=await anahtarBul(z,[anahtarOku(),bek]); if(!k) throw new Error('anahtar');
+  if(k===bek){ anahtarYaz(k); try{ localStorage.removeItem('bekleyenAnahtar'); }catch(e){} }
+  let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
   const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify(Object.assign(ileti,{n:z.n-1,x:v}))});
   if(!r.ok) throw new Error('HTTP '+r.status);
 }
 async function kullaniciCiz(){
   const el=$('#kulListe'); if(!el) return;
   const L=await kullanicilarAl();
-  el.innerHTML = L.length? L.map(u=>`<div class="row" style="margin:0 0 6px;gap:8px"><b>${esc(u.ad)}</b><span class="spacer"></span><button class="btn" data-sil="${esc(u.ad)}">Sil</button></div>`).join('') : '<p class="mut" style="margin:0">Henüz kullanıcı yok.</p>';
+  el.innerHTML = L.length? L.map(u=>`<div class="row" style="margin:0 0 6px;gap:8px"><b>${esc(u.ad)}</b><span class="spacer"></span><button class="btn" data-sifre="${esc(u.ad)}">Şifre değiştir</button><button class="btn" data-sil="${esc(u.ad)}">Sil</button></div>`).join('') : '<p class="mut" style="margin:0">Henüz kullanıcı yok.</p>';
+  el.querySelectorAll('[data-sifre]').forEach(b=>b.onclick=()=>kullaniciSifre(b.dataset.sifre));
   el.querySelectorAll('[data-sil]').forEach(b=>b.onclick=async()=>{ if(!confirm(b.dataset.sil+' silinsin mi?')) return;
     try{ await yoneticiGonder({tip:'kullanici_sil',ad:b.dataset.sil}); $('#kulMesaj').textContent='Silme isteği gönderildi; birkaç dakika içinde listeden kalkar.'; }catch(e){ $('#kulMesaj').textContent='Gönderilemedi.'; } });
+}
+async function yoneticiSifre(){
+  const e=$('#ySifre1').value, y1=$('#ySifre2').value, y2=$('#ySifre3').value, m=$('#ySifreMesaj');
+  if(y1.length<8){ m.textContent='Yeni şifre en az 8 karakter olmalı.'; return; }
+  if(y1!==y2){ m.textContent='Yeni şifreler aynı değil.'; return; }
+  m.textContent='Kontrol ediliyor…';
+  try{
+    const z=await zincirAl(); const k=await anahtarBul(z,[e.trim(), e.trim().toUpperCase()]);
+    if(!k){ m.textContent='Mevcut şifre yanlış.'; return; }
+    anahtarYaz(k);
+    let v=y1; for(let i=0;i<1000;i++) v=await sha(v);
+    await yoneticiGonder({tip:'yonetici_sifre',yeni_v:v});
+    try{ localStorage.setItem('bekleyenAnahtar',y1); }catch(e){}
+    ['#ySifre1','#ySifre2','#ySifre3'].forEach(x=>$(x).value='');
+    m.textContent='Şifre değiştiriliyor; birkaç dakika içinde yeni şifre geçerli olur (o zamana kadar eskisi geçerli).';
+  }catch(err){ m.textContent='Gönderilemedi, tekrar deneyin.'; }
+}
+async function kullaniciSifre(ad){
+  const sf=prompt(ad+' için yeni şifre (en az 6 karakter):'); if(sf===null) return;
+  const m=$('#kulMesaj'); if(sf.length<6){ m.textContent='Şifre en az 6 karakter olmalı.'; return; }
+  try{ const tuz=hex(crypto.getRandomValues(new Uint8Array(16))); const karma=await pbkdf2(sf,tuz);
+    await yoneticiGonder({tip:'kullanici_ekle',ad,tuz,karma}); m.textContent=`"${ad}" şifresi değiştiriliyor; birkaç dakika içinde geçerli olur.`;
+  }catch(e){ m.textContent='Gönderilemedi, tekrar deneyin.'; }
 }
 async function kullaniciEkle(){
   const ad=$('#kAd').value.trim().toLowerCase(), sf=$('#kSifre').value, m=$('#kulMesaj');
@@ -837,7 +867,17 @@ function ayarCizStatik(korumaMesaj){
       <button class="btn primary" id="kEkle">Hesap aç</button>
     </div>
     <div class="note" id="kulMesaj" style="margin-top:10px"></div>
+  </div></div>
+  <div class="card" style="margin-top:12px"><div class="hd"><h3>Yönetici şifresini değiştir</h3></div><div class="bd">
+    <div class="row" style="margin:0;flex-wrap:wrap;gap:8px">
+      <input id="ySifre1" type="password" placeholder="Mevcut şifre" autocomplete="current-password" style="width:160px">
+      <input id="ySifre2" type="password" placeholder="Yeni şifre" autocomplete="new-password" style="width:160px">
+      <input id="ySifre3" type="password" placeholder="Yeni şifre (tekrar)" autocomplete="new-password" style="width:160px">
+      <button class="btn primary" id="ySifreBtn">Şifreyi değiştir</button>
+    </div>
+    <div class="note" id="ySifreMesaj" style="margin-top:10px">Yeni şifre en az 8 karakter. Harf büyük/küçük ayrımı vardır.</div>
   </div></div>`;
+  $('#ySifreBtn').onclick=yoneticiSifre;
   $('#kEkle').onclick=kullaniciEkle; kullaniciCiz();
   $('#sermayeBtn').onclick=()=>{ const v=Number($('#yeniSermaye').value); if(!(v>=1000)){ $('#sifirlaMesaj').textContent='Sermaye en az 1.000 TL olmalı.'; return; }
     if(confirm(tl(v)+' ile sıfırdan başlatılsın mı? Tüm işlemler silinir.')) sifirlaGonder(v); };
@@ -966,7 +1006,7 @@ function hepsiniCiz(){
   if(PANEL.bos){ $('#bos').classList.remove('hidden'); $('#icerik').classList.add('hidden'); bosCiz(); return; }
   $('#bos').classList.add('hidden'); $('#icerik').classList.remove('hidden');
   anlikCiz(); kpiCiz(PANEL.ozet); egriCiz(); kazancCiz(); pozisyonCiz(); islemlerCiz(); sinyalCiz(); motorCiz();
-  const af=$('#ayarForm'); const yazili=[...af.querySelectorAll('#kAd,#kSifre,#onayAnahtar')].some(e=>e.value);
+  const af=$('#ayarForm'); const yazili=[...af.querySelectorAll('#kAd,#kSifre,#onayAnahtar,#ySifre1,#ySifre2,#ySifre3')].some(e=>e.value);
   if(!af.innerHTML || (!yazili && !af.contains(document.activeElement))) ayarCiz();
 }
 

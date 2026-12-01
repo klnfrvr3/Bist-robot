@@ -39,6 +39,7 @@ jobs:
               print("ntfy okunamadı:", e); sys.exit(0)
           kabul = None
           kul_degisti = False
+          sifre_degisti = False
           for sat in satirlar:
               try:
                   m = json.loads(sat)
@@ -72,10 +73,18 @@ jobs:
                   ku["kullanicilar"] = L
                   kul_degisti = True
                   print("Kullanıcı:", tip, ad)
+              elif tip == "yonetici_sifre":
+                  yv = str(i.get("yeni_v", ""))
+                  if not re.match(r"^[0-9a-f]{64}$", yv):
+                      continue
+                  z = {"n": 1000, "v": yv, "konu": z.get("konu")}
+                  print("Yönetici şifresi değişti")
+                  sifre_degisti = True
+                  continue
               else:
                   continue
               z = {"n": n, "v": x, "konu": z.get("konu")}
-          if not kabul and not kul_degisti:
+          if not kabul and not kul_degisti and not sifre_degisti:
               print("Yeni geçerli istek yok."); sys.exit(0)
           json.dump(z, open("z/zincir.json", "w"))
           env = open(os.environ["GITHUB_ENV"], "a")
