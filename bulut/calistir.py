@@ -370,26 +370,40 @@ class Bulut:
         if var:
             self.adim()
         self.yayinla(zorla=True)
-        is_gunu = tr.weekday() < 5
+        tatil_gunu = None
+        dinlenme_log = None
         while True:
             tr = simdi_tr()
             dk = tr.hour * 60 + tr.minute
             kalan = self.bitis - time.time()
-            if not is_gunu or dk >= 18 * 60 + 35:
-                self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
-                break
             if kalan < DONGU + 120:
+                # GitHub'ın zamanlanmış çalıştırmaları gecikip atlanabildiği için robot kendini hiç bırakmaz:
+                # her çalışma süresi dolmadan bir sonrakini başlatır (seans dışında da).
                 self.log("Bu çalışmanın süresi doldu; bir sonraki çalışma devralacak.")
                 self.sonrakini_baslat()
                 break
-            # günün ilk barı yoksa ve öğleden sonra olduysa (bayram/tatil) çık
+            seans_disi = tr.weekday() >= 5 or dk >= 18 * 60 + 35 or dk < 9 * 60 + 50 or tatil_gunu == tr.date()
+            if seans_disi:
+                if dinlenme_log != tr.date() and (dk >= 18 * 60 + 35 or tr.weekday() >= 5 or tatil_gunu == tr.date()):
+                    dinlenme_log = tr.date()
+                    self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
+                    self.yayinla(son=True)
+                time.sleep(max(5, min(600, kalan - DONGU - 150)))
+                try:
+                    if self.komut_uygula():          # uygulamadan gelen sıfırlama seans dışında da uygulanır
+                        self.yayinla(zorla=True)
+                except Exception as e:
+                    self.log("HATA komut: %s" % e)
+                continue
+            # günün ilk barı yoksa ve öğleden sonra olduysa (bayram/tatil): bugünü seans dışı say
             if dk >= 12 * 60 and time.time() - self.son_bar_degisim > 150 * 60:
-                self.log("Uzun süredir yeni bar yok (tatil olabilir); robot bekleme moduna geçiyor.")
-                break
+                self.log("Uzun süredir yeni bar yok (tatil olabilir); robot yarını bekliyor.")
+                tatil_gunu = tr.date()
+                continue
             bekle = DONGU - (time.time() % DONGU) + 25     # 5 dk sınırının 25 sn sonrası
             if dk < 10 * 60 + 15:                          # ilk 5 dk barı ~10:15'te yayımlanır (15 dk gecikme)
                 bekle = max(bekle, (10 * 60 + 15 - dk) * 60)
-            time.sleep(min(bekle, max(5, kalan - 60)))
+            time.sleep(min(bekle, max(5, kalan - DONGU - 150)))
             try:
                 self.komut_uygula()
                 self.adim()
@@ -401,6 +415,7 @@ class Bulut:
                 self.hata_say += 1
                 self.log("HATA döngü: %s\n%s" % (e, traceback.format_exc()[-800:]))
                 if self.hata_say >= 6:
+                    self.sonrakini_baslat()
                     break
         try:
             self.adim()
