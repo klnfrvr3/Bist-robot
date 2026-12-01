@@ -78,7 +78,7 @@ def main():
             for x in kap:   # K/Z = adet × (giriş - çıkış) - iki komisyon - ödünç ücreti
                 gir = next(y for y in ac if y["sembol"] == x["sembol"] and y["T"] == x["giris_T"])
                 bek = x["adet"] * (x["giris_fiyat"] - x["fiyat"]) - x["komisyon"] - gir["komisyon"] - x["odunc"]
-                if abs(bek - x["kz"]) > 0.05:
+                if abs(bek - x["kz"]) > 0.05 + x["adet"] * 0.0001:   # fiyatlar 4 haneye yuvarlı
                     hata.append("açığa satış K/Z hatalı: %s beklenen %.2f" % (x, bek))
                     break
             if Konsey(ayar).kisa_serbest(datetime(2026, 4, 1, tzinfo=TZ).timestamp()):

@@ -316,7 +316,29 @@ class Konsey:
         if i < 0 or _nan(self.endeks_sig["4h"]["ema50"][i]):
             return False
         j = self._idx(self.endeks["1h"], T)
-        return s4.c[i] < self.endeks_sig["4h"]["ema50"][i] and j >= 0 and self.endeks_sig["1h"]["st_yon"][j] == -1
+        alt4 = s4.c[i] < self.endeks_sig["4h"]["ema50"][i]
+        st_asagi = j >= 0 and self.endeks_sig["1h"]["st_yon"][j] == -1
+        if self.ayar.get("kisa_genis"):
+            # düşüş piyasasında biri yeter; yükseliş piyasasında ikisi birden gerekir
+            return (alt4 or st_asagi) if self._endeks_gunluk_ust(T) is False else (alt4 and st_asagi)
+        return alt4 and st_asagi
+
+    def _endeks_tam_yukari(self, T):
+        """BIST100 4 saatlik EMA50 üstünde VE 1 saatlik Supertrend yukarı."""
+        if not self.endeks or "4h" not in self.endeks or "1h" not in self.endeks:
+            return False
+        s4 = self.endeks["4h"]
+        i = self._idx(s4, T)
+        if i < 0 or _nan(self.endeks_sig["4h"]["ema50"][i]):
+            return False
+        j = self._idx(self.endeks["1h"], T)
+        return s4.c[i] > self.endeks_sig["4h"]["ema50"][i] and j >= 0 and self.endeks_sig["1h"]["st_yon"][j] == 1
+
+    def _endeks_1s_yukari(self, T):
+        if not self.endeks or "1h" not in self.endeks:
+            return True
+        j = self._idx(self.endeks["1h"], T)
+        return j < 0 or self.endeks_sig["1h"]["st_yon"][j] == 1
 
     def kisa_serbest(self, T):
         return not any(a <= T < b for a, b in self.KISA_YASAK)
@@ -545,7 +567,7 @@ class Konsey:
                     # açığa satış: skor yukarı dönünce ya da BIST100 düşüş trendinden çıkınca geri al
                     if s is not None and s >= -cikis:
                         p.emir(sym, "SAT", ps["adet"], "Geri al: sinyal (skor %.2f)" % s, T, s)
-                    elif not ayi:
+                    elif (self._endeks_tam_yukari(T) if a.get("kisa_genis") else not ayi):
                         p.emir(sym, "SAT", ps["adet"], "Geri al: BIST100 toparlandı", T, s)
                     elif durgun_gun > 0 and self.gun_sira - ps.get("gi", self.gun_sira) >= durgun_gun:
                         risk = ps["ilk_stop"] - ps["giris"]
@@ -582,8 +604,10 @@ class Konsey:
                 if adet > 0:
                     p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr)
 
-        if gercek and a.get("aciga_satis") and ayi:
+        if gercek and a.get("aciga_satis") and (ayi or a.get("kisa_genis")):
             self._kisa_gir(T, skorlar, giris)
+        if gercek and int(a.get("gunluk_min_islem", 0) or 0) > 0:
+            self._gunluk_islem(T, skorlar, evren)
 
         if gercek and a.get("savunma") and self.savunma_set:
             self._savunma(T, skorlar, ayi, endeks_ok)
@@ -651,6 +675,52 @@ class Konsey:
             atr = sk["atrs"][p.atr_tf]
             adet = p.boyut(sk["fiyat"], atr, sym)
             if adet > 0 and p.emir(sym, "AC", adet, "Açığa satış (skor %.2f)" % s, T, s, sk["fiyat"], atr):
+                p.bekleyen[sym]["yukari_adim"] = True
+
+    def _gunluk_islem(self, T, skorlar, evren):
+        """Gün içinde hiç işlem olmadıysa saat 15:00'ten sonra en güçlü fırsatı aç: BIST100'ün 1 saatlik
+        trendi yukarıysa en yüksek skorlu hisseyi al, aşağıysa (açığa satış serbestse) en zayıfı açığa sat."""
+        a = self.ayar
+        p = self.portfoyler["konsey"]
+        yt = datetime.fromtimestamp(T, TZ)
+        if yt.hour * 60 + yt.minute < int(a.get("gunluk_min_saat", 15 * 60)):
+            return
+        if p._kayit(T)["islem"] >= int(a["gunluk_min_islem"]) or p.bekleyen or p.zarar_freni():
+            return
+        if p.hisse_sayisi() + p.kisa_sayisi() >= int(a["max_acik_pozisyon"]) + int(a.get("kisa_max_pozisyon", 0) or 0):
+            return
+        d = tarih_str(T)
+        yukari = self._endeks_1s_yukari(T)
+        kume = getattr(self, "_kisa_set", None)
+        en = None
+        for sym, sk in skorlar.items():
+            sc = sk["konsey"]
+            if sc is None or sym in self.savunma_set or sym in p.poz or p.bekleme.get(sym) == d or p.kilitli(sym, T):
+                continue
+            if not sk["atrs"].get(p.atr_tf):
+                continue
+            if yukari:
+                if evren is not None and sym not in evren:
+                    continue
+                if sc > 0 and (en is None or sc > en[0]):
+                    en = (sc, sym)
+            else:
+                if kume is not None and sym not in kume:
+                    continue
+                if sc < 0 and (en is None or -sc > en[0]):
+                    en = (-sc, sym)
+        if not en:
+            return
+        sym = en[1]
+        sk = skorlar[sym]
+        atr = sk["atrs"][p.atr_tf]
+        adet = p.boyut(sk["fiyat"], atr, sym)
+        if adet <= 0:
+            return
+        if yukari:
+            p.emir(sym, "AL", adet, "Günün işlemi (skor %.2f)" % sk["konsey"], T, sk["konsey"], sk["fiyat"], atr)
+        elif a.get("aciga_satis") and self.kisa_serbest(T):
+            if p.emir(sym, "AC", adet, "Günün işlemi: açığa satış (skor %.2f)" % sk["konsey"], T, sk["konsey"], sk["fiyat"], atr):
                 p.bekleyen[sym]["yukari_adim"] = True
 
     def _trend_yukari(self, sym, T, bant=0.0):
