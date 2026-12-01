@@ -49,7 +49,9 @@ jobs:
                   x, n = str(i["x"]), int(i["n"])
               except Exception:
                   continue
+              print("İleti %s: tip=%s n=%s ad=%s (beklenen n=%s)" % (m.get("id"), i.get("tip", "sifirla"), n, i.get("ad", ""), z["n"] - 1))
               if n != z["n"] - 1 or hashlib.sha256(x.encode()).hexdigest() != z["v"]:
+                  print("  reddedildi: onay zinciri uymuyor")
                   continue
               tip = i.get("tip", "sifirla")
               if tip == "sifirla":
