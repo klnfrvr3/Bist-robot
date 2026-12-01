@@ -796,7 +796,7 @@ async function kullaniciCiz(){
 }
 async function yoneticiSifre(){
   const e=$('#ySifre1').value, y1=$('#ySifre2').value, y2=$('#ySifre3').value, m=$('#ySifreMesaj');
-  if(y1.length<8){ m.textContent='Yeni şifre en az 8 karakter olmalı.'; return; }
+  if(!y1){ m.textContent='Yeni şifreyi yazın.'; return; }
   if(y1!==y2){ m.textContent='Yeni şifreler aynı değil.'; return; }
   m.textContent='Kontrol ediliyor…';
   try{
@@ -811,8 +811,8 @@ async function yoneticiSifre(){
   }catch(err){ m.textContent='Gönderilemedi, tekrar deneyin.'; }
 }
 async function kullaniciSifre(ad){
-  const sf=prompt(ad+' için yeni şifre (en az 6 karakter):'); if(sf===null) return;
-  const m=$('#kulMesaj'); if(sf.length<6){ m.textContent='Şifre en az 6 karakter olmalı.'; return; }
+  const sf=prompt(ad+' için yeni şifre:'); if(sf===null) return;
+  const m=$('#kulMesaj'); if(!sf){ m.textContent='Şifreyi yazın.'; return; }
   try{ const tuz=hex(crypto.getRandomValues(new Uint8Array(16))); const karma=await pbkdf2(sf,tuz);
     await yoneticiGonder({tip:'kullanici_ekle',ad,tuz,karma}); m.textContent=`"${ad}" şifresi değiştiriliyor; birkaç dakika içinde geçerli olur.`;
   }catch(e){ m.textContent='Gönderilemedi, tekrar deneyin.'; }
@@ -820,7 +820,7 @@ async function kullaniciSifre(ad){
 async function kullaniciEkle(){
   const ad=$('#kAd').value.trim().toLowerCase(), sf=$('#kSifre').value, m=$('#kulMesaj');
   if(!/^[a-z0-9._-]{3,20}$/.test(ad)||ad==='yonetici'){ m.textContent='Kullanıcı adı 3-20 karakter olmalı (harf, rakam, . _ -).'; return; }
-  if(sf.length<6){ m.textContent='Şifre en az 6 karakter olmalı.'; return; }
+  if(!sf){ m.textContent='Şifreyi yazın.'; return; }
   m.textContent='Gönderiliyor…';
   try{ const tuz=hex(crypto.getRandomValues(new Uint8Array(16))); const karma=await pbkdf2(sf,tuz);
     await yoneticiGonder({tip:'kullanici_ekle',ad,tuz,karma});
@@ -875,7 +875,7 @@ function ayarCizStatik(korumaMesaj){
       <input id="ySifre3" type="password" placeholder="Yeni şifre (tekrar)" autocomplete="new-password" style="width:160px">
       <button class="btn primary" id="ySifreBtn">Şifreyi değiştir</button>
     </div>
-    <div class="note" id="ySifreMesaj" style="margin-top:10px">Yeni şifre en az 8 karakter. Harf büyük/küçük ayrımı vardır.</div>
+    <div class="note" id="ySifreMesaj" style="margin-top:10px">Harf büyük/küçük ayrımı vardır.</div>
   </div></div>`;
   $('#ySifreBtn').onclick=yoneticiSifre;
   $('#kEkle').onclick=kullaniciEkle; kullaniciCiz();
