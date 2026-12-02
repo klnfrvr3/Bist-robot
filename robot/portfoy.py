@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import timedelta
 
 from .veri import gun_epoch, tarih_str, yerel
 
@@ -425,8 +426,26 @@ class Portfoy:
                 kz = ps["adet"] * (ps["giris"] - f) - (ps["maliyet"] - ps["adet"] * ps["giris"]) - self.komisyon(deger)
             else:
                 kz = deger - self.komisyon(deger) - ps["maliyet"]
-            out.append({"sembol": s, "adet": ps["adet"], "giris": _r(ps["giris"], 4), "fiyat": _r(f, 4),
+            # Beklenti: hedef = giriş ± 2R (R = giriş ile ilk stop arası); en geç = durgun kuralı (N iş günü)
+            R = abs(ps["giris"] - ps.get("ilk_stop", ps["stop"])) if not ps.get("savunma") else 0.0
+            yon = -1 if ps.get("kisa") else 1
+            hedef = ps["giris"] + yon * 2 * R if R > 0 else None
+            kom = ps["maliyet"] - ps["adet"] * ps["giris"] if not ps.get("kisa") else ps["maliyet"] - ps["adet"] * ps["giris"]
+            hedef_kz = (ps["adet"] * 2 * R - kom - self.komisyon(ps["adet"] * hedef)) if hedef else None
+            stop_kz = yon * ps["adet"] * (ps["stop"] - ps["giris"]) - kom - self.komisyon(ps["adet"] * ps["stop"]) if R > 0 else None
+            gun, en_gec = int(self.ayar.get("durgun_gun", 0) or 0), None
+            if gun > 0 and R > 0:
+                t = yerel(ps["T"])
+                while gun > 0:
+                    t = t + timedelta(days=1)
+                    if t.weekday() < 5:
+                        gun -= 1
+                en_gec = t.strftime("%d.%m.%Y") + " 18:00"
+            beklenti = {"hedef": _r(hedef, 4) if hedef else None, "hedef_kz": _r(hedef_kz) if hedef_kz is not None else None,
+                        "hedef_yuzde": _r(hedef_kz / ps["maliyet"] * 100, 2) if hedef_kz is not None else None,
+                        "stop_kz": _r(stop_kz) if stop_kz is not None else None, "en_gec": en_gec}
+            out.append(dict(beklenti, **{"sembol": s, "adet": ps["adet"], "giris": _r(ps["giris"], 4), "fiyat": _r(f, 4),
                         "deger": _r(deger), "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100, 2),
                         "stop": _r(ps["stop"], 4), "giris_zamani": yerel(ps["T"]).strftime("%d.%m.%Y %H:%M"),
-                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma")), "kisa": bool(ps.get("kisa"))})
+                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma")), "kisa": bool(ps.get("kisa"))}))
         return out

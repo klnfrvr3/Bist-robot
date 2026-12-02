@@ -199,6 +199,16 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
     return "BEKLE"
 
 
+def _ort_tutma(p):
+    """Kapanan işlemlerin ortalama tutma süresi (saat) ve kazananların ortalama kârı (%)."""
+    k = [t for t in p.islemler if "kz" in t and t.get("sure_saat") is not None]
+    if not k:
+        return None
+    kaz = [t["kz_yuzde"] for t in k if t["kz"] > 0]
+    return {"adet": len(k), "saat": round(sum(t["sure_saat"] for t in k) / len(k), 1),
+            "kazanan_yuzde": round(sum(kaz) / len(kaz), 2) if kaz else None}
+
+
 def panel_verisi(k, ayar, mod, durum=None):
     p = k.portfoyler["konsey"]
     t = tablolar(p)
@@ -278,7 +288,7 @@ def panel_verisi(k, ayar, mod, durum=None):
 
     ozet["endeks_ok"] = getattr(k, "son_endeks_ok", True)
     return {"mod": mod, "ozet": ozet, "gunler": gunler, "haftalar": t["haftalar"], "aylar": t["aylar"],
-            "yillar": t["yillar"], "pozisyonlar": p.pozisyon_listesi(), "bekleyen": bekleyen,
+            "yillar": t["yillar"], "pozisyonlar": p.pozisyon_listesi(), "bekleyen": bekleyen, "ort_tutma": _ort_tutma(p),
             "islemler": islemler, "sinyaller": sinyaller, "motorlar": motorlar, "egri": egri,
             "agirlik": {m: _r(w * 100, 1) for m, w in agirlik_n.items()},
             "zaman_dilimleri": tf_liste,
