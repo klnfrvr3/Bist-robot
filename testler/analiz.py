@@ -54,12 +54,13 @@ SIKI = dict(J, endeks_siki=True)                  # 3. tur: sıkı endeks süzge
 AYI = dict(SIKI, ayi_max_pozisyon=2)              # + düşüş piyasasında en fazla 2 hisse
 SV = dict(AYI)                                    # canlı ayar: düşüşte boş nakit faiz fonuna (çıkışta %2 bant)
 KS = dict(SV, aciga_satis=True)                   # + düşüşte BIST 50'de açığa satış (deneme)
-ESKI = dict(AYI, savunma=False, aciga_satis=True, kisa_max_pozisyon=3, kisa_genis=False, gunluk_min_islem=0)
+CANLI = dict(AYI, savunma=False, aciga_satis=True, kisa_max_pozisyon=3, kisa_genis=False, gunluk_min_islem=1)
 SETLER = {
-    "K_onceki": dict(ESKI),
-    "V1_genis": dict(ESKI, endeks_siki=False, kisa_genis=True),
-    "V2_genis_gunluk": dict(ESKI, endeks_siki=False, kisa_genis=True, gunluk_min_islem=1),
-    "V3_siki_gunluk": dict(ESKI, gunluk_min_islem=1),
+    "G15_1islem": dict(CANLI, gunluk_min_saat=900),
+    "G1020_1islem": dict(CANLI, gunluk_min_saat=620),
+    "G1020_3islem": dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3),
+    "G1020_1_esik20": dict(CANLI, gunluk_min_saat=620, giris_esigi=0.20),
+    "G1020_3_esik20": dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3, giris_esigi=0.20),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "Y", "Y2", "K", "K2") for ad in ANA]

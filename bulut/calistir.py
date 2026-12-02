@@ -34,6 +34,8 @@ from robot.veri import TZ, VeriYoneticisi, dakika, yerel  # noqa: E402
 
 SURUM = "2.0"
 REPO = os.environ.get("GITHUB_REPOSITORY", "klnfrvr3/Bist-robot")
+KOMUT_KONU = "bistkonsey-d298c564c91fa7dc"      # uygulamadaki "Güncelle" düğmesi buraya {"tip":"guncelle"} yazar
+SEANS_BAS = 9 * 60 + 30                           # robot 09:30'da uyanır (borsa 10:00'da açılır, veri 15 dk gecikmeli)
 SIFIRLA_URL = "https://github.com/%s/actions/workflows/sifirla.yml" % REPO
 EVREN_HISSE = 150            # indirilen en likit hisse sayısı (YİP hariç)
 DINAMIK = 120                # robotun o gün işlem yapabildiği en likit hisse sayısı
@@ -307,13 +309,13 @@ class Bulut:
                                    "tf_ad": TF_AD, "program_surum": SURUM})
         e = self.evren or {}
         tr = simdi_tr()
-        seans = tr.weekday() < 5 and 9 * 60 + 40 <= tr.hour * 60 + tr.minute <= 18 * 60 + 30
+        seans = tr.weekday() < 5 and SEANS_BAS <= tr.hour * 60 + tr.minute <= 18 * 60 + 30
         self._yaz("durum.json", {
             "surum": sur, "saat": tr.strftime("%d.%m.%Y %H:%M:%S"), "zaman": time.time(),
             "son_guncelleme": self.durum.get("son_guncelleme"), "mesaj": self.durum.get("mesaj"),
             "seans": seans, "calisiyor": not son, "basarisiz": self.durum.get("basarisiz") or [],
             "baslangic": self.durum.get("baslangic"), "program_surum": SURUM, "bulut": True,
-            "sonraki": None if not son else "Sonraki seansın açılışında (09:40) otomatik başlar",
+            "sonraki": None if not son else "Sonraki seansta 09:30'da otomatik başlar",
             "evren": {"mod": "tum", "sayi": len(e.get("hisseler") or []), "dinamik": DINAMIK, "izinli": e.get("izinli_sayi"),
                       "yip": e.get("yip_sayi"), "uygun": e.get("uygun_sayi"), "tarih": e.get("tarih"),
                       "kaynak": e.get("kaynak")},
@@ -383,13 +385,13 @@ class Bulut:
                 self.log("Bu çalışmanın süresi doldu; bir sonraki çalışma devralacak.")
                 self.sonrakini_baslat()
                 break
-            seans_disi = tr.weekday() >= 5 or dk >= 18 * 60 + 35 or dk < 9 * 60 + 50 or tatil_gunu == tr.date()
+            seans_disi = tr.weekday() >= 5 or dk >= 18 * 60 + 35 or dk < SEANS_BAS or tatil_gunu == tr.date()
             if seans_disi:
                 if dinlenme_log != tr.date() and (dk >= 18 * 60 + 35 or tr.weekday() >= 5 or tatil_gunu == tr.date()):
                     dinlenme_log = tr.date()
                     self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
                     self.yayinla(son=True)
-                time.sleep(max(5, min(240, kalan - DONGU - 150)))
+                self.uyu(max(5, min(240, kalan - DONGU - 150)))
                 try:
                     if self.komut_uygula():          # uygulamadan gelen sıfırlama seans dışında da uygulanır
                         self.yayinla(zorla=True)
@@ -404,7 +406,7 @@ class Bulut:
             bekle = DONGU - (time.time() % DONGU) + 25     # 5 dk sınırının 25 sn sonrası
             if dk < 10 * 60 + 15:                          # ilk 5 dk barı ~10:15'te yayımlanır (15 dk gecikme)
                 bekle = max(bekle, (10 * 60 + 15 - dk) * 60)
-            time.sleep(min(bekle, max(5, kalan - DONGU - 150)))
+            self.uyu(min(bekle, max(5, kalan - DONGU - 150)))
             try:
                 self.komut_uygula()
                 self.adim()
@@ -424,6 +426,54 @@ class Bulut:
             self.log("HATA son adım: %s" % e)
         self.fiyat_guncelle()
         self.yayinla(son=True)
+
+    def guncelle_istegi(self):
+        """Uygulamadaki "Güncelle" düğmesine basıldı mı? (ntfy.sh üzerinden; yetki gerekmez, yalnız veriyi tazeler)"""
+        if not hasattr(self, "_guncelle_son"):
+            self._guncelle_son = int(time.time())
+        try:
+            import urllib.request
+            url = "https://ntfy.sh/%s/json?poll=1&since=%d" % (KOMUT_KONU, self._guncelle_son)
+            satirlar = urllib.request.urlopen(url, timeout=15).read().decode("utf-8").splitlines()
+        except Exception:
+            return False
+        var = False
+        for sat in satirlar:
+            try:
+                m = json.loads(sat)
+                if m.get("event") != "message":
+                    continue
+                self._guncelle_son = max(self._guncelle_son, int(m["time"]) + 1)
+                if json.loads(m.get("message") or "{}").get("tip") == "guncelle":
+                    var = True
+            except Exception:
+                continue
+        return var
+
+    def elle_guncelle(self):
+        """Tüm veriyi baştan çek, analiz et, yayımla (uygulamadaki Güncelle düğmesi)."""
+        self.log("Güncelle isteği alındı: tüm veriler çekiliyor ve analiz ediliyor.")
+        self.durum["mesaj"] = "Güncelleniyor…"
+        try:
+            self.ilk_guncelleme = True          # 5 dk + 1 saatlik verinin tamamını yeniden çek
+            self.komut_uygula()
+            self.adim()
+            self.fiyat_guncelle()
+            self.yayinla(zorla=True)
+            self.log("Güncelleme tamamlandı.")
+        except Exception as e:
+            self.log("HATA güncelleme: %s" % e)
+
+    def uyu(self, sn):
+        """sn saniye bekle; bu arada ~20 saniyede bir Güncelle isteğine bak."""
+        bitis = time.time() + sn
+        while True:
+            kalan = bitis - time.time()
+            if kalan <= 0:
+                return
+            time.sleep(min(20, kalan))
+            if self.guncelle_istegi():
+                self.elle_guncelle()
 
     def dinleyiciyi_tetikle(self):
         """Uygulamadan gelen istekleri (sıfırlama, kullanıcı) okuyan işi ~10 dakikada bir başlat:

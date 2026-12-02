@@ -228,6 +228,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     </div>
     <div class="spacer"></div>
     <span class="pill"><i class="dot" id="seansDot"></i><span id="seansTxt">Seans</span></span>
+    <button class="btn" id="guncelleBtn" style="display:none" title="Tüm verileri şimdi çek ve analiz et">⟳ Güncelle</button>
     <span class="pill num" id="saat">—</span>
     <button class="iconbtn" id="tema" title="Açık/koyu tema"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
   </div>
@@ -999,8 +1000,22 @@ function bosCiz(){
 }
 
 /* ---------------------------------------------------------------- akış */
+let guncelleBekle=null;
+async function verileriGuncelle(){
+  const b=$('#guncelleBtn'); if(guncelleBekle) return;
+  const once=DURUM&&DURUM.zaman; b.disabled=true; b.textContent='⟳ Güncelleniyor…';
+  try{ const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify({tip:'guncelle',t:Date.now()})}); if(!r.ok) throw 0; }
+  catch(e){ b.disabled=false; b.textContent='⟳ Güncelle'; alert('Gönderilemedi, internet bağlantısını kontrol edin.'); return; }
+  const bas=Date.now();
+  guncelleBekle=setInterval(async()=>{
+    await yenile();
+    if((DURUM&&DURUM.zaman&&DURUM.zaman!==once&&Date.now()-bas>30000) || Date.now()-bas>8*60000){
+      clearInterval(guncelleBekle); guncelleBekle=null; b.disabled=false; b.textContent='⟳ Güncelle'; }
+  }, 15000);
+}
 function stripCiz(){
   const d=DURUM; if(!d) return;
+  if(STATIK){ const gb=$('#guncelleBtn'); gb.style.display=''; if(!gb.onclick) gb.onclick=verileriGuncelle; }
   $('#seansDot').className='dot '+(d.seans?'ok':'no'); $('#seansTxt').textContent=d.seans?'Seans saatleri':'Seans dışı';
   $('#saat').textContent=d.saat; $('#surum').textContent='· Sürüm '+d.program_surum;
   let m=d.mesaj||'';
