@@ -63,9 +63,11 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   1 saatlik Supertrend aşağıyken, o günün en likit 50 hissesinde (BIST 50 karşılığı) trendi aşağı ve endeksten
   zayıf olanlar açığa satılır (aynı anda en fazla 3). Stop girişin üstünde, iz süren stop düşüşü takip eder.
   Yukarı adım kuralı, yıllık %6 ödünç ücreti ve SPK yasak dönemleri uygulanır. Borsa dışına (fon, altın) çıkılmaz.
-- **Günde en az 1 işlem:** gün içinde hiç işlem olmadıysa saat 15:00'ten sonra robot en güçlü fırsatı açar:
-  BIST100'ün 1 saatlik trendi yukarıysa en yüksek skorlu hisseyi alır, aşağıysa en zayıf BIST 50 hissesini
-  açığa satar. Testte (8 başlangıç tarihi) uzun dönem ortalaması +%73'ten +%97'ye çıktı.
+- **Günde en az 3 işlem:** gün içinde 3 işlem olmadıysa robot seansın ilk verisinden (10:20) itibaren en güçlü
+  fırsatları açar: BIST100'ün 1 saatlik trendi yukarıysa en yüksek skorlu hisseleri alır, aşağıysa en zayıf
+  BIST 50 hisselerini açığa satar. Testte uzun dönem ortalaması +%92'den +%112'ye çıktı; ara düşüşler biraz derinleşti.
+- **Saatler:** robot 09:30'da uyanır, veriyi 5 dakikada bir çeker (borsa verisi 15 dk gecikmeli, ilk bar ~10:15).
+  Paneldeki **⟳ Güncelle** düğmesi tüm veriyi hemen yeniden çekip analiz ettirir.
   Testte (8 başlangıç tarihi) açığa satışsız sürüme göre 8 başlangıcın 7'sinde daha iyi: ör. 15 Şubat 2024
   başlangıcı +%131,8 (açığa satışsız +%123,7), 22 Eylül 2026 başlangıcı +%9,5 (açığa satışsız −%2,1; BIST100 −%19,4).
 - **Korumalar** (Freqtrade'den): 24 saatte 3 zararlı stop → 4 saat mola; son 10 günün zirvesinden %8 düşüş
