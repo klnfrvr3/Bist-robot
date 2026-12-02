@@ -73,7 +73,7 @@ VARSAYILAN = {
     "kisa_derinlik": 0.0,              # >0: yalnız BIST100 günlük EMA50'nin bu oran kadar altındayken (0,05 = %5)
     "kisa_evren": 50,
     "kisa_genis": False,               # True: düşüşte 4s EMA50 altı YA DA 1s ST aşağı yeter (10. tur: zararlı)
-    "gunluk_min_islem": 1,             # gün içinde hiç işlem yoksa seans başında en güçlü fırsatı aç
+    "gunluk_min_islem": 3,             # günde en az 3 işlem: eksikse seans başından itibaren en güçlü fırsatları aç
     "gunluk_min_saat": 620,            # dakika (10:20: seansın ilk verisi gelir gelmez)
     "odunc_yillik_yuzde": 6.0,         # ödünç pay ücreti (Takasbank'ta BIST 50 için çoğunlukla yıllık %3-5)
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
