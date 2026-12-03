@@ -19,6 +19,8 @@ jobs:
           google-chrome --headless=new --no-sandbox --hide-scrollbars --virtual-time-budget=15000 --window-size=390,2400 --force-device-scale-factor=2 --screenshot=telefon.png "$URL" || true
           google-chrome --headless=new --no-sandbox --hide-scrollbars --virtual-time-budget=15000 --window-size=1366,1800 --screenshot=masaustu.png "$URL" || true
           curl -s "https://klnfrvr3.github.io/Bist-robot/veri/durum.json?t=$(date +%s)" -o durum.json || true
+          google-chrome --headless=new --no-sandbox --virtual-time-budget=20000 --dump-dom "$URL" > dom.html 2>/dev/null || true
+          grep -o 'id="akisTxt">[^<]*' dom.html || echo "akisTxt yok"
           date -u > zaman.txt
           ls -la
       - name: Gönder
