@@ -149,7 +149,7 @@ def g_rsi2(seriler, sira, endeks, uzun=True, kisa=False, esik=10, cikis_sma=5, m
     return out
 
 
-def g_gece(seriler, sira, endeks, mod="kaybeden", n=5):
+def g_gece(seriler, sira, endeks, mod="kaybeden", n=5, alt=-0.095, ust=0.095):
     """Gece tutma: günün kapanışında (17:55 son 5 dk barı) al, ertesi gün açılışta sat.
     kaybeden: günün en çok düşen likit hisseleri; kazanan: en çok yükselenleri."""
     out = []
@@ -158,7 +158,10 @@ def g_gece(seriler, sira, endeks, mod="kaybeden", n=5):
         s = d["1d"]
         for i in range(1, len(s) - 1):
             g = gun_no(s.ts[i])
-            gunler.setdefault(g, []).append((s.c[i] / s.c[i - 1] - 1, sym, s.ts[i], s.c[i], s.ts[i + 1], s.o[i + 1]))
+            r = s.c[i] / s.c[i - 1] - 1
+            # tavan/taban (±%10 sınır) yakınında kapananlar alınamaz/satılamaz: dışarıda bırak
+            if alt < r < ust:
+                gunler.setdefault(g, []).append((r, sym, s.ts[i], s.c[i], s.ts[i + 1], s.o[i + 1]))
     for g, L in gunler.items():
         evr = set(sira.get(g, [])[:EVREN_N])
         L = [x for x in L if x[1] in evr]
@@ -415,17 +418,29 @@ def main():
         "1 saatlik RSI2 dönüş (al)": lambda: g_s_rsi2(bir_saat, sira, endeks),
         "Gece tutma: günün kaybedenleri": lambda: g_gece(tum, sira, endeks, "kaybeden"),
         "Gece tutma: günün kazananları": lambda: g_gece(tum, sira, endeks, "kazanan"),
+        "Gece tutma: kazananlar (+%2..+%7)": lambda: g_gece(tum, sira, endeks, "kazanan", alt=0.02, ust=0.07),
         "Açılış aralığı kırılımı (gün içi)": lambda: g_orb(son5, sira, endeks["5m"]),
         "Açılış aralığı kırılımı (yalnız al)": lambda: g_orb(son5, sira, endeks["5m"], kisa=False),
         "Gün içi momentum 11:00 (al/açığa sat)": lambda: g_gun_ici_momentum(son5, sira, endeks["5m"]),
         "Gün içi momentum 11:00 (yalnız al)": lambda: g_gun_ici_momentum(son5, sira, endeks["5m"], kisa=False),
         "Gün içi VWAP'a dönüş": lambda: g_vwap(son5, sira, endeks["5m"]),
     }
+    for sym in ("THYAO", "GARAN"):
+        d = tum.get(sym)
+        if d:
+            s1 = d["1d"]
+            print("TANI", sym, "son 4 günlük bar:", [(datetime.fromtimestamp(s1.ts[i], TZ).strftime("%d.%m %H:%M"), s1.o[i], s1.h[i], s1.l[i], s1.c[i]) for i in range(len(s1) - 4, len(s1))])
+            s5 = d.get("5m")
+            if s5 is not None:
+                print("TANI", sym, "son 5dk barları:", [(datetime.fromtimestamp(s5.ts[i], TZ).strftime("%d.%m %H:%M"), s5.o[i], s5.c[i]) for i in range(len(s5) - 3, len(s5))])
+                print("TANI", sym, "ilk 5dk barları (son gün):", [(datetime.fromtimestamp(s5.ts[i], TZ).strftime("%d.%m %H:%M"), s5.o[i], s5.c[i]) for i in range(len(s5)) if gun_no(s5.ts[i]) == gun_no(s5.ts[-1])][:3])
     sonuc = []
     for ad, f in stratejiler.items():
         t = time.time()
         isl = f()
-        r = {"ad": ad, "islem_sayisi": len(isl)}
+        r = {"ad": ad, "islem_sayisi": len(isl),
+             "islem_ort_yuzde": round(sum((x[3] / x[1] - 1) * x[4] for x in isl) / max(1, len(isl)) * 100, 3),
+             "islem_kazanan_yuzde": round(sum(1 for x in isl if (x[3] / x[1] - 1) * x[4] > 0.004) / max(1, len(isl)) * 100, 1)}
         gun_ici = ad.startswith("Gün içi") or ad.startswith("Açılış")
         for pad, bas in (("son_60_gun", K5), ("eylul_2025", Y), ("eylul_2024", U)):
             r[pad] = simule(isl, bas=bas) if (pad == "son_60_gun" or not gun_ici) else None
@@ -443,11 +458,11 @@ def main():
            "5.000 TL, en fazla 5 pozisyon, binde 2 komisyon (alış+satış) + kayma. BIST100 al-tut: %s" % bist, ""]
     for pad, baslik in (("son_60_gun", "Son ~60 iş günü (5 dk verisi olan dönem)"), ("eylul_2025", "Eylül 2025'ten bugüne"),
                         ("eylul_2024", "Eylül 2024'ten bugüne")):
-        sat += ["## " + baslik, "", "| Strateji | Toplam % | Kazançlı gün % | Günlük ort. % | Maks düşüş % | İşlem/gün |", "|---|---|---|---|---|---|"]
+        sat += ["## " + baslik, "", "| Strateji | Toplam % | Kazançlı gün % | Günlük ort. % | Maks düşüş % | İşlem/gün | İşlem başı brüt % |", "|---|---|---|---|---|---|---|"]
         for r in sorted([r for r in sonuc if r[pad]], key=lambda r: -r[pad]["toplam_yuzde"]):
             x = r[pad]
-            sat.append("| %s | %s | %s | %s | %s | %s |" % (r["ad"], x["toplam_yuzde"], x["kazancli_gun_yuzde"],
-                                                          x["gunluk_ort_yuzde"], x["max_dusus"], x["islem_gun"]))
+            sat.append("| %s | %s | %s | %s | %s | %s | %s |" % (r["ad"], x["toplam_yuzde"], x["kazancli_gun_yuzde"],
+                                                          x["gunluk_ort_yuzde"], x["max_dusus"], x["islem_gun"], r["islem_ort_yuzde"]))
         sat.append("")
     open(os.path.join(CIKTI, "lab.md"), "w").write("\n".join(sat))
     print("\n".join(sat))
