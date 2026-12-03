@@ -228,6 +228,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     </div>
     <div class="spacer"></div>
     <span class="pill"><i class="dot" id="seansDot"></i><span id="seansTxt">Seans</span></span>
+    <span class="pill" id="akisPill" style="display:none" title="Fiyatlar TradingView'den 10 saniyede bir akar (borsa kuralı gereği 15 dk gecikmeli)"><i class="dot ok" id="akisDot"></i><span id="akisTxt"></span></span>
     <button class="btn" id="guncelleBtn" style="display:none" title="Tüm verileri şimdi çek ve analiz et">⟳ Güncelle</button>
     <span class="pill num" id="saat">—</span>
     <button class="iconbtn" id="tema" title="Açık/koyu tema"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
@@ -620,8 +621,54 @@ function kazancCiz(){
 }
 
 let FIYAT=null, FIYAT_T=0;
+// ---- Fiyat akışı: tarayıcı TradingView'den 10 saniyede bir tüm BIST fiyatlarını çeker (15 dk gecikmeli)
+const TV_TARA='https://scanner.tradingview.com/turkey/scan';
+const TV_KOLON=['name','close','change','low','high','Value.Traded'];
+let AKIS=null, AKIS_HATA=0;
+async function tvCek(govde){ const r=await fetch(TV_TARA,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(govde)}); if(!r.ok) throw new Error('HTTP '+r.status); return (await r.json()).data||[]; }
+async function akis(){
+  if(document.hidden) return;
+  try{
+    const [hisse, endeks]=await Promise.all([
+      tvCek({columns:TV_KOLON,filter:[{left:'type',operation:'in_range',right:['stock','dr']}],range:[0,2000]}),
+      tvCek({symbols:{tickers:['BIST:XU100']},columns:['close','change']})]);
+    const m=new Map();
+    for(const r of hisse){ const x=Object.fromEntries(TV_KOLON.map((k,i)=>[k,r.d[i]])); if(x.close!=null) m.set(String(x.name).toUpperCase(),x); }
+    if(m.size<100) throw new Error('eksik');
+    AKIS={m, saat:new Date(), endeks: endeks[0]? {fiyat:endeks[0].d[0], degisim:endeks[0].d[1]==null?null:Math.round(endeks[0].d[1]*100)/100}:null};
+    AKIS_HATA=0; akisUygula();
+  }catch(e){ AKIS_HATA++; }
+  const p=$('#akisPill'); p.style.display='';
+  $('#akisDot').className='dot '+(AKIS_HATA===0?'ok':'no');
+  $('#akisTxt').textContent = AKIS? `Fiyat akışı ${AKIS.saat.toLocaleTimeString('tr-TR')}${AKIS_HATA?' (bağlantı bekleniyor)':''} · 15 dk gecikmeli` : 'Fiyat akışı bağlanıyor…';
+}
+function akisUygula(){
+  if(!AKIS) return;
+  const m=AKIS.m;
+  if(FIYAT){
+    const g=r=>{ const x=m.get(r.kod); if(!x) return; r.fiyat=x.close; r.degisim=x.change==null?null:Math.round(x.change*100)/100; r.dusuk=x.low; r.yuksek=x.high; r.hacim_tl=x['Value.Traded']; r.zaman=AKIS.saat.toLocaleTimeString('tr-TR'); };
+    FIYAT.hepsi.forEach(g); FIYAT.takip.forEach(g);
+    if(AKIS.endeks) FIYAT.endeks=AKIS.endeks;
+    FIYAT.saat=AKIS.saat.toLocaleTimeString('tr-TR')+' (akış)';
+    if($('#p-fiyat').classList.contains('on') && !$('#p-fiyat').contains(document.activeElement)) fiyatCiz();
+  }
+  if(PANEL && !PANEL.bos && PANEL.pozisyonlar){
+    const o=PANEL.ozet; if(o._ozk0==null){ o._ozk0=o.ozkaynak; }
+    let fark=0;
+    for(const x of PANEL.pozisyonlar){
+      const t=m.get(x.sembol); if(!t||x.savunma) continue;
+      if(x._f0==null){ x._f0=x.fiyat; x._kz0=x.kz; x._d0=x.deger; }
+      const yon=x.kisa?-1:1, d=yon*x.adet*(t.close-x._f0);
+      x.fiyat=t.close; x.kz=Math.round((x._kz0+d)*100)/100; x.deger=Math.round(x.adet*t.close*100)/100;
+      const mal=x.adet*x.giris; x.kz_yuzde=mal? Math.round(x.kz/mal*10000)/100 : x.kz_yuzde;
+      fark+=d;
+    }
+    o.ozkaynak=Math.round((o._ozk0+fark)*100)/100;
+    kpiCiz(o); pozisyonCiz();
+  }
+}
 async function fiyatYukle(tazele){
-  try{ FIYAT = await api('/api/fiyatlar'+(tazele?'?tazele=1':'')); FIYAT_T=Date.now(); fiyatCiz(); }catch(e){}
+  try{ FIYAT = await api('/api/fiyatlar'+(tazele?'?tazele=1':'')); FIYAT_T=Date.now(); fiyatCiz(); if(STATIK) akisUygula(); }catch(e){}
 }
 function degisimSpan(x){ return x==null? '<span class="mut">—</span>' : yuzde(x); }
 function fiyatSatir(r, takipte){
@@ -1061,7 +1108,7 @@ async function yenile(){
     DURUM = await api('/api/durum');
     if(!AYAR) AYAR=(await api('/api/ayarlar')).ayar;
     const anahtar = MOD+':'+DURUM.surum;
-    if(anahtar!==SON_SURUM){ PANEL = await api('/api/panel?mod='+MOD); SON_SURUM=anahtar; hepsiniCiz(); }
+    if(anahtar!==SON_SURUM){ PANEL = await api('/api/panel?mod='+MOD); SON_SURUM=anahtar; hepsiniCiz(); if(STATIK) akisUygula(); }
     stripCiz();
   }catch(e){ $('#mesaj').textContent= STATIK? 'Bulut verisi alınamadı — internet bağlantınızı kontrol edin; sayfa kendiliğinden yeniden dener.' : 'Robot programına ulaşılamıyor. (Bilgisayarda BASLAT.bat penceresi, telefonda uygulama açık mı?)'; }
 }
@@ -1086,6 +1133,7 @@ if(STATIK){
   $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
 }
 $('#gBtn').onclick=girisYap; $('#gSifre').addEventListener('keydown',e=>{ if(e.key==='Enter') girisYap(); });
+if(STATIK){ akis(); setInterval(akis, 10000); }
 modAyarla(MOD); oturumCiz(); if(bekleyenVar()) izle(()=>$('#kulMesaj')||$('#sifirlaMesaj'), ()=>yenile()); yenile(); setInterval(yenile, STATIK? 60000 : 5000);
 </script>
 </body>
