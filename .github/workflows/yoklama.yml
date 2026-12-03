@@ -1,0 +1,11 @@
+name: Veri kaynağı yoklaması
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "5 9 * * 1-5"
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 araclar/yoklama.py
