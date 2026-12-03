@@ -1,0 +1,25 @@
+name: Strateji laboratuvarı
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python testler/lab.py
+      - name: Sonuçları 'lab-sonuc' dalına yaz
+        if: always()
+        run: |
+          mkdir -p analiz_sonuc && cd analiz_sonuc
+          git init -q -b lab-sonuc
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "Lab #${{ github.run_number }}" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" lab-sonuc
