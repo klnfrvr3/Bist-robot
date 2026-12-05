@@ -38,8 +38,8 @@ def ts(y, m, d, sa=9, dk=0):
     return datetime(y, m, d, sa, dk, tzinfo=TZ).timestamp()
 
 
-SON_T = ts(2026, 11, 25, 18, 10)
-PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 10, 30),
+SON_T = ts(2026, 12, 4, 18, 10)   # canlı dönem dahil: 4 Aralık kapanışına kadar
+PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 11, 10),
            "U2": ts(2024, 4, 15), "U3": ts(2024, 6, 17), "U4": ts(2024, 9, 16), "K2": ts(2026, 9, 22),
            "Y": ts(2025, 7, 1), "Y2": ts(2025, 9, 1)}
 FONLAR = ["GLDTR", "OPTLR"]      # savunma varlıkları: altın katılım BYF, TLREF (gecelik faiz) BYF
@@ -55,15 +55,19 @@ AYI = dict(SIKI, ayi_max_pozisyon=2)              # + düşüş piyasasında en 
 SV = dict(AYI)                                    # canlı ayar: düşüşte boş nakit faiz fonuna (çıkışta %2 bant)
 KS = dict(SV, aciga_satis=True)                   # + düşüşte BIST 50'de açığa satış (deneme)
 CANLI = dict(AYI, savunma=False, aciga_satis=True, kisa_max_pozisyon=3, kisa_genis=False, gunluk_min_islem=1)
+C3 = dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3)
 SETLER = {
-    "G15_1islem": dict(CANLI, gunluk_min_saat=900),
-    "G1020_1islem": dict(CANLI, gunluk_min_saat=620),
-    "G1020_3islem": dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3),
-    "G1020_1_esik20": dict(CANLI, gunluk_min_saat=620, giris_esigi=0.20),
-    "G1020_3_esik20": dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3, giris_esigi=0.20),
+    "Canli_3islem": dict(C3),
+    "Zorunsuz": dict(C3, gunluk_min_islem=0),
+    "R2_3islem": dict(C3, islem_basina_risk_yuzde=2.0, max_pozisyon_yuzde=35.0, max_acik_pozisyon=4),
+    "R2_zorunsuz": dict(C3, gunluk_min_islem=0, islem_basina_risk_yuzde=2.0, max_pozisyon_yuzde=35.0, max_acik_pozisyon=4),
+    "R3_zorunsuz": dict(C3, gunluk_min_islem=0, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=50.0, max_acik_pozisyon=3),
 }
 ANA = list(SETLER)
-ISLER = [(p, ad) for p in ("U", "U2", "U3", "U4", "Y", "Y2", "K", "K2") for ad in ANA]
+ISLER = [(p, ad) for p in ("U", "U4", "Y", "Y2", "K", "K2", "D") for ad in ANA] + \
+    [("D", "T1dk_" + ad) for ad in ("Zorunsuz", "R2_zorunsuz")]
+SETLER["T1dk_Zorunsuz"] = dict(SETLER["Zorunsuz"], taban_tf="1m")
+SETLER["T1dk_R2_zorunsuz"] = dict(SETLER["R2_zorunsuz"], taban_tf="1m")
 
 SERILER = None
 ENDEKS = None
