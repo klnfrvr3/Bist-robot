@@ -465,7 +465,8 @@ class Bulut:
             self.log("HATA güncelleme: %s" % e)
 
     def uyu(self, sn):
-        """sn saniye bekle; bu arada ~20 saniyede bir Güncelle isteğine bak."""
+        """sn saniye bekle; bu arada ~20 saniyede bir Güncelle isteğine, seans içinde dakikada bir
+        anlık fiyatlara (TradingView, 15 dk gecikmeli akış) bak."""
         bitis = time.time() + sn
         while True:
             kalan = bitis - time.time()
@@ -474,6 +475,61 @@ class Bulut:
             time.sleep(min(20, kalan))
             if self.guncelle_istegi():
                 self.elle_guncelle()
+            if time.time() - getattr(self, "_son_anlik", 0) >= 60:
+                self._son_anlik = time.time()
+                try:
+                    self.anlik_kontrol()
+                except Exception as e:
+                    self.log("UYARI anlık kontrol: %s" % e)
+
+    def anlik_kontrol(self):
+        """Dakikada bir anlık fiyat: bekleyen emirleri hemen o fiyattan gerçekleştir, stopa değen
+        pozisyonu 5 dk barını beklemeden kapat. Fiyat zamanı = şimdi - 15 dk (kaynağın gecikmesi)."""
+        k = getattr(self, "k", None)
+        tr = simdi_tr()
+        dk = tr.hour * 60 + tr.minute
+        if k is None or tr.weekday() >= 5 or not (10 * 60 + 15 <= dk <= 18 * 60 + 10):
+            return
+        self.fiyat_guncelle()
+        F = self.fiyat or {}
+        p = k.portfoyler["konsey"]
+        T = time.time() - 900
+        if T <= (k.son_T or 0):
+            return
+        oldu = []
+        for sym in list(p.bekleyen):
+            x = F.get(sym)
+            e = p.bekleyen.get(sym)
+            if not x or not e or not x.get("fiyat"):
+                continue
+            f = float(x["fiyat"])
+            if e["yon"] == "AL" and sym not in p.poz:
+                p.bekleyen.pop(sym)
+                p._al_gerceklestir(sym, e, f, T, e.get("atr"))
+                oldu.append("%s alındı %.2f" % (sym, f))
+            elif e["yon"] == "AC" and sym not in p.poz:
+                p.bekleyen.pop(sym)
+                p._ac_gerceklestir(sym, e, f, T, e.get("atr"))
+                oldu.append("%s açığa satıldı %.2f" % (sym, f))
+            elif e["yon"] == "SAT" and sym in p.poz:
+                p.bekleyen.pop(sym)
+                p._sat_gerceklestir(sym, f, T, e["sebep"])
+                oldu.append("%s kapatıldı %.2f" % (sym, f))
+        for sym, ps in list(p.poz.items()):
+            x = F.get(sym)
+            if not x or not x.get("fiyat") or ps.get("savunma") or sym in p.bekleyen:
+                continue
+            f = float(x["fiyat"])
+            p.son_fiyat[sym] = f
+            vur = (f >= ps["stop"]) if ps.get("kisa") else (f <= ps["stop"])
+            if vur:
+                iz = (ps["stop"] < ps["ilk_stop"] - 1e-9) if ps.get("kisa") else (ps["stop"] > ps["ilk_stop"] + 1e-9)
+                p._sat_gerceklestir(sym, f, T, ("İz süren stop" if iz else "Stop-loss") + " (anlık)")
+                oldu.append("%s stop %.2f" % (sym, f))
+        if oldu:
+            self.yeni_islem = True
+            self.log("Anlık fiyatla: " + ", ".join(oldu))
+            self.yayinla()
 
     def dinleyiciyi_tetikle(self):
         """Uygulamadan gelen istekleri (sıfırlama, kullanıcı) okuyan işi ~10 dakikada bir başlat:

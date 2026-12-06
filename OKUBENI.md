@@ -66,6 +66,10 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Günde en az 3 işlem:** gün içinde 3 işlem olmadıysa robot seansın ilk verisinden (10:20) itibaren en güçlü
   fırsatları açar: BIST100'ün 1 saatlik trendi yukarıysa en yüksek skorlu hisseleri alır, aşağıysa en zayıf
   BIST 50 hisselerini açığa satar. Testte uzun dönem ortalaması +%92'den +%112'ye çıktı; ara düşüşler biraz derinleşti.
+- **Daha yüksek risk:** işlem başına risk %2, bir hisseye en çok varlığın %35'i, aynı anda en çok 4 hisse.
+  Testte (15 Şub 2024 başlangıcı) +%88 yerine +%226; en büyük ara düşüş %20 yerine %30.
+- **Anlık fiyat:** seans içinde dakikada bir TradingView fiyatına bakılır (15 dk gecikmeli akış): bekleyen
+  emirler hemen o fiyattan gerçekleşir, stopa değen pozisyon 5 dk barını beklemeden kapanır.
 - **Saatler:** robot 09:30'da uyanır, veriyi 5 dakikada bir çeker (borsa verisi 15 dk gecikmeli, ilk bar ~10:15).
   Paneldeki **⟳ Güncelle** düğmesi tüm veriyi hemen yeniden çekip analiz ettirir.
   Testte (8 başlangıç tarihi) açığa satışsız sürüme göre 8 başlangıcın 7'sinde daha iyi: ör. 15 Şubat 2024

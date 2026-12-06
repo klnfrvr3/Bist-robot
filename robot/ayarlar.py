@@ -45,9 +45,9 @@ VARSAYILAN = {
     "adaptif_pencere_gun": 20,
     "giris_esigi": 0.30,
     "cikis_esigi": -0.10,
-    "islem_basina_risk_yuzde": 1.0,
-    "max_pozisyon_yuzde": 20.0,
-    "max_acik_pozisyon": 5,
+    "islem_basina_risk_yuzde": 2.0,    # 12. tur: riski artırmak uzun dönemde getiriyi 2-4 kat artırdı (düşüşler de derinleşti)
+    "max_pozisyon_yuzde": 35.0,
+    "max_acik_pozisyon": 4,
     "atr_zaman_dilimi": "4h",          # stop ve lot hesabında kullanılan ATR
     "stop_atr_kat": 2.0,
     "iz_suren_atr_kat": 3.0,
