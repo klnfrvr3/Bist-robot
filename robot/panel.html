@@ -237,7 +237,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   .yan.acik{transform:none}
   #menuBtn{display:inline-flex}
   #grafikKutu{height:400px}
+  main{min-width:0}
+  #kpisPoz{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  #akisPill,#saat{display:none !important}
+  .bar{flex-wrap:wrap;gap:8px}
+  .pane{padding-top:8px}
 }
+main{min-width:0}
 #perde{display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.35)}
 #perde.acik{display:block}
 </style>
@@ -1183,7 +1189,7 @@ document.addEventListener('click',e=>{ const a=e.target.closest('.grafikLink'); 
 // ---- Grafik: mumlar, destek/direnç, robotun işlemleri (TradingView lightweight-charts)
 let GRAFIK_SYM=null, GRAFIK_TF='1h', GRAFIK=null, GRAFIK_LISTE=[], LWC_YUK=null;
 function lwcYukle(){ if(window.LightweightCharts) return Promise.resolve(); if(LWC_YUK) return LWC_YUK;
-  LWC_YUK=new Promise((ok,hata)=>{ const sc=document.createElement('script'); sc.src='https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'; sc.onload=ok; sc.onerror=hata; document.head.appendChild(sc); });
+  LWC_YUK=new Promise((ok,hata)=>{ const sc=document.createElement('script'); sc.src='lwc.js'; sc.onload=ok; sc.onerror=hata; document.head.appendChild(sc); });
   return LWC_YUK; }
 async function grafikAc(){
   try{ GRAFIK_LISTE=await (await fetch('veri/grafik/liste.json?t='+Date.now(),{cache:'no-store'})).json(); }catch(e){ GRAFIK_LISTE=[]; }

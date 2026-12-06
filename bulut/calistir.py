@@ -328,6 +328,9 @@ class Bulut:
         self.durum_yaz()
         panel = os.path.join(KOK, "robot", "panel.html")
         shutil.copyfile(panel, os.path.join(self.site, "index.html"))
+        for ek in ("lwc.js", "lwc.LICENSE"):
+            if os.path.exists(os.path.join(KOK, "robot", ek)):
+                shutil.copyfile(os.path.join(KOK, "robot", ek), os.path.join(self.site, ek))
         with open(os.path.join(self.site, ".nojekyll"), "w") as f:
             f.write("")
         ok = self._git_gonder("Robot durumu %s" % tr.strftime("%d.%m.%Y %H:%M"))
