@@ -305,6 +305,10 @@ class Bulut:
         pv["aktif"] = True
         self._yaz("panel.json", pv)
         self._yaz("fiyatlar.json", self._fiyat_listesi())
+        try:
+            self.grafik_yaz()
+        except Exception as e:
+            self.log("UYARI grafik verisi: %s" % e)
         self._yaz("ayarlar.json", {"ayar": self.ayar, "sabit": A.SABIT, "sifirla_url": SIFIRLA_URL,
                                    "tf_ad": TF_AD, "program_surum": SURUM})
         e = self.evren or {}
@@ -331,6 +335,22 @@ class Bulut:
             self.son_yayin = time.time()
             self.yeni_islem = False
         return ok
+
+    def grafik_yaz(self):
+        """Panelin Grafik menüsü: robotla ilgili hisselerin mumları, destek/dirençleri ve işlemleri."""
+        from robot.grafik import grafik_verisi, grafik_sembolleri
+        klasor = os.path.join(self.veri_dir, "grafik")
+        os.makedirs(klasor, exist_ok=True)
+        liste = []
+        for sym in grafik_sembolleri(self.k):
+            g = grafik_verisi(self.k, sym)
+            if g:
+                self._yaz(os.path.join("grafik", sym + ".json"), g)
+                liste.append(sym)
+        for f in os.listdir(klasor):
+            if f.endswith(".json") and f[:-5] not in liste and f != "liste.json":
+                os.remove(os.path.join(klasor, f))
+        self._yaz(os.path.join("grafik", "liste.json"), liste)
 
     def _git_gonder(self, mesaj):
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")

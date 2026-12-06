@@ -213,11 +213,39 @@ tr.alt td:first-child{padding-left:28px}
   .opt{display:none}
 }
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+/* sol menü */
+.duzen{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:start}
+.yan{position:sticky;top:72px;display:flex;flex-direction:column;gap:2px;padding-top:14px}
+.yan button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;color:var(--ink-2);font-weight:500;font-size:14px;display:flex;align-items:center;gap:8px}
+.yan button:hover{background:var(--surface-2,rgba(127,127,127,.08))}
+.yan button.on{background:var(--ink);color:var(--bg)}
+.yan button .c{font-size:11px;opacity:.7;margin-left:auto}
+.yan .ic{width:18px;text-align:center}
+#menuBtn{display:none}
+.puan{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.puan i{display:inline-block;height:6px;border-radius:3px;width:46px;background:rgba(127,127,127,.18);position:relative;overflow:hidden}
+.puan i b{position:absolute;left:0;top:0;bottom:0}
+.puan.al{color:var(--pos)} .puan.al i b{background:var(--pos)}
+.puan.sat{color:var(--neg)} .puan.sat i b{background:var(--neg)}
+.puan.not{color:var(--ink-3)}
+#grafikKutu{height:520px;width:100%}
+.sr{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sr span{font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--line)}
+@media (max-width:860px){
+  .duzen{grid-template-columns:1fr;gap:0}
+  .yan{position:fixed;top:0;left:0;bottom:0;width:240px;z-index:60;background:var(--bg);border-right:1px solid var(--line);padding:16px 10px;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.25);overflow-y:auto}
+  .yan.acik{transform:none}
+  #menuBtn{display:inline-flex}
+  #grafikKutu{height:400px}
+}
+#perde{display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.35)}
+#perde.acik{display:block}
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
+    <button class="iconbtn" id="menuBtn" title="Menü" aria-label="Menü">☰</button>
     <div class="brand">
       <div class="logo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 14.5 7 9l3.5 3.5L18 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="4" r="1.6" fill="#3987e5"/></svg></div>
       <div><b>BIST Konsey Robotu</b><span id="altBaslik">Sanal al-sat · 5 dk'dan günlüğe</span></div>
@@ -257,7 +285,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <div id="bos" class="card empty-state hidden"></div>
 
   <div id="icerik" class="hidden">
-    <div class="card" id="anlik">
+  <div id="perde"></div>
+  <div class="duzen">
+    <nav class="yan" id="tabs">
+      <button data-p="pozisyon" class="on"><span class="ic">◉</span>Pozisyonlar ve emirler <span class="c" id="cPoz"></span></button>
+      <button data-p="grafik"><span class="ic">📈</span>Grafik, destek / direnç</button>
+      <button data-p="kazanc"><span class="ic">₺</span>Kazançlar ve varlık</button>
+      <button data-p="fiyat"><span class="ic">≡</span>Fiyatlar ve takip <span class="c" id="cTakip"></span></button>
+      <button data-p="islem"><span class="ic">⇄</span>İşlemler <span class="c" id="cIslem"></span></button>
+      <button data-p="sinyal"><span class="ic">◎</span>Hisse puanları</button>
+      <button data-p="motor"><span class="ic">⚙</span>Motorlar</button>
+      <button data-p="ayar"><span class="ic">✎</span>Ayarlar</button>
+      <button data-p="kayit"><span class="ic">☰</span>Kayıt</button>
+    </nav>
+    <main>
+    <div class="pane" id="p-kazanc">
+    <div class="card hidden" id="anlik">
       <div class="hd"><h3 id="anlikBaslik">Anlık durum</h3><span class="sub" id="anlikAlt"></span><span class="spacer"></span><span class="tag" id="anlikEvren"></span></div>
       <div class="bd anlik-grid">
         <div><div class="mini">Açık pozisyonlar ve bekleyen emirler</div><div class="tw" id="anlikPoz"></div></div>
@@ -279,19 +322,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       <div class="bd"><div class="chart" id="egri"></div></div>
     </div>
 
-    <div class="tabs" id="tabs">
-      <button data-p="kazanc" class="on">Kazançlar</button>
-      <button data-p="fiyat">Fiyatlar ve takip <span class="c" id="cTakip"></span></button>
-      <button data-p="pozisyon">Pozisyonlar <span class="c" id="cPoz"></span></button>
-      <button data-p="islem">İşlemler <span class="c" id="cIslem"></span></button>
-      <button data-p="sinyal">Sinyaller</button>
-      <button data-p="motor">Motorlar</button>
-      <button data-p="ayar">Ayarlar</button>
-      <button data-p="kayit">Kayıt</button>
-    </div>
-
-    <div class="pane on" id="p-kazanc">
-      <div class="row">
+      <div class="row" style="margin-top:14px">
         <div class="seg" id="kzTur"><button data-t="gun">Günlük</button><button data-t="hafta" class="on">Haftalık</button><button data-t="ay">Aylık</button><button data-t="yil">Yıllık</button></div>
         <span class="mut" id="kzOzet"></span>
       </div>
@@ -315,10 +346,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       <div class="tw" id="fiyatTablo" style="max-height:640px"></div>
     </div>
 
-    <div class="pane" id="p-pozisyon">
-      <div class="tw" id="pozTablo"></div>
-      <h3 style="margin:18px 0 8px;font-size:14px">Bekleyen emirler <span class="mut" style="font-weight:400">— bir sonraki barın açılışında gerçekleşir</span></h3>
-      <div class="tw" id="bekTablo"></div>
+    <div class="pane on" id="p-pozisyon">
+      <div class="kpis" id="kpisPoz" style="margin-bottom:12px"></div>
+      <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Açık pozisyonlar</h3><span class="sub" id="pozAlt"></span></div><div class="bd"><div class="tw" id="pozTablo"></div></div></div>
+      <div class="card"><div class="hd"><h3>Bekleyen emirler</h3><span class="sub">dakikada bir anlık fiyattan gerçekleşir</span></div><div class="bd"><div class="tw" id="bekTablo"></div></div></div>
+      <div class="note" style="margin-top:12px" id="puanNot"></div>
+    </div>
+
+    <div class="pane" id="p-grafik">
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <select id="grafikSec" style="min-width:170px"></select>
+        <div class="seg" id="grafikTf"><button data-tf="1h" class="on">1 saat</button><button data-tf="1d">Günlük</button></div>
+        <span class="mut" id="grafikBilgi"></span>
+      </div>
+      <div class="card"><div class="bd"><div id="grafikKutu"></div>
+        <div class="sr" id="grafikSR"></div></div></div>
+      <div class="note" style="margin-top:10px">Yeşil kesik çizgiler <b>destek</b>, kırmızı kesik çizgiler <b>direnç</b> seviyeleridir (son 180 günün tepe ve diplerinin birbirine %1,5'ten yakın olanları toplanarak bulunur; parantezdeki sayı seviyenin kaç kez test edildiği). Oklar robotun işlemleridir: ▲ alış / açığa satışı kapatma, ▼ satış / açığa satış. Açık pozisyonda mavi çizgi giriş, turuncu stop, mor hedef.</div>
     </div>
 
     <div class="pane" id="p-islem">
@@ -350,6 +393,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
     <div class="pane" id="p-ayar"><div id="ayarForm"></div></div>
     <div class="pane" id="p-kayit"><div class="log" id="log"></div></div>
+    </main>
+  </div>
   </div>
 
   <footer>
@@ -536,7 +581,17 @@ function kpiCiz(o){
   add('İsabet · işlem', (o.isabet==null?'—':'%'+N2.format(o.isabet)), `${o.kapanan||0} kapanan · ${o.acik_poz} açık${o.zarar_freni?' · <span class="neg">zarar freni</span>':''}`);
   add('Ödenen komisyon', tl(o.komisyon), `Maks. düşüş %${N2.format(Math.abs(o.max_dusus||0))}`);
   $('#kpis').innerHTML=k.join('');
+  $('#kpisPoz').innerHTML=k.slice(0,4).join('');
 }
+
+// Puan: konsey skorunun gücü (0-100) ve yönü. Yeşil = al yönlü, kırmızı = sat yönlü.
+function puanHucre(sk){
+  if(sk==null||isNaN(sk)) return '<span class="puan not">—</span>';
+  const p=Math.round(Math.min(1,Math.abs(sk))*100), yon=sk>0.02?'al':sk<-0.02?'sat':'not';
+  const etiket=yon==='al'?'AL':yon==='sat'?'SAT':'NÖTR';
+  return `<span class="puan ${yon}" title="${etiket} yönlü sinyal gücü: ${p}/100">${etiket} ${p}<i><b style="width:${p}%"></b></i></span>`;
+}
+function skorBul(sym){ const x=(PANEL.sinyaller||[]).find(s=>s.sembol===sym); return x?x.konsey:null; }
 
 function egriCiz(){
   const e=PANEL.egri; if(!e) return;
@@ -718,15 +773,18 @@ function savunmaMetni(){
   else simdi='Şu an BIST100 düşüş trendinde değil; savunma devrede değil.';
   return `<p style="margin:0 0 8px"><b>Düşüş piyasası savunması:</b> BIST100'ün günlük kapanışı 50 günlük üssel ortalamasının (EMA50) altına inince, hisselere ayrılmayan boştaki para ${nereye} geçer${v.kosul==='engel'?'; BIST100 süzgeci alımı engellediği sürece de aynı şekilde':''}. Bu fonlar borsada hisse gibi alınıp satıldığı için her işlemde binde 2 komisyon düşülür; stop konmaz, piyasa toparlanınca${bant} satılır ve para hisselere döner. ${simdi}</p>`;
 }
+function puanMetni(){ return `<b>Puan nasıl okunur:</b> Her hisse 100 üzerinden puanlanır. <span class="puan al">AL</span> yeşil puan, robotun 5 motor ve 4 zaman diliminden gelen oylarının <b>alım yönünde</b> ne kadar güçlü olduğunu; <span class="puan sat">SAT</span> kırmızı puan <b>satış / açığa satış yönünde</b> ne kadar güçlü olduğunu gösterir. 100, bütün oyların aynı yönde ve en güçlü olduğu anlamına gelir — fiyatın %100 yükseleceği ya da düşeceği anlamına <b>gelmez</b>. Beklenen fiyat hareketi için pozisyonlardaki <b>Hedef</b> ve <b>Hedefte K/Z</b> sütunlarına bakın. Robot alım için puanın en az ${Math.round(((AYAR||{}).giris_esigi||0.3)*100)} olmasını ister.`; }
 function pozisyonCiz(){
   const P=PANEL.pozisyonlar;
+  $('#puanNot').innerHTML=puanMetni();
+  $('#pozAlt').textContent=P.length? `${P.length} pozisyon · toplam K/Z ${TL.format(P.reduce((a,x)=>a+(x.kz||0),0))} ₺` : '';
   $('#cPoz').textContent=P.length||'';
   const OT=PANEL.ort_tutma;
   const sureMetni=OT&&OT.adet>=5? `Robotun kapanan ${OT.adet} işleminde ortalama tutma süresi ${OT.saat<24?N1.format(OT.saat)+' saat':N1.format(OT.saat/9)+' seans günü'}${OT.kazanan_yuzde!=null?`, kazananların ortalama kârı %${N2.format(OT.kazanan_yuzde)}`:''}.` : '';
-  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th>Stopta K/Z</th><th>Hedef</th><th>Hedefte K/Z</th><th class="l">En geç kapanış</th><th class="l">Giriş</th><th>Giriş skoru</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b>${svEtiket(x)}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td>${x.stop_kz==null?'—':kzSpan(x.stop_kz)}</td><td class="num">${x.hedef==null?'—':N2.format(x.hedef)}</td><td>${x.hedef_kz==null?'—':kzSpan(x.hedef_kz)+' '+yuzde(x.hedef_yuzde)}</td><td class="l num">${x.en_gec||'—'}</td><td class="l num">${x.giris_zamani}</td><td class="num">${x.skor==null?'—':N2.format(x.skor)}</td></tr>`).join('')}</tbody></table>
+  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Puan (şimdi)</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th>Stopta K/Z</th><th>Hedef</th><th>Hedefte K/Z</th><th class="l">En geç kapanış</th><th class="l">Giriş</th><th>Giriş skoru</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${svEtiket(x)}</td><td class="l">${puanHucre(skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td>${x.stop_kz==null?'—':kzSpan(x.stop_kz)}</td><td class="num">${x.hedef==null?'—':N2.format(x.hedef)}</td><td>${x.hedef_kz==null?'—':kzSpan(x.hedef_kz)+' '+yuzde(x.hedef_yuzde)}</td><td class="l num">${x.en_gec||'—'}</td><td class="l num">${x.giris_zamani}</td><td class="num">${x.skor==null?'—':N2.format(x.skor)}</td></tr>`).join('')}</tbody></table>
   <p class="mut" style="margin:10px 2px 0;font-size:12.5px;line-height:1.5"><b>Kapanış planı:</b> Robot sabit bir saatte kapatmaz. <b>Hedef</b>, riskin (giriş ile ilk stop arası) 2 katı kadar kâr noktasıdır; fiyat oraya yaklaştıkça iz süren stop yukarı (açığa satışta aşağı) çekilip kâr kilitlenir, trend sürdükçe pozisyon hedefin ötesinde de tutulur. Fiyat <b>stopa</b> değerse zararı sınırlayarak kapatır. Sinyal tersine dönerse erken kapatır. 8 iş günü içinde kayda değer ilerleme olmazsa en geç <b>"En geç kapanış"</b> tarihinde kapatır. ${sureMetni}</p>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
   const B=PANEL.bekleyen;
-  $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
+  $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th class="l">Puan</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="l">${puanHucre(x.skor!=null?x.skor:skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
 }
 
 function islemlerCiz(){
@@ -751,8 +809,8 @@ function meter(v){
 function sinyalCiz(){
   const S=PANEL.sinyaller; const a=AYAR||{};
   const TFS=tfListe();
-  $('#sinyalNot').innerHTML = `Skor −1 (güçlü sat) ile +1 (güçlü al) arasıdır. Konsey skoru; 5 motorun ${TFS.map(t=>TF_KISA[t]||t).join(' / ')} oylarının ağırlıklı ortalamasıdır (şu anki ağırlıklar: ${tfAgirlikMetni()}). Giriş eşiği <b>${a.giris_esigi!=null?'+'+N2.format(a.giris_esigi):''}</b>, çıkış eşiği <b>${a.cikis_esigi!=null?isr(a.cikis_esigi):''}</b>. Rejim: 4 saatlikte fiyat EMA50 üstünde ve hisse son dönemde BIST100'den güçlü mü?`;
-  $('#sinyalTablo').innerHTML = S.length? `<table><thead><tr><th class="l">Hisse</th><th>Fiyat</th><th class="l">Konsey skoru</th>${TFS.map(t=>`<th>${TF_KISA[t]||t}</th>`).join('')}<th>Trend</th><th>Supertrend</th><th>Kırılım</th><th>Momentum</th><th>Dönüş</th><th class="l">Rejim</th><th class="l">Karar</th><th class="l">Bar</th></tr></thead><tbody>${S.map(x=>`<tr><td class="l"><b>${esc(x.sembol)}</b></td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l">${meter(x.konsey)}</td>${TFS.map(t=>`<td>${skorHucre(x.tf[t])}</td>`).join('')}${['trend','supertrend','kirilim','momentum','donus'].map(m=>`<td>${skorHucre(x.motor[m])}</td>`).join('')}<td class="l">${x.rejim?'<span class="pos">↑ uygun</span>':'<span class="neg">↓ engel</span>'}</td><td class="l"><b>${esc(x.karar)}</b></td><td class="l mut num">${x.zaman||''}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Sinyal yok — ilk veri güncellemesi bekleniyor.</td></tr></tbody></table>';
+  $('#sinyalNot').innerHTML = puanMetni() + `<br><br>Skor −1 (güçlü sat) ile +1 (güçlü al) arasıdır. Konsey skoru; 5 motorun ${TFS.map(t=>TF_KISA[t]||t).join(' / ')} oylarının ağırlıklı ortalamasıdır (şu anki ağırlıklar: ${tfAgirlikMetni()}). Giriş eşiği <b>${a.giris_esigi!=null?'+'+N2.format(a.giris_esigi):''}</b>, çıkış eşiği <b>${a.cikis_esigi!=null?isr(a.cikis_esigi):''}</b>. Rejim: 4 saatlikte fiyat EMA50 üstünde ve hisse son dönemde BIST100'den güçlü mü?`;
+  $('#sinyalTablo').innerHTML = S.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Puan</th><th>Fiyat</th><th class="l">Konsey skoru</th>${TFS.map(t=>`<th>${TF_KISA[t]||t}</th>`).join('')}<th>Trend</th><th>Supertrend</th><th>Kırılım</th><th>Momentum</th><th>Dönüş</th><th class="l">Rejim</th><th class="l">Karar</th><th class="l">Bar</th></tr></thead><tbody>${[...S].sort((a,b)=>Math.abs(b.konsey||0)-Math.abs(a.konsey||0)).map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l">${puanHucre(x.konsey)}</td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l">${meter(x.konsey)}</td>${TFS.map(t=>`<td>${skorHucre(x.tf[t])}</td>`).join('')}${['trend','supertrend','kirilim','momentum','donus'].map(m=>`<td>${skorHucre(x.motor[m])}</td>`).join('')}<td class="l">${x.rejim?'<span class="pos">↑ uygun</span>':'<span class="neg">↓ engel</span>'}</td><td class="l"><b>${esc(x.karar)}</b></td><td class="l mut num">${x.zaman||''}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Sinyal yok — ilk veri güncellemesi bekleniyor.</td></tr></tbody></table>';
 }
 
 function motorCiz(){
@@ -839,7 +897,7 @@ function oturumCiz(){
   if(o){ b.style.display=''; b.innerHTML=`${esc(o.ad)} · <a href="#" id="cikisL">Çıkış</a>`; $('#cikisL').onclick=e=>{e.preventDefault(); cikisYap();}; }
   else b.style.display='none';
   const t=document.querySelector('#tabs button[data-p="ayar"]'); if(t) t.style.display=(o&&o.rol==='yonetici')?'':'none';
-  if(o&&o.rol!=='yonetici'&&$('#p-ayar').classList.contains('on')){ const k=document.querySelector('#tabs button[data-p="kazanc"]'); if(k) k.click(); }
+  if(o&&o.rol!=='yonetici'&&$('#p-ayar').classList.contains('on')){ const k=document.querySelector('#tabs button[data-p="pozisyon"]'); if(k) k.click(); }
   if(o&&o.rol==='yonetici') ayarCizStatik();
 }
 
@@ -1115,7 +1173,64 @@ async function yenile(){
 
 function modAyarla(m){ MOD=m; localStorage.setItem('mod',m); $$('#modSec button').forEach(b=>b.classList.toggle('on',b.dataset.mod===m)); SON_SURUM=-1; }
 $$('#modSec button').forEach(b=>b.onclick=()=>{ modAyarla(b.dataset.mod); yenile(); });
-$$('#tabs button').forEach(b=>b.onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p)); hepsiniCiz(); if(b.dataset.p==='fiyat') fiyatYukle(true); });
+function menuKapat(){ $('#tabs').classList.remove('acik'); $('#perde').classList.remove('acik'); }
+function sekme(ad){ const b=$$('#tabs button').find(x=>x.dataset.p===ad); if(b) b.click(); }
+$$('#tabs button').forEach(b=>b.onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p)); menuKapat(); window.scrollTo(0,0); hepsiniCiz(); if(b.dataset.p==='fiyat') fiyatYukle(true); if(b.dataset.p==='grafik') grafikAc(); });
+$('#menuBtn').onclick=()=>{ $('#tabs').classList.toggle('acik'); $('#perde').classList.toggle('acik'); };
+$('#perde').onclick=menuKapat;
+document.addEventListener('click',e=>{ const a=e.target.closest('.grafikLink'); if(!a) return; e.preventDefault(); GRAFIK_SYM=a.dataset.s; sekme('grafik'); });
+
+// ---- Grafik: mumlar, destek/direnç, robotun işlemleri (TradingView lightweight-charts)
+let GRAFIK_SYM=null, GRAFIK_TF='1h', GRAFIK=null, GRAFIK_LISTE=[], LWC_YUK=null;
+function lwcYukle(){ if(window.LightweightCharts) return Promise.resolve(); if(LWC_YUK) return LWC_YUK;
+  LWC_YUK=new Promise((ok,hata)=>{ const sc=document.createElement('script'); sc.src='https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'; sc.onload=ok; sc.onerror=hata; document.head.appendChild(sc); });
+  return LWC_YUK; }
+async function grafikAc(){
+  try{ GRAFIK_LISTE=await (await fetch('veri/grafik/liste.json?t='+Date.now(),{cache:'no-store'})).json(); }catch(e){ GRAFIK_LISTE=[]; }
+  const sec=$('#grafikSec'); const P=new Set((PANEL&&PANEL.pozisyonlar||[]).map(x=>x.sembol));
+  if(!GRAFIK_SYM||!GRAFIK_LISTE.includes(GRAFIK_SYM)) GRAFIK_SYM=GRAFIK_LISTE[0]||null;
+  sec.innerHTML=GRAFIK_LISTE.map(s=>`<option value="${esc(s)}"${s===GRAFIK_SYM?' selected':''}>${esc(s)}${P.has(s)?' · pozisyonda':''}</option>`).join('');
+  sec.onchange=()=>{ GRAFIK_SYM=sec.value; grafikCiz(); };
+  $$('#grafikTf button').forEach(b=>b.onclick=()=>{ $$('#grafikTf button').forEach(x=>x.classList.toggle('on',x===b)); GRAFIK_TF=b.dataset.tf; grafikCiz(); });
+  grafikCiz();
+}
+async function grafikCiz(){
+  const kutu=$('#grafikKutu');
+  if(!GRAFIK_SYM){ kutu.innerHTML='<p class="mut" style="padding:20px">Grafik verisi henüz yayımlanmadı; robotun bir sonraki güncellemesinde gelir.</p>'; return; }
+  let d;
+  try{ await lwcYukle(); d=await (await fetch(`veri/grafik/${encodeURIComponent(GRAFIK_SYM)}.json?t=${Date.now()}`,{cache:'no-store'})).json(); }
+  catch(e){ kutu.innerHTML='<p class="mut" style="padding:20px">Grafik yüklenemedi; internet bağlantısını kontrol edin.</p>'; return; }
+  kutu.innerHTML='';
+  const koyu=document.documentElement.dataset.tema==='koyu'||matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.tema!=='acik';
+  const ink=css('--ink')||'#222', line=css('--line')||'#ddd', pos=css('--pos')||'#1a7f37', neg=css('--neg')||'#cf222e';
+  const ch=LightweightCharts.createChart(kutu,{autoSize:true,layout:{background:{type:'solid',color:'transparent'},textColor:ink},
+    grid:{vertLines:{color:line},horzLines:{color:line}},rightPriceScale:{borderColor:line},
+    timeScale:{borderColor:line,timeVisible:GRAFIK_TF!=='1d'},localization:{locale:'tr-TR',timeFormatter:t=>new Date(t*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}});
+  const seri=ch.addCandlestickSeries({upColor:pos,downColor:neg,borderUpColor:pos,borderDownColor:neg,wickUpColor:pos,wickDownColor:neg});
+  const bar=(d[GRAFIK_TF]||d['1d']||[]).map(b=>({time:b[0],open:b[1],high:b[2],low:b[3],close:b[4]}));
+  seri.setData(bar);
+  (d.destek||[]).forEach(x=>seri.createPriceLine({price:x.fiyat,color:pos,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`Destek (${x.guc})`}));
+  (d.direnc||[]).forEach(x=>seri.createPriceLine({price:x.fiyat,color:neg,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`Direnç (${x.guc})`}));
+  if(d.pozisyon){ const z=d.pozisyon;
+    seri.createPriceLine({price:z.giris,color:'#2f6feb',lineWidth:2,title:z.kisa?'Açığa satış':'Giriş'});
+    seri.createPriceLine({price:z.stop,color:'#d97706',lineWidth:2,title:'Stop'});
+    if(z.hedef) seri.createPriceLine({price:z.hedef,color:'#8250df',lineWidth:2,title:'Hedef'}); }
+  const ilk=bar.length?bar[0].time:0, adim=bar.length>1?bar[1].time-bar[0].time:3600;
+  const mk=(d.islemler||[]).filter(x=>x.T>=ilk).map(x=>{ const t=bar.reduce((a,b)=>b.time<=x.T?b.time:a, ilk);
+    const yukari=(x.yon==='AL'||x.yon==='GERİ AL');
+    return {time:t,position:yukari?'belowBar':'aboveBar',color:yukari?pos:neg,shape:yukari?'arrowUp':'arrowDown',text:`${YON_AD[x.yon]||x.yon} ${N2.format(x.fiyat)}${x.kz!=null?` (${x.kz>=0?'+':''}${N2.format(x.kz)} ₺)`:''}`}; });
+  mk.sort((a,b)=>a.time-b.time); seri.setMarkers(mk);
+  ch.timeScale().fitContent();
+  const sk=d.skor!=null?d.skor:skorBul(GRAFIK_SYM);
+  $('#grafikBilgi').innerHTML=`Son fiyat <b class="num">${d.fiyat==null?'—':N2.format(d.fiyat)}</b> · ${puanHucre(sk)}`;
+  const tutarlilik=(()=>{ if(!d.pozisyon) return ''; const z=d.pozisyon;
+    const D=(d.destek||[]).map(x=>x.fiyat), R=(d.direnc||[]).map(x=>x.fiyat);
+    if(!z.kisa){ const yd=D.filter(x=>x<z.giris).sort((a,b)=>b-a)[0], yr=R.filter(x=>x>z.giris).sort((a,b)=>a-b)[0];
+      return `<span>Alış ${N2.format(z.giris)} · en yakın destek ${yd?N2.format(yd)+` (%${N1.format((z.giris/yd-1)*100)} altında)`:'yok'} · en yakın direnç ${yr?N2.format(yr)+` (%${N1.format((yr/z.giris-1)*100)} üstünde)`:'yok'} · stop ${N2.format(z.stop)}${yd?(z.stop<yd?' (desteğin altında ✓)':' (desteğin üstünde)'):''}</span>`; }
+    const yr=R.filter(x=>x>z.giris).sort((a,b)=>a-b)[0], yd=D.filter(x=>x<z.giris).sort((a,b)=>b-a)[0];
+    return `<span>Açığa satış ${N2.format(z.giris)} · en yakın direnç ${yr?N2.format(yr):'yok'} · en yakın destek ${yd?N2.format(yd):'yok'} · stop ${N2.format(z.stop)}${yr?(z.stop>yr?' (direncin üstünde ✓)':' (direncin altında)'):''}</span>`; })();
+  $('#grafikSR').innerHTML = tutarlilik + (d.direnc||[]).slice().reverse().map(x=>`<span style="color:${neg}">Direnç ${N2.format(x.fiyat)} (${x.guc})</span>`).join('') + (d.destek||[]).map(x=>`<span style="color:${pos}">Destek ${N2.format(x.fiyat)} (${x.guc})</span>`).join('');
+}
 $$('#aralikSec button').forEach(b=>b.onclick=()=>{ ARALIK=+b.dataset.g; $$('#aralikSec button').forEach(x=>x.classList.toggle('on',x===b)); egriCiz(); });
 $$('#kzTur button').forEach(b=>b.onclick=()=>{ KZ_TUR=b.dataset.t; localStorage.setItem('kzTur',KZ_TUR); kazancCiz(); });
 $('#takipEkle').onclick=()=>{ const k=$('#takipKod').value.trim().toUpperCase(); if(k){ takipIslem({ekle:k}); $('#takipKod').value=''; } };
@@ -1127,7 +1242,7 @@ $('#tema').onclick=()=>{ const t=document.documentElement.dataset.theme==='dark'
 let rz; addEventListener('resize',()=>{clearTimeout(rz); rz=setTimeout(hepsiniCiz,200);});
 if(STATIK){
   MOD='canli'; $('#modSec').style.display='none';
-  const ab=$$('#tabs button').find(b=>b.dataset.p==='ayar'); if(ab) ab.textContent='Ayarlar';
+
   $('#altBaslik').textContent='Bulutta kendi kendine çalışan sanal al-sat · 5 dk\'dan günlüğe';
   $('#fiyatBaslik').textContent='Tüm BIST hisseleri';
   $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
