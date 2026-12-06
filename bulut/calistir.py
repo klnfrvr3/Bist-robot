@@ -64,6 +64,7 @@ class Bulut:
         self.durum = {}
         self.son_yayin = 0.0
         self.yeni_islem = False
+        self.onbellek = onbellek
         self.vy = VeriYoneticisi(os.path.join(onbellek, "veri"), "yahoo", log=self.log, isci=8)
         self.evren = None
         self.fiyat = {}
@@ -339,21 +340,66 @@ class Bulut:
             self.yeni_islem = False
         return ok
 
-    def grafik_yaz(self):
-        """Panelin Grafik menüsü: robotla ilgili hisselerin mumları, destek/dirençleri ve işlemleri."""
+    def grafik_yaz(self, hepsi=False):
+        """Panelin Grafik menüsü. Robotla ilgili (pozisyon, emir, son işlem, en güçlü puan) hisseler her
+        yayında; robotun evrenindeki diğerleri saatte bir; YİP dışı tüm hisseler günde bir (ek_grafik)."""
         from robot.grafik import grafik_verisi, grafik_sembolleri
         klasor = os.path.join(self.veri_dir, "grafik")
         os.makedirs(klasor, exist_ok=True)
-        liste = []
-        for sym in grafik_sembolleri(self.k):
+        sicak = grafik_sembolleri(self.k)
+        if hepsi or time.time() - getattr(self, "_grafik_tam", 0) > 3600:
+            self._grafik_tam = time.time()
+            yaz = list(dict.fromkeys(sicak + list(self.k.veri)))
+        else:
+            yaz = sicak
+        for sym in yaz:
+            if sym in ("XU100",):
+                continue
             g = grafik_verisi(self.k, sym)
             if g:
                 self._yaz(os.path.join("grafik", sym + ".json"), g)
-                liste.append(sym)
+        izinli = set((self.evren or {}).get("izinli") or []) | set(self.k.veri)
+        mevcut = []
         for f in os.listdir(klasor):
-            if f.endswith(".json") and f[:-5] not in liste and f != "liste.json":
-                os.remove(os.path.join(klasor, f))
+            if f.endswith(".json") and f != "liste.json":
+                if f[:-5] in izinli:
+                    mevcut.append(f[:-5])
+                else:
+                    os.remove(os.path.join(klasor, f))
+        # liste: önce robotla ilgili olanlar, sonra alfabetik
+        liste = [s for s in sicak if s in mevcut] + sorted(s for s in mevcut if s not in sicak)
         self._yaz(os.path.join("grafik", "liste.json"), liste)
+
+    def ek_grafik(self):
+        """YİP dışı tüm hisselerin grafiği (günde bir, seans dışında): robotun evreni dışındakiler için
+        5 dk + 1 saatlik veri ayrı bir önbellekte tutulur."""
+        if time.time() - getattr(self, "_ek_grafik_t", 0) < 20 * 3600:
+            return
+        self._ek_grafik_t = time.time()
+        from robot.grafik import grafik_verisi_seri
+        izinli = sorted(set((self.evren or {}).get("izinli") or []) - set(self.k.veri))
+        if not izinli:
+            return
+        self.log("Grafik: robot evreni dışındaki %d hisse için veri çekiliyor." % len(izinli))
+        vy = VeriYoneticisi(os.path.join(self.onbellek, "ek_grafik"), "yahoo", log=lambda *a: None, isci=6)
+        try:
+            vy.onbellek_yukle(izinli)
+        except Exception:
+            pass
+        vy.guncelle(izinli, tam=True)
+        simdi = time.time()
+        n = 0
+        for sym in izinli:
+            try:
+                g = grafik_verisi_seri(vy.seriler(sym, simdi), sym)
+            except Exception:
+                g = None
+            if g:
+                self._yaz(os.path.join("grafik", sym + ".json"), g)
+                n += 1
+        self.log("Grafik: %d ek hisse yazıldı." % n)
+        self.grafik_yaz()
+        self.yayinla(zorla=True)
 
     def _git_gonder(self, mesaj):
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -414,6 +460,10 @@ class Bulut:
                     dinlenme_log = tr.date()
                     self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
                     self.yayinla(son=True)
+                try:
+                    self.ek_grafik()
+                except Exception as e:
+                    self.log("UYARI ek grafik: %s" % e)
                 self.uyu(max(5, min(240, kalan - DONGU - 150)))
                 try:
                     if self.komut_uygula():          # uygulamadan gelen sıfırlama seans dışında da uygulanır

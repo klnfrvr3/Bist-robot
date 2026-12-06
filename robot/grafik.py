@@ -45,28 +45,44 @@ def _barlar(s, n):
     return [[int(s.ts[i]), _r(s.o[i]), _r(s.h[i]), _r(s.l[i]), _r(s.c[i])] for i in range(a, len(s))]
 
 
-def grafik_verisi(k, sym):
-    d = k.veri.get(sym) or {}
-    if "1d" not in d:
+GRAFIK_TF = ("5m", "15m", "1h", "2h", "4h", "1d")
+BAR = {"5m": 150, "15m": 150, "1h": 150, "2h": 150, "4h": 150, "1d": 200}
+
+
+def grafik_verisi_seri(d, sym, fiyat=None, p=None, skor=None):
+    """d: {tf: Seri}. Her zaman dilimi için mumlar ve o zaman diliminin destek/dirençleri."""
+    if not d or "1d" not in d:
         return None
-    gunluk = d["1d"]
-    fiyat = gunluk.c[-1] if len(gunluk) else None
-    p = k.portfoyler["konsey"]
-    if sym in p.son_fiyat:
-        fiyat = p.son_fiyat[sym]
-    destek, direnc = destek_direnc(gunluk, fiyat)
-    out = {"sembol": sym, "fiyat": _r(fiyat), "destek": destek, "direnc": direnc, "1d": _barlar(gunluk, 160)}
-    if "1h" in d:
-        out["1h"] = _barlar(d["1h"], 160)
-    out["islemler"] = [{"T": int(x["T"]), "yon": x["yon"], "fiyat": x["fiyat"], "sebep": x["sebep"], "kz": x.get("kz")}
-                       for x in p.islemler if x["sembol"] == sym][-40:]
-    ps = p.poz.get(sym)
-    if ps:
-        out["pozisyon"] = {"giris": _r(ps["giris"]), "stop": _r(ps["stop"]), "kisa": bool(ps.get("kisa")),
-                           "hedef": _r(ps["giris"] + (-1 if ps.get("kisa") else 1) * 2 * abs(ps["giris"] - ps.get("ilk_stop", ps["stop"])))}
-    sk = (k.son_skorlar or {}).get(sym) or {}
-    out["skor"] = sk.get("konsey")
+    if fiyat is None:
+        for tf in GRAFIK_TF:
+            if tf in d and len(d[tf]):
+                fiyat = d[tf].c[-1]
+                break
+    out = {"sembol": sym, "fiyat": _r(fiyat), "tf": {}}
+    for tf in GRAFIK_TF:
+        s = d.get(tf)
+        if s is None or len(s) < 20:
+            continue
+        dd, rr = destek_direnc(s, fiyat, son=180 if tf == "1d" else 150)
+        out["tf"][tf] = {"bar": _barlar(s, BAR[tf]), "destek": dd, "direnc": rr}
+    g = out["tf"].get("1d") or {}
+    out["destek"], out["direnc"] = g.get("destek", []), g.get("direnc", [])
+    if p is not None:
+        out["islemler"] = [{"T": int(x["T"]), "yon": x["yon"], "fiyat": x["fiyat"], "sebep": x["sebep"], "kz": x.get("kz")}
+                           for x in p.islemler if x["sembol"] == sym][-40:]
+        ps = p.poz.get(sym)
+        if ps:
+            out["pozisyon"] = {"giris": _r(ps["giris"]), "stop": _r(ps["stop"]), "kisa": bool(ps.get("kisa")),
+                               "hedef": _r(ps["giris"] + (-1 if ps.get("kisa") else 1) * 2 * abs(ps["giris"] - ps.get("ilk_stop", ps["stop"])))}
+    out["skor"] = skor
     return out
+
+
+def grafik_verisi(k, sym):
+    p = k.portfoyler["konsey"]
+    fiyat = p.son_fiyat.get(sym)
+    sk = (k.son_skorlar or {}).get(sym) or {}
+    return grafik_verisi_seri(k.veri.get(sym) or {}, sym, fiyat, p, sk.get("konsey"))
 
 
 def grafik_sembolleri(k, ek=()):
