@@ -46,11 +46,16 @@ jobs:
           key: veri-${{ github.run_id }}
           restore-keys: veri-
 
+      - name: Canlı fiyat akışı kütüphanesi (borsapy)
+        run: python -m pip install --quiet borsapy || echo "borsapy kurulamadı; TradingView taramasıyla devam"
+
       - name: Robot
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BULUT_YAYIN: "1"
+          TV_SESSION: ${{ secrets.TV_SESSION }}
+          TV_SESSION_SIGN: ${{ secrets.TV_SESSION_SIGN }}
         run: python bulut/calistir.py --site site --onbellek onbellek --sure "${{ inputs.sure_dk || '345' }}"
 
       - name: Veri önbelleğini kaydet

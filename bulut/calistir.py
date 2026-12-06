@@ -482,6 +482,54 @@ class Bulut:
                 except Exception as e:
                     self.log("UYARI anlık kontrol: %s" % e)
 
+    def akis(self):
+        """borsapy (Borsa MCP'nin kullandığı kütüphane) ile TradingView canlı fiyat akışı (websocket).
+        Varsayılan ~15 dk gecikmeli; depo gizlerinde TV_SESSION / TV_SESSION_SIGN varsa (TradingView
+        Essential + BIST gerçek zamanlı veri aboneliği) gecikmesiz olur."""
+        if getattr(self, "_akis_hata", 0) >= 3:
+            return None
+        st = getattr(self, "_akis", None)
+        try:
+            if st is None:
+                import borsapy as bp
+                if os.environ.get("TV_SESSION"):
+                    bp.set_tradingview_auth(session=os.environ["TV_SESSION"], session_sign=os.environ.get("TV_SESSION_SIGN", ""))
+                    self.log("Fiyat akışı: TradingView hesabıyla (gerçek zamanlı abonelik varsa gecikmesiz).")
+                st = bp.TradingViewStream()
+                st.connect(timeout=15)
+                self._akis = st
+                self._akis_abone = set()
+                self.log("Fiyat akışı (borsapy / TradingView websocket) bağlandı.")
+            elif not st.is_connected:
+                st.connect(timeout=15)
+            k = getattr(self, "k", None)
+            if k is not None:
+                p = k.portfoyler["konsey"]
+                iste = set(p.poz) | set(p.bekleyen)
+                sk = sorted(((v.get("konsey") or 0, s) for s, v in (k.son_skorlar or {}).items()), reverse=True)
+                iste |= {s for _, s in sk[:25]} | {s for _, s in sk[-15:]}
+                for sym in iste - self._akis_abone:
+                    st.subscribe(sym)
+                    self._akis_abone.add(sym)
+            return st
+        except Exception as e:
+            self._akis_hata = getattr(self, "_akis_hata", 0) + 1
+            self._akis = None
+            self.log("UYARI fiyat akışı: %s (TradingView taramasıyla devam)" % e)
+            return None
+
+    def anlik_fiyat(self, sym):
+        st = getattr(self, "_akis", None)
+        if st is not None:
+            try:
+                q = st.get_quote(sym)
+                if q and q.get("last"):
+                    return float(q["last"])
+            except Exception:
+                pass
+        x = (self.fiyat or {}).get(sym)
+        return float(x["fiyat"]) if x and x.get("fiyat") else None
+
     def anlik_kontrol(self):
         """Dakikada bir anlık fiyat: bekleyen emirleri hemen o fiyattan gerçekleştir, stopa değen
         pozisyonu 5 dk barını beklemeden kapat. Fiyat zamanı = şimdi - 15 dk (kaynağın gecikmesi)."""
@@ -491,18 +539,17 @@ class Bulut:
         if k is None or tr.weekday() >= 5 or not (10 * 60 + 15 <= dk <= 18 * 60 + 10):
             return
         self.fiyat_guncelle()
-        F = self.fiyat or {}
+        self.akis()
         p = k.portfoyler["konsey"]
-        T = time.time() - 900
+        T = time.time() - (0 if os.environ.get("TV_SESSION") else 900)
         if T <= (k.son_T or 0):
             return
         oldu = []
         for sym in list(p.bekleyen):
-            x = F.get(sym)
+            f = self.anlik_fiyat(sym)
             e = p.bekleyen.get(sym)
-            if not x or not e or not x.get("fiyat"):
+            if not f or not e:
                 continue
-            f = float(x["fiyat"])
             if e["yon"] == "AL" and sym not in p.poz:
                 p.bekleyen.pop(sym)
                 p._al_gerceklestir(sym, e, f, T, e.get("atr"))
@@ -516,10 +563,9 @@ class Bulut:
                 p._sat_gerceklestir(sym, f, T, e["sebep"])
                 oldu.append("%s kapatıldı %.2f" % (sym, f))
         for sym, ps in list(p.poz.items()):
-            x = F.get(sym)
-            if not x or not x.get("fiyat") or ps.get("savunma") or sym in p.bekleyen:
+            f = self.anlik_fiyat(sym)
+            if not f or ps.get("savunma") or sym in p.bekleyen:
                 continue
-            f = float(x["fiyat"])
             p.son_fiyat[sym] = f
             vur = (f >= ps["stop"]) if ps.get("kisa") else (f <= ps["stop"])
             if vur:
