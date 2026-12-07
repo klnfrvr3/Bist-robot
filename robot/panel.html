@@ -48,6 +48,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{border:0;background:transparent;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--ink-2);font-weight:500}
 .seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+select.segSec{min-width:130px;font-weight:500;cursor:pointer}
 .spacer{flex:1}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:12.5px;color:var(--ink-2);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
@@ -1204,6 +1205,16 @@ async function yenile(){
 
 function modAyarla(m){ MOD=m; localStorage.setItem('mod',m); $$('#modSec button').forEach(b=>b.classList.toggle('on',b.dataset.mod===m)); SON_SURUM=-1; }
 $$('#modSec button').forEach(b=>b.onclick=()=>{ modAyarla(b.dataset.mod); yenile(); });
+// Zaman/sıralama seçimleri: yana kaydırılan düğme şeridi yerine tıklayınca açılan seçim kutusu.
+function segSecim(id){
+  const seg=document.getElementById(id); if(!seg) return;
+  let sel=document.getElementById(id+'_sec');
+  if(!sel){ sel=document.createElement('select'); sel.id=id+'_sec'; sel.className='segSec'; seg.style.display='none'; seg.parentNode.insertBefore(sel,seg);
+    sel.onchange=()=>{ const b=[...seg.querySelectorAll('button')][sel.selectedIndex]; if(b) b.click(); setTimeout(()=>segSecim(id),0); }; }
+  const B=[...seg.querySelectorAll('button')];
+  sel.innerHTML=B.map(b=>`<option${b.disabled?' disabled':''}>${b.textContent}</option>`).join('');
+  const i=B.findIndex(b=>b.classList.contains('on')); if(i>=0) sel.selectedIndex=i;
+}
 function menuKapat(){ $('#tabs').classList.remove('acik'); $('#perde').classList.remove('acik'); }
 function sekme(ad){ const b=$$('#tabs button').find(x=>x.dataset.p===ad); if(b) b.click(); }
 $$('#tabs button').forEach(b=>b.onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p)); menuKapat(); window.scrollTo(0,0); hepsiniCiz(); if(b.dataset.p==='fiyat') fiyatYukle(true); if(b.dataset.p==='grafik') grafikAc(); });
@@ -1254,7 +1265,7 @@ async function grafikCiz(){
     timeScale:{borderColor:line,timeVisible:!['1d','1w','1M','1y','tum'].includes(GRAFIK_TF)},localization:{locale:'tr-TR',timeFormatter:t=>new Date(t*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}});
   const seri=ch.addCandlestickSeries({upColor:pos,downColor:neg,borderUpColor:pos,borderDownColor:neg,wickUpColor:pos,wickDownColor:neg});
   const g=(d.tf&&(d.tf[GRAFIK_TF]||d.tf['1d']))||{bar:d[GRAFIK_TF]||d['1d']||[],destek:d.destek,direnc:d.direnc};
-  $$('#grafikTf button').forEach(b=>{ if(!UZUN_TF.includes(b.dataset.tf)&&!uz) b.disabled=!!(d.tf&&!d.tf[b.dataset.tf]); });
+  $$('#grafikTf button').forEach(b=>{ if(!UZUN_TF.includes(b.dataset.tf)&&!uz) b.disabled=!!(d.tf&&!d.tf[b.dataset.tf]); }); segSecim('grafikTf');
   const bar=(g.bar||[]).map(b=>({time:b[0],open:b[1],high:b[2],low:b[3],close:b[4]}));
   seri.setData(bar);
   (g.destek||[]).forEach(x=>seri.createPriceLine({price:x.fiyat,color:pos,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`Destek (${x.guc})`}));
@@ -1295,6 +1306,7 @@ if(STATIK){
   $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
 }
 $('#gBtn').onclick=girisYap; $('#gSifre').addEventListener('keydown',e=>{ if(e.key==='Enter') girisYap(); });
+['aralikSec','kzTur','grafikTf','puanSira'].forEach(segSecim);
 if(STATIK){ akis(); setInterval(akis, 10000); }
 modAyarla(MOD); oturumCiz(); if(bekleyenVar()) izle(()=>$('#kulMesaj')||$('#sifirlaMesaj'), ()=>yenile()); yenile(); setInterval(yenile, STATIK? 60000 : 5000);
 </script>
