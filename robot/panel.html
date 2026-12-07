@@ -594,9 +594,20 @@ function kpiCiz(o){
   add('İsabet · işlem', (o.isabet==null?'—':'%'+N2.format(o.isabet)), `${o.kapanan||0} kapanan · ${o.acik_poz} açık${o.zarar_freni?' · <span class="neg">zarar freni</span>':''}`);
   add('Ödenen komisyon', tl(o.komisyon), `Maks. düşüş %${N2.format(Math.abs(o.max_dusus||0))}`);
   $('#kpis').innerHTML=k.join('');
-  $('#kpisPoz').innerHTML=k.slice(0,4).join('');
+  anaKpi();
 }
 
+// Ana sayfa: yalnız toplam varlık ve BIST100 endeksi
+let ENDEKS=null;
+async function endeksYukle(){ if(ENDEKS) return; try{ const f=await api('/api/fiyatlar'); if(f&&f.endeks&&!ENDEKS) { ENDEKS=f.endeks; anaKpi(); } }catch(e){} }
+function anaKpi(){
+  const o=PANEL&&PANEL.ozet; if(!o) return;
+  const e=(typeof AKIS!=='undefined'&&AKIS&&AKIS.endeks)||ENDEKS||(FIYAT&&FIYAT.endeks);
+  if(!e) endeksYukle();
+  const kart=(l,v,d)=>`<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="d">${d||'&nbsp;'}</div></div>`;
+  const ed=e&&e.degisim!=null? `<span class="${e.degisim>=0?'pos':'neg'}">${e.degisim>=0?'+':''}%${N2.format(e.degisim)}</span> bugün` : '';
+  $('#kpisPoz').innerHTML = kart('Toplam varlık', TL.format(o.ozkaynak)+' ₺', '') + kart('BIST100 endeksi', e&&e.fiyat!=null? N2.format(e.fiyat) : '—', ed);
+}
 // Puan: konsey skorunun gücü (0-100) ve yönü. Yeşil = al yönlü, kırmızı = sat yönlü.
 function puanHucre(sk){
   if(sk==null||isNaN(sk)) return '<span class="puan not">—</span>';
@@ -712,6 +723,7 @@ async function akis(){
 }
 function akisUygula(){
   if(!AKIS) return;
+  try{ anaKpi(); }catch(e){}
   const m=AKIS.m;
   if(FIYAT){
     const g=r=>{ const x=m.get(r.kod); if(!x) return; r.fiyat=x.close; r.degisim=x.change==null?null:Math.round(x.change*100)/100; r.dusuk=x.low; r.yuksek=x.high; r.hacim_tl=x['Value.Traded']; r.zaman=AKIS.saat.toLocaleTimeString('tr-TR'); };
@@ -789,7 +801,7 @@ function savunmaMetni(){
 function puanMetni(){ return `<b>Puan nasıl okunur:</b> Her hisse 100 üzerinden puanlanır. <span class="puan al">AL</span> yeşil puan, robotun 5 motor ve 4 zaman diliminden gelen oylarının <b>alım yönünde</b> ne kadar güçlü olduğunu; <span class="puan sat">SAT</span> kırmızı puan <b>satış / açığa satış yönünde</b> ne kadar güçlü olduğunu gösterir. 100, bütün oyların aynı yönde ve en güçlü olduğu anlamına gelir — fiyatın %100 yükseleceği ya da düşeceği anlamına <b>gelmez</b>. Beklenen fiyat hareketi için pozisyonlardaki <b>Hedef</b> ve <b>Hedefte K/Z</b> sütunlarına bakın. Robot alım için puanın en az ${Math.round(((AYAR||{}).giris_esigi||0.3)*100)} olmasını ister.`; }
 function pozisyonCiz(){
   const P=PANEL.pozisyonlar;
-  $('#pozAlt').textContent=P.length? `${P.length} pozisyon · toplam K/Z ${TL.format(P.reduce((a,x)=>a+(x.kz||0),0))} ₺` : '';
+  $('#pozAlt').textContent=P.length? `${P.length} pozisyon` : '';
   $('#cPoz').textContent=P.length||'';
   const OT=PANEL.ort_tutma;
   const sureMetni=OT&&OT.adet>=5? `Robotun kapanan ${OT.adet} işleminde ortalama tutma süresi ${OT.saat<24?N1.format(OT.saat)+' saat':N1.format(OT.saat/9)+' seans günü'}${OT.kazanan_yuzde!=null?`, kazananların ortalama kârı %${N2.format(OT.kazanan_yuzde)}`:''}.` : '';
