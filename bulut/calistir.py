@@ -398,8 +398,32 @@ class Bulut:
                 self._yaz(os.path.join("grafik", sym + ".json"), g)
                 n += 1
         self.log("Grafik: %d ek hisse yazıldı." % n)
+        self.uzun_guncelle()
         self.grafik_yaz()
         self.yayinla(zorla=True)
+
+    def uzun_guncelle(self):
+        """Haftalık / aylık / yıllık / tüm zamanlar mumları ve puanları (YİP dışı tüm hisseler, günde bir)."""
+        from robot.uzun import uzun_veri
+        from concurrent.futures import ThreadPoolExecutor
+        semboller = sorted(set((self.evren or {}).get("izinli") or []) | set(s for s in self.k.veri if s != "XU100"))
+        aktif = set(self.ayar.get("aktif_motorlar") or [])
+        agirlik = dict(self.k.agirlik)
+        os.makedirs(os.path.join(self.veri_dir, "grafik", "uzun"), exist_ok=True)
+        puanlar = {}
+
+        def is_(sym):
+            try:
+                return sym, uzun_veri(sym, agirlik, aktif)
+            except Exception:
+                return sym, (None, None)
+        with ThreadPoolExecutor(6) as ex:
+            for sym, (g, p) in ex.map(is_, semboller):
+                if g:
+                    self._yaz(os.path.join("grafik", "uzun", sym + ".json"), g)
+                    puanlar[sym] = p
+        self._yaz("uzun_puan.json", {"tarih": simdi_tr().strftime("%d.%m.%Y %H:%M"), "puan": puanlar})
+        self.log("Uzun vadeli görünüm: %d hisse (haftalık, aylık, yıllık, tüm zamanlar)." % len(puanlar))
 
     def _git_gonder(self, mesaj):
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
