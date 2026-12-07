@@ -199,6 +199,27 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
     return "BEKLE"
 
 
+def _gerekceli(k, p):
+    """Pozisyon listesi; gerekçesi kaydedilmemiş (eski) pozisyonlarda giriş anındaki puanlar yeniden hesaplanır."""
+    L = p.pozisyon_listesi()
+    for x in L:
+        if x.get("gerekce") or x.get("savunma"):
+            continue
+        ps = p.poz.get(x["sembol"])
+        sebep = next((t["sebep"] for t in reversed(p.islemler) if t["sembol"] == x["sembol"] and t["yon"] in ("AL", "AÇIĞA SAT")), "")
+        tur = ("gunun_kisa" if x.get("kisa") else "gunun") if sebep.startswith("Günün") else ("kisa" if x.get("kisa") else "sinyal")
+        try:
+            T0 = ps["T"]
+            sk = k._skor(x["sembol"], T0, ps["giris"]) if x["sembol"] in k.veri else None
+            if sk:
+                g = k.gerekce(sk, tur, T0)
+                g["yeniden"] = True
+                x["gerekce"] = g
+        except Exception:
+            pass
+    return L
+
+
 def _ort_tutma(p):
     """Kapanan işlemlerin ortalama tutma süresi (saat) ve kazananların ortalama kârı (%)."""
     k = [t for t in p.islemler if "kz" in t and t.get("sure_saat") is not None]
@@ -284,11 +305,12 @@ def panel_verisi(k, ayar, mod, durum=None):
                          "acik": len(gp.poz) if gp is not None else 0})
 
     bekleyen = [{"sembol": s, "yon": e["yon"], "adet": e["adet"], "sebep": e["sebep"],
-                 "zaman": yerel(e["T"]).strftime("%d.%m %H:%M")} for s, e in p.bekleyen.items()]
+                 "zaman": yerel(e["T"]).strftime("%d.%m %H:%M"), "skor": e.get("skor"), "gerekce": e.get("gerekce")}
+                for s, e in p.bekleyen.items()]
 
     ozet["endeks_ok"] = getattr(k, "son_endeks_ok", True)
     return {"mod": mod, "ozet": ozet, "gunler": gunler, "haftalar": t["haftalar"], "aylar": t["aylar"],
-            "yillar": t["yillar"], "pozisyonlar": p.pozisyon_listesi(), "bekleyen": bekleyen,
+            "yillar": t["yillar"], "pozisyonlar": _gerekceli(k, p), "bekleyen": bekleyen,
         "iptaller": [dict(x, zaman=yerel(x["T"]).strftime("%d.%m.%Y %H:%M"), emir_zaman=yerel(x["emir_T"]).strftime("%d.%m.%Y %H:%M"))
                      for x in reversed(getattr(p, "iptaller", [])[-30:])], "ort_tutma": _ort_tutma(p),
             "islemler": islemler, "sinyaller": sinyaller, "motorlar": motorlar, "egri": egri,

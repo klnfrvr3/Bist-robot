@@ -238,6 +238,9 @@ class Portfoy:
         self.poz[sym] = {"adet": adet, "giris": p, "maliyet": maliyet, "T": T, "stop": stop,
                          "ilk_stop": stop, "en_yuksek": p, "atr_giris": atr0, "skor": e.get("skor"),
                          "gi": self.gun_sira}
+        if e.get("gerekce"):
+            self.poz[sym]["gerekce"] = e["gerekce"]
+            self.poz[sym]["emir_T"] = e["T"]
         if e.get("savunma"):
             self.poz[sym]["savunma"] = True       # altın / faiz fonu: stop yok, kararını savunma kuralı verir
         g = self._kayit(T)
@@ -269,6 +272,9 @@ class Portfoy:
         self.poz[sym] = {"adet": adet, "giris": p, "maliyet": adet * p + k, "T": T, "stop": stop,
                          "ilk_stop": stop, "en_yuksek": p, "en_dusuk": p, "atr_giris": atr0,
                          "skor": e.get("skor"), "gi": self.gun_sira, "kisa": True}
+        if e.get("gerekce"):
+            self.poz[sym]["gerekce"] = e["gerekce"]
+            self.poz[sym]["emir_T"] = e["T"]
         g = self._kayit(T)
         g["islem"] += 1
         g["sat"] += 1
@@ -458,5 +464,6 @@ class Portfoy:
             out.append(dict(beklenti, **{"sembol": s, "adet": ps["adet"], "giris": _r(ps["giris"], 4), "fiyat": _r(f, 4),
                         "deger": _r(deger), "kz": _r(kz), "kz_yuzde": _r(kz / ps["maliyet"] * 100, 2),
                         "stop": _r(ps["stop"], 4), "giris_zamani": yerel(ps["T"]).strftime("%d.%m.%Y %H:%M"),
-                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma")), "kisa": bool(ps.get("kisa"))}))
+                        "skor": ps.get("skor"), "savunma": bool(ps.get("savunma")), "kisa": bool(ps.get("kisa")),
+                        "gerekce": ps.get("gerekce"), "emir_T": ps.get("emir_T")}))
         return out

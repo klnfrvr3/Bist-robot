@@ -604,7 +604,8 @@ class Konsey:
                 atr = sk["atrs"][p.atr_tf]
                 adet = p.boyut(sk["fiyat"], atr, sym)
                 if adet > 0:
-                    p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr)
+                    if p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr) and ad == "konsey":
+                        p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "sinyal", T)
 
         if gercek and a.get("aciga_satis") and (ayi or a.get("kisa_genis")):
             self._kisa_gir(T, skorlar, giris)
@@ -637,6 +638,16 @@ class Konsey:
 
         for sym, sk in skorlar.items():
             self.son_skorlar[sym] = sk
+
+    def gerekce(self, sk, tur, T):
+        """Emrin nedeni: hangi zaman dilimlerinin puanı ve ağırlığı, hangi yöntemler, piyasa durumu."""
+        r = lambda x: None if x is None or x != x else round(float(x), 3)
+        return {"tur": tur, "toplam": r(sk.get("konsey")),
+                "tf": {t: r(v) for t, v in (sk.get("tf") or {}).items()},
+                "agirlik": {t: round(float(w) * 100) for t, w in self.tf_agirlik.items() if w > 0},
+                "motor": {m: r(v) for m, v in (sk.get("motor") or {}).items() if m in self._aktif()},
+                "taban": self.taban, "endeks_ok": bool(getattr(self, "son_endeks_ok", True)),
+                "ayi": self._endeks_gunluk_ust(T) is False}
 
     def _emir_gozden_gecir(self, T, skorlar, cikis, endeks_ok, kacma=0.02):
         """Henüz gerçekleşmemiş alım / açığa satış emirlerini yeniden değerlendir; koşul bozulduysa iptal et."""
@@ -703,6 +714,7 @@ class Konsey:
             atr = sk["atrs"][p.atr_tf]
             adet = p.boyut(sk["fiyat"], atr, sym)
             if adet > 0 and p.emir(sym, "AC", adet, "Açığa satış (skor %.2f)" % s, T, s, sk["fiyat"], atr):
+                p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "kisa", T)
                 p.bekleyen[sym]["yukari_adim"] = True
 
     def _gunluk_islem(self, T, skorlar, evren):
@@ -746,9 +758,11 @@ class Konsey:
         if adet <= 0:
             return
         if yukari:
-            p.emir(sym, "AL", adet, "Günün işlemi (skor %.2f)" % sk["konsey"], T, sk["konsey"], sk["fiyat"], atr)
+            if p.emir(sym, "AL", adet, "Günün işlemi (skor %.2f)" % sk["konsey"], T, sk["konsey"], sk["fiyat"], atr):
+                p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "gunun", T)
         elif a.get("aciga_satis") and self.kisa_serbest(T):
             if p.emir(sym, "AC", adet, "Günün işlemi: açığa satış (skor %.2f)" % sk["konsey"], T, sk["konsey"], sk["fiyat"], atr):
+                p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "gunun_kisa", T)
                 p.bekleyen[sym]["yukari_adim"] = True
 
     def _trend_yukari(self, sym, T, bant=0.0):

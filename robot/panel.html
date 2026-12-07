@@ -615,6 +615,29 @@ function puanHucre(sk){
   const etiket=yon==='al'?'AL':yon==='sat'?'SAT':'NÖTR';
   return `<span class="puan ${yon}" title="${etiket} yönlü sinyal gücü: ${p}/100">${etiket} ${p}<i><b style="width:${p}%"></b></i></span>`;
 }
+const MOTOR_KISA={trend:'Trend (EMA 20/50 + ADX)',supertrend:'Supertrend',kirilim:'Kırılım (Donchian)',momentum:'Momentum (MACD + ROC)',donus:'Ortalamaya dönüş (RSI-2)'};
+function gerekceMetni(g, yon, sym){
+  if(!g) return '<span class="mut">—</span>';
+  const ad={'5m':'5 dk','15m':'15 dk','1h':'1 saat','2h':'2 saat','4h':'4 saat','1d':'günlük'};
+  const kisa = yon==='AC'||g.tur==='kisa'||g.tur==='gunun_kisa';
+  const p=v=>v==null?'—':`${v>0?'AL':v<0?'SAT':'NÖTR'} ${Math.round(Math.abs(v)*100)}`;
+  const W=g.agirlik||{};
+  const oy=Object.keys(W).sort((a,b)=>({'15m':1,'1h':2,'2h':3,'4h':4}[a]||9)-({'15m':1,'1h':2,'2h':3,'4h':4}[b]||9));
+  // en çok katkı veren zaman dilimi: ağırlık × puan (yön doğru tarafta)
+  let en=null, enK=0;
+  for(const t of oy){ const v=(g.tf||{})[t]; if(v==null) continue; const k=(W[t]||0)*(kisa?-v:v); if(k>enK){ enK=k; en=t; } }
+  const M=Object.entries(g.motor||{}).filter(([,v])=>v!=null).sort((a,b)=>kisa? a[1]-b[1] : b[1]-a[1]);
+  const amac = g.tur==='gunun' ? 'Günde en az 3 işlem kuralıyla, o an AL puanı en yüksek hisse olduğu için aldım.'
+    : g.tur==='gunun_kisa' ? 'Günde en az 3 işlem kuralıyla, BIST100 1 saatlikte düşüşteyken SAT puanı en yüksek BIST 50 hissesi olduğu için açığa sattım.'
+    : g.tur==='kisa' ? 'BIST100 düşüş trendindeyken bu hissenin satış sinyali güçlü olduğu için açığa sattım (düştükçe kazanır).'
+    : 'Alım sinyali giriş eşiğini geçtiği ve hissenin 4 saatlik trendi yukarı olduğu için aldım.';
+  const tfMetin = oy.map(t=>`${ad[t]} <b>${p((g.tf||{})[t])}</b> <span class="mut">(%${N0.format(W[t])})</span>`).join(' · ');
+  const piyasa = g.ayi ? 'BIST100 günlük ortalamasının altında (düşüş piyasası)' : 'BIST100 günlük ortalamasının üstünde';
+  return `<b>${kisa?'Açığa satış':'Alım'}:</b> ${amac} Toplam puan <b>${p(g.toplam)}</b>.<br>`+
+    `<b>Baktığım grafikler:</b> ${tfMetin}${en?` — en etkili <b>${ad[en]}</b> grafiği`:''}.<br>`+
+    `<b>En güçlü yöntem:</b> ${M.length? `${MOTOR_KISA[M[0][0]]||M[0][0]} (${p(M[0][1])})` : '—'}. ${piyasa}.<br>`+
+    `<span class="mut">Emir ${ad[g.taban]||g.taban} mumunda verildi, anlık fiyattan doldu.${g.yeniden?' Puanlar giriş anı verisinden yeniden hesaplandı.':''}</span>`;
+}
 function skorBul(sym){ const x=(PANEL.sinyaller||[]).find(s=>s.sembol===sym); return x?x.konsey:null; }
 
 function egriCiz(){
@@ -805,7 +828,7 @@ function pozisyonCiz(){
   $('#cPoz').textContent=P.length||'';
   const OT=PANEL.ort_tutma;
   const sureMetni=OT&&OT.adet>=5? `Robotun kapanan ${OT.adet} işleminde ortalama tutma süresi ${OT.saat<24?N1.format(OT.saat)+' saat':N1.format(OT.saat/9)+' seans günü'}${OT.kazanan_yuzde!=null?`, kazananların ortalama kârı %${N2.format(OT.kazanan_yuzde)}`:''}.` : '';
-  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Puan (şimdi)</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th>Stopta K/Z</th><th>Hedef</th><th>Hedefte K/Z</th><th class="l">En geç kapanış</th><th class="l">Giriş</th><th>Giriş skoru</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${svEtiket(x)}</td><td class="l">${puanHucre(skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td>${x.stop_kz==null?'—':kzSpan(x.stop_kz)}</td><td class="num">${x.hedef==null?'—':N2.format(x.hedef)}</td><td>${x.hedef_kz==null?'—':kzSpan(x.hedef_kz)+' '+yuzde(x.hedef_yuzde)}</td><td class="l num">${x.en_gec||'—'}</td><td class="l num">${x.giris_zamani}</td><td class="num">${x.skor==null?'—':N2.format(x.skor)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
+  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Puan (şimdi)</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th>Stopta K/Z</th><th>Hedef</th><th>Hedefte K/Z</th><th class="l">En geç kapanış</th><th class="l">Giriş</th><th class="l" style="min-width:460px">Neden açıldı</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${svEtiket(x)}</td><td class="l">${puanHucre(skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td>${x.stop_kz==null?'—':kzSpan(x.stop_kz)}</td><td class="num">${x.hedef==null?'—':N2.format(x.hedef)}</td><td>${x.hedef_kz==null?'—':kzSpan(x.hedef_kz)+' '+yuzde(x.hedef_yuzde)}</td><td class="l num">${x.en_gec||'—'}</td><td class="l num">${x.giris_zamani}</td><td class="l" style="white-space:normal;min-width:460px;font-size:12.5px;line-height:1.45">${gerekceMetni(x.gerekce, x.kisa?'AC':'AL', x.sembol)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
   const B=PANEL.bekleyen;
   const acik=new Map((PANEL.pozisyonlar||[]).map(x=>[x.sembol,x]));
   const G=(PANEL.islemler||[]).filter(x=>acik.has(x.sembol)&&(x.yon==='AL'||x.yon==='AÇIĞA SAT')&&Math.abs(x.fiyat-acik.get(x.sembol).giris)<1e-3*Math.max(1,x.fiyat));
@@ -813,7 +836,7 @@ function pozisyonCiz(){
   const IP=(PANEL.iptaller||[]).filter(x=>Date.now()/1000-x.T<7*86400);
   $('#iptalKart').classList.toggle('hidden',!IP.length);
   $('#iptalTablo').innerHTML=IP.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th class="l">Emir</th><th class="l">İptal</th><th class="l">Neden</th></tr></thead><tbody>${IP.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.emir_zaman}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.neden)}</td></tr>`).join('')}</tbody></table>`:'';
-  $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th class="l">Puan</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="l">${puanHucre(x.skor!=null?x.skor:skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
+  $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th class="l">Puan</th><th>Adet</th><th class="l">Verildi</th><th class="l" style="min-width:460px">Neden</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="l">${puanHucre(x.skor!=null?x.skor:skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l" style="white-space:normal;min-width:460px;font-size:12.5px;line-height:1.45">${x.gerekce?gerekceMetni(x.gerekce,x.yon,x.sembol):esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
 }
 
 function islemlerCiz(){
