@@ -46,7 +46,8 @@ def main():
                      ("engel", {"savunma": True, "aciga_satis": False, "savunma_altin": "GLDTR", "savunma_kosul": "engel"}),
                      ("kisa", {"aciga_satis": True, "kisa_evren": 8, "giris_esigi": 0.2}),
                      ("kisa_kapali", {"aciga_satis": False, "kisa_evren": 8, "giris_esigi": 0.2})):
-        ayar = A.dogrula(dict(fark, hisseler=SEMBOLLER, evren="liste", simulasyon_gun=365))
+        ayar = A.dogrula(dict(dict(max_pozisyon_yuzde=20.0, max_acik_pozisyon=5, gunluk_min_islem=0), **fark,
+                              hisseler=SEMBOLLER, evren="liste", simulasyon_gun=365))
         k = Konsey(ayar)
         if ad.startswith("kisa"):
             k.KISA_YASAK = []          # sentetik verinin düşüş dönemi yasak aylarına denk geliyor

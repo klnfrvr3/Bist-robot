@@ -356,6 +356,7 @@ main{min-width:0}
       <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Açık pozisyonlar</h3><span class="sub" id="pozAlt"></span></div><div class="bd"><div class="tw" id="pozTablo"></div></div></div>
       <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Gerçekleşen emirler</h3><span class="sub">pozisyonu açık olanlar</span></div><div class="bd"><div class="tw" id="gerTablo"></div></div></div>
       <div class="card"><div class="hd"><h3>Bekleyen emirler</h3></div><div class="bd"><div class="tw" id="bekTablo"></div></div></div>
+      <div class="card hidden" id="iptalKart" style="margin-top:14px"><div class="hd"><h3>İptal edilen emirler</h3><span class="sub">son 7 gün</span></div><div class="bd"><div class="tw" id="iptalTablo"></div></div></div>
     </div>
 
     <div class="pane" id="p-grafik">
@@ -797,6 +798,9 @@ function pozisyonCiz(){
   const acik=new Map((PANEL.pozisyonlar||[]).map(x=>[x.sembol,x]));
   const G=(PANEL.islemler||[]).filter(x=>acik.has(x.sembol)&&(x.yon==='AL'||x.yon==='AÇIĞA SAT')&&Math.abs(x.fiyat-acik.get(x.sembol).giris)<1e-3*Math.max(1,x.fiyat));
   $('#gerTablo').innerHTML = G.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th>Fiyat</th><th>Tutar ₺</th><th>Komisyon ₺</th><th class="l">Gerçekleşti</th><th class="l">Sebep</th></tr></thead><tbody>${G.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.tutar)}</td><td class="num">${TL.format(x.komisyon)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyonu olan gerçekleşmiş emir yok</td></tr></tbody></table>';
+  const IP=(PANEL.iptaller||[]).filter(x=>Date.now()/1000-x.T<7*86400);
+  $('#iptalKart').classList.toggle('hidden',!IP.length);
+  $('#iptalTablo').innerHTML=IP.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th class="l">Emir</th><th class="l">İptal</th><th class="l">Neden</th></tr></thead><tbody>${IP.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.emir_zaman}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.neden)}</td></tr>`).join('')}</tbody></table>`:'';
   $('#bekTablo').innerHTML = B.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Yön</th><th class="l">Puan</th><th>Adet</th><th class="l">Verildi</th><th class="l">Sebep</th></tr></thead><tbody>${B.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="l">${puanHucre(x.skor!=null?x.skor:skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="l num">${x.zaman}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Bekleyen emir yok</td></tr></tbody></table>';
 }
 

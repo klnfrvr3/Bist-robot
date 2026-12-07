@@ -647,6 +647,13 @@ class Bulut:
             e = p.bekleyen.get(sym)
             if not f or not e:
                 continue
+            f0 = e.get("fiyat")
+            if f0 and e["yon"] in ("AL", "AC") and not e.get("savunma"):
+                kac = (f / f0 - 1) if e["yon"] == "AL" else (1 - f / f0)
+                if kac > 0.02:
+                    p.iptal(sym, T, "fiyat emirden %%%.1f %s kaçtı" % (kac * 100, "yukarı" if e["yon"] == "AL" else "aşağı"))
+                    oldu.append("%s emri iptal" % sym)
+                    continue
             if e["yon"] == "AL" and sym not in p.poz:
                 p.bekleyen.pop(sym)
                 p._al_gerceklestir(sym, e, f, T, e.get("atr"))

@@ -545,6 +545,8 @@ class Konsey:
         durgun_gun = int(a.get("durgun_gun", 0) or 0)
         durgun_r = float(a.get("durgun_r", 0.5))
         evren = self._evren_set if dn > 0 else None
+        if gercek:
+            self._emir_gozden_gecir(T, skorlar, cikis, endeks_ok)
         for ad, p in aktif_p:
             if ad == "konsey":
                 def S(sk):
@@ -635,6 +637,32 @@ class Konsey:
 
         for sym, sk in skorlar.items():
             self.son_skorlar[sym] = sk
+
+    def _emir_gozden_gecir(self, T, skorlar, cikis, endeks_ok, kacma=0.02):
+        """Henüz gerçekleşmemiş alım / açığa satış emirlerini yeniden değerlendir; koşul bozulduysa iptal et."""
+        p = self.portfoyler["konsey"]
+        for sym, e in list(p.bekleyen.items()):
+            if e.get("savunma") or e["yon"] not in ("AL", "AC"):
+                continue
+            sk = skorlar.get(sym)
+            if not sk:
+                continue
+            sc, f, f0 = sk["konsey"], sk["fiyat"], e.get("fiyat")
+            neden = None
+            if e["yon"] == "AL":
+                if sc is None or sc < cikis:
+                    neden = "puan düştü (AL %d)" % round(max(0, sc or 0) * 100) if sc is not None and sc >= 0 else "sinyal SAT'a döndü"
+                elif f0 and f > f0 * (1 + kacma):
+                    neden = "fiyat emirden %%%.1f yukarı kaçtı" % ((f / f0 - 1) * 100)
+                elif not endeks_ok and not e["sebep"].startswith("Günün"):
+                    neden = "BIST100 süzgeci alımı kapattı"
+            else:
+                if sc is None or sc > -cikis:
+                    neden = "satış sinyali zayıfladı" if sc is None or sc <= 0 else "sinyal AL'a döndü"
+                elif f0 and f < f0 * (1 - kacma):
+                    neden = "fiyat emirden %%%.1f aşağı kaçtı" % ((1 - f / f0) * 100)
+            if neden:
+                p.iptal(sym, T, neden)
 
     def _kisa_gir(self, T, skorlar, giris):
         """Düşüş piyasasında BIST 50 (en likit 50) hisselerinde açığa satış: konsey skoru -giriş eşiğinin altında,

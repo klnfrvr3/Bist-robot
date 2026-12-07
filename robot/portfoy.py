@@ -20,6 +20,7 @@ class Portfoy:
         self.nakit = self.sermaye
         self.poz = {}            # sym -> pozisyon sözlüğü
         self.bekleyen = {}       # sym -> emir sözlüğü (bir sonraki barın açılışında gerçekleşir)
+        self.iptaller = []       # robotun uygun görmeyip iptal ettiği emirler
         self.islemler = []       # gerçekleşen emirler
         self.gunler = {}         # "YYYY-AA-GG" -> günlük kayıt
         self.gun = None
@@ -194,12 +195,22 @@ class Portfoy:
     def emir(self, sym, yon, adet, sebep, T, skor=None, fiyat=None, atr=None, savunma=False):
         if adet <= 0 or sym in self.bekleyen:
             return False
-        e = {"yon": yon, "adet": int(adet), "sebep": sebep, "T": T, "skor": skor, "atr": atr}
+        e = {"yon": yon, "adet": int(adet), "sebep": sebep, "T": T, "skor": skor, "atr": atr, "fiyat": fiyat}
         if savunma:
             e["savunma"] = True
         if yon in ("AL", "AC") and fiyat:
             e["rezerv"] = adet * fiyat * (1 + self.kom_orani() + 2 * self.kayma(sym))
         self.bekleyen[sym] = e
+        return True
+
+    def iptal(self, sym, T, neden):
+        """Bekleyen emri iptal et (gerçekleşmeden önce koşullar bozulduysa)."""
+        e = self.bekleyen.pop(sym, None)
+        if not e:
+            return False
+        self.iptaller.append({"T": T, "sembol": sym, "yon": e["yon"], "adet": e["adet"], "emir_sebep": e["sebep"],
+                              "emir_T": e["T"], "neden": neden})
+        self.iptaller = self.iptaller[-100:]
         return True
 
     def _kayit(self, T):
@@ -408,7 +419,7 @@ class Portfoy:
         return {k: getattr(self, k) for k in (
             "ad", "sermaye", "nakit", "poz", "bekleyen", "islemler", "gunler", "gun", "gun_bas",
             "donmus", "bekleme", "son_fiyat", "noktalar", "bolunme_islenen", "atr_tf", "koruma_bitis",
-            "koruma_sebep", "kilit", "gun_sira")}
+            "koruma_sebep", "kilit", "gun_sira", "iptaller")}
 
     @classmethod
     def from_dict(cls, d, ayar):

@@ -288,7 +288,9 @@ def panel_verisi(k, ayar, mod, durum=None):
 
     ozet["endeks_ok"] = getattr(k, "son_endeks_ok", True)
     return {"mod": mod, "ozet": ozet, "gunler": gunler, "haftalar": t["haftalar"], "aylar": t["aylar"],
-            "yillar": t["yillar"], "pozisyonlar": p.pozisyon_listesi(), "bekleyen": bekleyen, "ort_tutma": _ort_tutma(p),
+            "yillar": t["yillar"], "pozisyonlar": p.pozisyon_listesi(), "bekleyen": bekleyen,
+        "iptaller": [dict(x, zaman=yerel(x["T"]).strftime("%d.%m.%Y %H:%M"), emir_zaman=yerel(x["emir_T"]).strftime("%d.%m.%Y %H:%M"))
+                     for x in reversed(getattr(p, "iptaller", [])[-30:])], "ort_tutma": _ort_tutma(p),
             "islemler": islemler, "sinyaller": sinyaller, "motorlar": motorlar, "egri": egri,
             "agirlik": {m: _r(w * 100, 1) for m, w in agirlik_n.items()},
             "zaman_dilimleri": tf_liste,
