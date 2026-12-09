@@ -2,6 +2,8 @@
 """Sanal aracı kurum: nakit, pozisyonlar, emirler, komisyon, stoplar ve günlük kayıtlar."""
 from __future__ import annotations
 
+import time
+
 import math
 from datetime import timedelta
 
@@ -459,6 +461,8 @@ class Portfoy:
         p = cls(d["ad"], ayar, d["sermaye"])
         for k, v in d.items():
             setattr(p, k, v)
+        if p.ad == "konsey" or not p.ad.startswith("tf_"):
+            p.atr_tf = ayar.get("atr_zaman_dilimi", p.atr_tf)     # ayar değişince stop ATR'si de güncellensin
         return p
 
     def pozisyon_listesi(self):
@@ -488,7 +492,9 @@ class Portfoy:
                 en_gec = t.strftime("%d.%m.%Y") + " 18:00"
             if self.ayar.get("gun_ici") and R > 0:
                 kd = int(self.ayar.get("gun_ici_kapat", 1065))
-                en_gec = yerel(ps["T"]).strftime("%d.%m.%Y") + " %02d:%02d" % (kd // 60, kd % 60)
+                en_gec = yerel(max(ps["T"], time.time())).strftime("%d.%m.%Y") + " %02d:%02d" % (kd // 60, kd % 60)
+                if self.ayar.get("gun_ici_kosul") == "kar":
+                    en_gec += " (kârdaysa)"
             beklenti = {"hedef": _r(hedef, 4) if hedef else None, "hedef_kz": _r(hedef_kz) if hedef_kz is not None else None,
                         "hedef_yuzde": _r(hedef_kz / ps["maliyet"] * 100, 2) if hedef_kz is not None else None,
                         "stop_kz": _r(stop_kz) if stop_kz is not None else None, "en_gec": en_gec}

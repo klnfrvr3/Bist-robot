@@ -48,10 +48,10 @@ VARSAYILAN = {
     "islem_basina_risk_yuzde": 2.0,    # 12. tur: riski artırmak uzun dönemde getiriyi 2-4 kat artırdı (düşüşler de derinleşti)
     "max_pozisyon_yuzde": 35.0,
     "max_acik_pozisyon": 4,
-    "atr_zaman_dilimi": "4h",          # stop ve lot hesabında kullanılan ATR
-    "stop_atr_kat": 2.0,
-    "iz_suren_atr_kat": 3.0,
-    "basabas_atr_kat": 1.5,
+    "atr_zaman_dilimi": "1h",          # stop ve lot hesabında kullanılan ATR
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
     "gunluk_zarar_limiti_yuzde": 3.0,
     "endeks_filtresi": True,
     # Piyasa süzgeci (gerçek veri testi: dört farklı başlangıçta ortalama getiri +%70 -> +%82, ortalama en
@@ -73,7 +73,7 @@ VARSAYILAN = {
     "kisa_derinlik": 0.0,              # >0: yalnız BIST100 günlük EMA50'nin bu oran kadar altındayken (0,05 = %5)
     "kisa_evren": 50,
     "kisa_genis": False,               # True: düşüşte 4s EMA50 altı YA DA 1s ST aşağı yeter (10. tur: zararlı)
-    "gunluk_min_islem": 3,             # günde en az 3 işlem: eksikse seans başından itibaren en güçlü fırsatları aç
+    "gunluk_min_islem": 0,             # >0: günde en az N işlem (14. tur: zorlamak zarar yazdırdı, kapalı)
     "gunluk_min_saat": 620,            # dakika (10:20: seansın ilk verisi gelir gelmez)
     "odunc_yillik_yuzde": 6.0,         # ödünç pay ücreti (Takasbank'ta BIST 50 için çoğunlukla yıllık %3-5)
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
@@ -90,8 +90,8 @@ VARSAYILAN = {
     # ulaşmadıysa çık, parayı daha iyi fırsata aktar
     "gun_ici": True,                   # kullanıcı isteği: gün içinde açılan her pozisyon aynı gün kapanır
     "gun_ici_son_giris": 1020,         # dakika: 17:00'den sonra yeni pozisyon açılmaz
-    "gun_ici_kapat": 1065,             # dakika: 17:45 mumunda kalan bütün pozisyonlar kapatılır
-    "gun_ici_kosul": "hepsi",          # hepsi: gün sonunda her pozisyon kapanır | kar: yalnız kârdakiler
+    "gun_ici_kapat": 1065,             # dakika: 17:45 mumunda gün sonu kapanışı
+    "gun_ici_kosul": "kar",            # kar: gün sonunda kârdakiler kapanır, zarardakiler stop/sinyalle yönetilir (14. tur)
     "kar_al_r": 0.0,                   # >0: fiyat giriş ± bu kadar R'ye (R = giriş-stop arası) ulaşınca kârı al
     "durgun_gun": 8,
     "durgun_r": 0.5,
