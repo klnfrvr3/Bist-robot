@@ -552,11 +552,14 @@ class Konsey:
         yt = datetime.fromtimestamp(T, TZ)
         dk = yt.hour * 60 + yt.minute
         giris_kapali = gun_ici and dk >= int(a.get("gun_ici_son_giris", 1020))
+        kosul = a.get("gun_ici_kosul", "hepsi")
         if gun_ici and dk >= int(a.get("gun_ici_kapat", 1065)):
             for _, p in aktif_p:
                 for sym, ps in list(p.poz.items()):
                     if ps.get("savunma"):
                         continue
+                    if kosul == "kar" and p.acik_kz(sym) <= 0:
+                        continue      # zarardaki pozisyon gün sonunda zararına satılmaz; stop / sinyal kuralları sürer
                     e = p.bekleyen.get(sym)
                     if e and e["yon"] == "SAT":
                         continue

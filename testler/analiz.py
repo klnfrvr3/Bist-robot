@@ -58,19 +58,18 @@ CANLI = dict(AYI, savunma=False, aciga_satis=True, kisa_max_pozisyon=3, kisa_gen
 C3 = dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3)
 GI = dict(C3, gun_ici=True)
 S1 = dict(GI, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75)
+GK = dict(GI, gun_ici_kosul="kar")
 SETLER = {
     "Eski_cok_gunluk": dict(C3, gun_ici=False),
-    "GI_4s": dict(GI),
-    "GI_1s": dict(S1),
-    "GI_1s_kar1": dict(S1, kar_al_r=1.0),
-    "GI_1s_kar15": dict(S1, kar_al_r=1.5),
-    "GI_1s_zorunsuz": dict(S1, gunluk_min_islem=0),
-    "GI_1s_kar1_zorunsuz": dict(S1, kar_al_r=1.0, gunluk_min_islem=0),
-    "GI_1s_kar1_1islem": dict(S1, kar_al_r=1.0, gunluk_min_islem=1),
-    "GI_1s_kar1_sikistop": dict(S1, kar_al_r=1.0, stop_atr_kat=1.0, basabas_atr_kat=0.5),
-    "GI_1s_kar1_genis": dict(S1, kar_al_r=1.0, stop_atr_kat=2.0, iz_suren_atr_kat=2.5),
-    "GI_15dk_kar1": dict(GI, atr_zaman_dilimi="15m", stop_atr_kat=2.0, iz_suren_atr_kat=2.5, basabas_atr_kat=1.0, kar_al_r=1.0),
-    "GI_1s_kar1_risk1": dict(S1, kar_al_r=1.0, islem_basina_risk_yuzde=1.0),
+    "Eski_zorunsuz": dict(C3, gun_ici=False, gunluk_min_islem=0),
+    "Eski_kar1": dict(C3, gun_ici=False, kar_al_r=1.0),
+    "Eski_kar2": dict(C3, gun_ici=False, kar_al_r=2.0),
+    "GI_4s_zorunsuz": dict(GI, gunluk_min_islem=0),
+    "GKar_4s": dict(GK),
+    "GKar_4s_zorunsuz": dict(GK, gunluk_min_islem=0),
+    "GKar_4s_1islem": dict(GK, gunluk_min_islem=1),
+    "GKar_4s_kar2": dict(GK, kar_al_r=2.0),
+    "GKar_1s_zorunsuz": dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("K", "K2", "D") for ad in ANA]

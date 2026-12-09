@@ -91,6 +91,7 @@ VARSAYILAN = {
     "gun_ici": True,                   # kullanıcı isteği: gün içinde açılan her pozisyon aynı gün kapanır
     "gun_ici_son_giris": 1020,         # dakika: 17:00'den sonra yeni pozisyon açılmaz
     "gun_ici_kapat": 1065,             # dakika: 17:45 mumunda kalan bütün pozisyonlar kapatılır
+    "gun_ici_kosul": "hepsi",          # hepsi: gün sonunda her pozisyon kapanır | kar: yalnız kârdakiler
     "kar_al_r": 0.0,                   # >0: fiyat giriş ± bu kadar R'ye (R = giriş-stop arası) ulaşınca kârı al
     "durgun_gun": 8,
     "durgun_r": 0.5,

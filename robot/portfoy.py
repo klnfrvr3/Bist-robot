@@ -347,6 +347,15 @@ class Portfoy:
             self.bekleme[sym] = tarih_str(T)
         self._koruma_satis(sym, T, kz, kz / ps["maliyet"] * 100.0 if ps["maliyet"] else 0.0, sebep)
 
+    def acik_kz(self, sym):
+        """Açık pozisyonu şimdi kapatırsak net K/Z (komisyonlar dahil, kayma hariç)."""
+        ps = self.poz[sym]
+        f = self.son_fiyat.get(sym, ps["giris"])
+        deger = ps["adet"] * f
+        if ps.get("kisa"):
+            return ps["adet"] * (ps["giris"] - f) - (ps["maliyet"] - ps["adet"] * ps["giris"]) - self.komisyon(deger)
+        return deger - self.komisyon(deger) - ps["maliyet"]
+
     def hedef_fiyat(self, ps):
         """Kâr al hedefi: giriş ± kar_al_r × R (R = giriş ile ilk stop arası). Kapalıysa None."""
         kr = float(self.ayar.get("kar_al_r", 0) or 0)
