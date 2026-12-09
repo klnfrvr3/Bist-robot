@@ -38,7 +38,7 @@ def ts(y, m, d, sa=9, dk=0):
     return datetime(y, m, d, sa, dk, tzinfo=TZ).timestamp()
 
 
-SON_T = ts(2026, 12, 4, 18, 10)   # canlı dönem dahil: 4 Aralık kapanışına kadar
+SON_T = ts(2026, 12, 8, 18, 10)   # canlı dönem dahil: 8 Aralık kapanışına kadar
 PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 11, 10),
            "U2": ts(2024, 4, 15), "U3": ts(2024, 6, 17), "U4": ts(2024, 9, 16), "K2": ts(2026, 9, 22),
            "Y": ts(2025, 7, 1), "Y2": ts(2025, 9, 1)}
@@ -56,18 +56,24 @@ SV = dict(AYI)                                    # canlı ayar: düşüşte bo�
 KS = dict(SV, aciga_satis=True)                   # + düşüşte BIST 50'de açığa satış (deneme)
 CANLI = dict(AYI, savunma=False, aciga_satis=True, kisa_max_pozisyon=3, kisa_genis=False, gunluk_min_islem=1)
 C3 = dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3)
+GI = dict(C3, gun_ici=True)
+S1 = dict(GI, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75)
 SETLER = {
-    "Canli_3islem": dict(C3),
-    "Zorunsuz": dict(C3, gunluk_min_islem=0),
-    "R2_3islem": dict(C3, islem_basina_risk_yuzde=2.0, max_pozisyon_yuzde=35.0, max_acik_pozisyon=4),
-    "R2_zorunsuz": dict(C3, gunluk_min_islem=0, islem_basina_risk_yuzde=2.0, max_pozisyon_yuzde=35.0, max_acik_pozisyon=4),
-    "R3_zorunsuz": dict(C3, gunluk_min_islem=0, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=50.0, max_acik_pozisyon=3),
+    "Eski_cok_gunluk": dict(C3, gun_ici=False),
+    "GI_4s": dict(GI),
+    "GI_1s": dict(S1),
+    "GI_1s_kar1": dict(S1, kar_al_r=1.0),
+    "GI_1s_kar15": dict(S1, kar_al_r=1.5),
+    "GI_1s_zorunsuz": dict(S1, gunluk_min_islem=0),
+    "GI_1s_kar1_zorunsuz": dict(S1, kar_al_r=1.0, gunluk_min_islem=0),
+    "GI_1s_kar1_1islem": dict(S1, kar_al_r=1.0, gunluk_min_islem=1),
+    "GI_1s_kar1_sikistop": dict(S1, kar_al_r=1.0, stop_atr_kat=1.0, basabas_atr_kat=0.5),
+    "GI_1s_kar1_genis": dict(S1, kar_al_r=1.0, stop_atr_kat=2.0, iz_suren_atr_kat=2.5),
+    "GI_15dk_kar1": dict(GI, atr_zaman_dilimi="15m", stop_atr_kat=2.0, iz_suren_atr_kat=2.5, basabas_atr_kat=1.0, kar_al_r=1.0),
+    "GI_1s_kar1_risk1": dict(S1, kar_al_r=1.0, islem_basina_risk_yuzde=1.0),
 }
 ANA = list(SETLER)
-ISLER = [(p, ad) for p in ("U", "U4", "Y", "Y2", "K", "K2", "D") for ad in ANA] + \
-    [("D", "T1dk_" + ad) for ad in ("Zorunsuz", "R2_zorunsuz")]
-SETLER["T1dk_Zorunsuz"] = dict(SETLER["Zorunsuz"], taban_tf="1m")
-SETLER["T1dk_R2_zorunsuz"] = dict(SETLER["R2_zorunsuz"], taban_tf="1m")
+ISLER = [(p, ad) for p in ("K", "K2", "D") for ad in ANA]
 
 SERILER = None
 ENDEKS = None
@@ -173,6 +179,10 @@ def calistir(is_):
             s = x["sebep"].split(" (")[0]
             sebep[s] = sebep.get(s, 0) + 1
     out["sebep"] = sebep
+    gg = [g for k2, g in p.gunler.items() if ts(*map(int, k2.split("-")), 9) >= bas and g["islem"] > 0]
+    out["gunler"] = {"islemli": len(gg), "kazanc": sum(1 for g in gg if g["son"] > g["bas"] + 0.01),
+                     "zarar": sum(1 for g in gg if g["son"] < g["bas"] - 0.01),
+                     "en_kotu": round(min([(g["son"] / g["bas"] - 1) * 100 for g in gg] or [0]), 2)}
     out["ayi"] = _ayi_getiri(p, bas)
     sv = [x for x in p.islemler if x.get("savunma")]
     out["savunma"] = {"islem": len(sv), "kz": round(sum(x.get("kz", 0) for x in sv if x["yon"] == "SAT")),
@@ -235,7 +245,7 @@ def main():
     # 1 dk veri: son ~30 gün, yalnız D penceresinde evrene girebilecek hisseler
     bir_dk = sorted(_evren_birlesimi({s: tum[s] for s in birlesim}, PENCERE["D"], SON_T, N))
     t1 = time.time()
-    if any(p == "D" for p, _ in ISLER):
+    if any(SETLER[a].get("taban_tf") == "1m" for _, a in ISLER):
         vy.guncelle(bir_dk, tam=True, araliklar=("1m",))
     print("veri (1dk): %d hisse, %.0f sn" % (len(bir_dk), time.time() - t1), flush=True)
     vy.guncelle(FONLAR, tam=True)

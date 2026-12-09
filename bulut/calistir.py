@@ -672,6 +672,11 @@ class Bulut:
                 continue
             p.son_fiyat[sym] = f
             vur = (f >= ps["stop"]) if ps.get("kisa") else (f <= ps["stop"])
+            hd = p.hedef_fiyat(ps)
+            if not vur and hd is not None and ((f <= hd) if ps.get("kisa") else (f >= hd)):
+                p._sat_gerceklestir(sym, f, T, "Kâr al (hedef, anlık)")
+                oldu.append("%s kâr alındı %.2f" % (sym, f))
+                continue
             if vur:
                 iz = (ps["stop"] < ps["ilk_stop"] - 1e-9) if ps.get("kisa") else (ps["stop"] > ps["ilk_stop"] + 1e-9)
                 p._sat_gerceklestir(sym, f, T, ("İz süren stop" if iz else "Stop-loss") + " (anlık)")

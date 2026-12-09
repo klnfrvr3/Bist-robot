@@ -547,6 +547,24 @@ class Konsey:
         evren = self._evren_set if dn > 0 else None
         if gercek:
             self._emir_gozden_gecir(T, skorlar, cikis, endeks_ok)
+        # gün içi işlem: 17:45'te elde ne varsa kapat, 17:00'den sonra yeni pozisyon açma
+        gun_ici = bool(a.get("gun_ici"))
+        yt = datetime.fromtimestamp(T, TZ)
+        dk = yt.hour * 60 + yt.minute
+        giris_kapali = gun_ici and dk >= int(a.get("gun_ici_son_giris", 1020))
+        if gun_ici and dk >= int(a.get("gun_ici_kapat", 1065)):
+            for _, p in aktif_p:
+                for sym, ps in list(p.poz.items()):
+                    if ps.get("savunma"):
+                        continue
+                    e = p.bekleyen.get(sym)
+                    if e and e["yon"] == "SAT":
+                        continue
+                    if e:
+                        p.bekleyen.pop(sym)
+                    p.emir(sym, "SAT", ps["adet"], "Gün sonu kapanış" if not ps.get("kisa") else "Geri al: gün sonu kapanış", T)
+                for sym in [x for x, e in p.bekleyen.items() if e["yon"] in ("AL", "AC")]:
+                    p.bekleyen.pop(sym)
         for ad, p in aktif_p:
             if ad == "konsey":
                 def S(sk):
@@ -582,7 +600,7 @@ class Konsey:
                     risk = ps["giris"] - ps["ilk_stop"]
                     if risk > 0 and sk["fiyat"] - ps["giris"] < durgun_r * risk:
                         p.emir(sym, "SAT", ps["adet"], "Durgun pozisyon (%d gün)" % (self.gun_sira - ps["gi"]), T, s)
-            if p.zarar_freni() or not endeks_ok or p.koruma_engel(T):
+            if giris_kapali or p.zarar_freni() or not endeks_ok or p.koruma_engel(T):
                 continue
             adaylar = []
             for sym, sk in skorlar.items():
@@ -607,9 +625,9 @@ class Konsey:
                     if p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr) and ad == "konsey":
                         p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "sinyal", T)
 
-        if gercek and a.get("aciga_satis") and (ayi or a.get("kisa_genis")):
+        if gercek and not giris_kapali and a.get("aciga_satis") and (ayi or a.get("kisa_genis")):
             self._kisa_gir(T, skorlar, giris)
-        if gercek and int(a.get("gunluk_min_islem", 0) or 0) > 0:
+        if gercek and not giris_kapali and int(a.get("gunluk_min_islem", 0) or 0) > 0:
             self._gunluk_islem(T, skorlar, evren)
 
         if gercek and a.get("savunma") and self.savunma_set:

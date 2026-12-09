@@ -88,6 +88,10 @@ VARSAYILAN = {
     "koruma_dusuk_kar_yuzde": -4.0,    # bir hissede son 10 günde toplam bu kadar zarar ettiyse 5 gün o hisseye girme
     # Durgun pozisyon (Freqtrade ROI tablosu fikri): bu kadar işlem günü geçti ve kâr riskin yarısına
     # ulaşmadıysa çık, parayı daha iyi fırsata aktar
+    "gun_ici": True,                   # kullanıcı isteği: gün içinde açılan her pozisyon aynı gün kapanır
+    "gun_ici_son_giris": 1020,         # dakika: 17:00'den sonra yeni pozisyon açılmaz
+    "gun_ici_kapat": 1065,             # dakika: 17:45 mumunda kalan bütün pozisyonlar kapatılır
+    "kar_al_r": 0.0,                   # >0: fiyat giriş ± bu kadar R'ye (R = giriş-stop arası) ulaşınca kârı al
     "durgun_gun": 8,
     "durgun_r": 0.5,
     "likidite_kaymasi": True,          # sığ hissede ek fiyat kayması
