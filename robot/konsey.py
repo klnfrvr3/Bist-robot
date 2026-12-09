@@ -873,6 +873,24 @@ class Konsey:
             self.son_skorlar[sym] = self._skor(sym, te, c)
             self.son_endeks_ok = self._endeks_ok(te)
 
+    def dis_skor(self, sym, d):
+        """Robotun işlem evreni dışındaki bir hisse için (yalnız panel puanı) aynı motorlarla güncel skor.
+        Hisse geçici olarak veriye eklenir, skor hesaplanır, sonra çıkarılır: işlem yapılmaz."""
+        dd = {tf: d[tf] for tf in self.tfler if d.get(tf) is not None and len(d[tf]) > 0}
+        if len(dd.get("1h") or []) == 0 or sym in self.veri:
+            return None
+        self.veri[sym] = dd
+        self.sig[sym] = {tf: sinyal_hesapla(sr) for tf, sr in dd.items()}
+        try:
+            adaylar = [(dd[tf].te[-1], dd[tf].c[-1]) for tf in (self.taban, "1h") if tf in dd]
+            te, c = max(adaylar)
+            sk = self._skor(sym, te, c)
+            sk.pop("atrs", None)
+            return sk
+        finally:
+            self.veri.pop(sym, None)
+            self.sig.pop(sym, None)
+
     def bolunmeleri_uygula(self, bolunmeler):
         """bolunmeler: sym -> [(t, oran)] (yalnız canlı mod)."""
         for sym, liste in bolunmeler.items():

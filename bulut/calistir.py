@@ -370,6 +370,43 @@ class Bulut:
         liste = [s for s in sicak if s in mevcut] + sorted(s for s in mevcut if s not in sicak)
         self._yaz(os.path.join("grafik", "liste.json"), liste)
 
+    def ek_puan(self, zorla=False):
+        """Robot evreni dışındaki YİP dışı hisseler: veriyi tazele (seansta ~30 dk'da bir), puanlarını
+        robotla aynı motorlarla hesapla ve grafik dosyalarını puanla yaz. Bu hisselerde işlem yapılmaz."""
+        if not zorla and time.time() - getattr(self, "_ek_puan_t", 0) < 30 * 60:
+            return
+        self._ek_puan_t = time.time()
+        from robot.grafik import grafik_verisi_seri
+        izinli = sorted(set((self.evren or {}).get("izinli") or []) - set(self.k.veri))
+        if not izinli:
+            return
+        t0 = time.time()
+        vy = getattr(self, "_ek_vy", None)
+        if vy is None:
+            vy = self._ek_vy = VeriYoneticisi(os.path.join(self.onbellek, "ek_grafik"), "yahoo", log=lambda *a: None, isci=8)
+            try:
+                vy.onbellek_yukle(izinli)
+            except Exception:
+                pass
+        vy.guncelle(izinli, tam=not all(s in vy.ham for s in izinli))
+        simdi = time.time()
+        ek = {}
+        for sym in izinli:
+            try:
+                d = vy.seriler(sym, simdi)
+                if not d:
+                    continue
+                sk = self.k.dis_skor(sym, d)
+                if sk:
+                    ek[sym] = sk
+                g = grafik_verisi_seri(d, sym, skor=(sk or {}).get("konsey"))
+                if g:
+                    self._yaz(os.path.join("grafik", sym + ".json"), g)
+            except Exception:
+                continue
+        self.k.ek_skorlar = ek
+        self.log("Puan: işlem listesi dışındaki %d hissenin puanı güncellendi (%.0f sn)." % (len(ek), time.time() - t0))
+
     def ek_grafik(self):
         """YİP dışı tüm hisselerin grafiği (günde bir, seans dışında): robotun evreni dışındakiler için
         5 dk + 1 saatlik veri ayrı bir önbellekte tutulur."""
@@ -380,24 +417,7 @@ class Bulut:
         izinli = sorted(set((self.evren or {}).get("izinli") or []) - set(self.k.veri))
         if not izinli:
             return
-        self.log("Grafik: robot evreni dışındaki %d hisse için veri çekiliyor." % len(izinli))
-        vy = VeriYoneticisi(os.path.join(self.onbellek, "ek_grafik"), "yahoo", log=lambda *a: None, isci=6)
-        try:
-            vy.onbellek_yukle(izinli)
-        except Exception:
-            pass
-        vy.guncelle(izinli, tam=True)
-        simdi = time.time()
-        n = 0
-        for sym in izinli:
-            try:
-                g = grafik_verisi_seri(vy.seriler(sym, simdi), sym)
-            except Exception:
-                g = None
-            if g:
-                self._yaz(os.path.join("grafik", sym + ".json"), g)
-                n += 1
-        self.log("Grafik: %d ek hisse yazıldı." % n)
+        self.ek_puan(zorla=True)
         self.uzun_guncelle()
         self.grafik_yaz()
         self.yayinla(zorla=True)
@@ -511,6 +531,11 @@ class Bulut:
                     self.fiyat_guncelle()
                 self.yayinla()
                 self.hata_say = 0
+                try:
+                    if time.time() - getattr(self, "_ek_puan_t", 0) >= 30 * 60:
+                        self.ek_puan()       # bir sonraki yayında panele girer
+                except Exception as e:
+                    self.log("UYARI ek puan: %s" % e)
             except Exception as e:
                 self.hata_say += 1
                 self.log("HATA döngü: %s\n%s" % (e, traceback.format_exc()[-800:]))
@@ -556,6 +581,10 @@ class Bulut:
             self.komut_uygula()
             self.adim()
             self.fiyat_guncelle()
+            try:
+                self.ek_puan(zorla=True)
+            except Exception as e:
+                self.log("UYARI ek puan: %s" % e)
             self.yayinla(zorla=True)
             self.log("Güncelleme tamamlandı.")
         except Exception as e:
