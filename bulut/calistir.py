@@ -388,7 +388,21 @@ class Bulut:
                 vy.onbellek_yukle(izinli)
             except Exception:
                 pass
-        vy.guncelle(izinli, tam=not all(s in vy.ham for s in izinli))
+        if zorla:
+            vy.guncelle(izinli, tam=not all(s in vy.ham for s in izinli))
+        else:
+            # seans içinde veri çekme arka planda: işlem döngüsü 3-4 dk bekletilmesin
+            th = getattr(self, "_ek_is", None)
+            if th is None:
+                import threading
+                self._ek_is = threading.Thread(target=vy.guncelle, args=(izinli,), kwargs={"tam": not all(s in vy.ham for s in izinli)}, daemon=True)
+                self._ek_is.start()
+                self._ek_puan_t = time.time() - 30 * 60 + 60      # bir dakika sonra yeniden bak
+                return
+            if th.is_alive():
+                self._ek_puan_t = time.time() - 30 * 60 + 60
+                return
+            self._ek_is = None
         simdi = time.time()
         ek = {}
         for sym in izinli:
