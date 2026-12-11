@@ -629,7 +629,7 @@ class Konsey:
                 if adet > 0:
                     neden = ("Sinyal (skor %.2f)" if endeks_ok else "Güçlü sinyal, endekse rağmen (skor %.2f)") % s
                     if p.emir(sym, "AL", adet, neden, T, s, sk["fiyat"], atr) and ad == "konsey":
-                        p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "sinyal", T)
+                        p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "sinyal" if endeks_ok else "guclu", T)
 
         if gercek and not giris_kapali and a.get("aciga_satis") and (ayi or a.get("kisa_genis") or float(a.get("serbest_esik", 0) or 0) > 0):
             self._kisa_gir(T, skorlar, giris)
@@ -744,7 +744,7 @@ class Konsey:
             atr = sk["atrs"][p.atr_tf]
             adet = p.boyut(sk["fiyat"], atr, sym)
             if adet > 0 and p.emir(sym, "AC", adet, ("Açığa satış (skor %.2f)" if endeks_uygun else "Güçlü sinyal, açığa satış (skor %.2f)") % s, T, s, sk["fiyat"], atr):
-                p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "kisa", T)
+                p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "kisa" if endeks_uygun else "guclu_kisa", T)
                 p.bekleyen[sym]["yukari_adim"] = True
 
     def _gunluk_islem(self, T, skorlar, evren):

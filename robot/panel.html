@@ -619,7 +619,7 @@ const MOTOR_KISA={trend:'Trend (EMA 20/50 + ADX)',supertrend:'Supertrend',kirili
 function gerekceMetni(g, yon, sym){
   if(!g) return '<span class="mut">—</span>';
   const ad={'5m':'5 dk','15m':'15 dk','1h':'1 saat','2h':'2 saat','4h':'4 saat','1d':'günlük'};
-  const kisa = yon==='AC'||g.tur==='kisa'||g.tur==='gunun_kisa';
+  const kisa = yon==='AC'||g.tur==='kisa'||g.tur==='gunun_kisa'||g.tur==='guclu_kisa';
   const p=v=>v==null?'—':`${v>0?'AL':v<0?'SAT':'NÖTR'} ${Math.round(Math.abs(v)*100)}`;
   const W=g.agirlik||{};
   const oy=Object.keys(W).sort((a,b)=>({'15m':1,'1h':2,'2h':3,'4h':4}[a]||9)-({'15m':1,'1h':2,'2h':3,'4h':4}[b]||9));
@@ -629,6 +629,8 @@ function gerekceMetni(g, yon, sym){
   const M=Object.entries(g.motor||{}).filter(([,v])=>v!=null).sort((a,b)=>kisa? a[1]-b[1] : b[1]-a[1]);
   const amac = g.tur==='gunun' ? 'Günde en az 3 işlem kuralıyla, o an AL puanı en yüksek hisse olduğu için aldım.'
     : g.tur==='gunun_kisa' ? 'Günde en az 3 işlem kuralıyla, BIST100 1 saatlikte düşüşteyken SAT puanı en yüksek BIST 50 hissesi olduğu için açığa sattım.'
+    : g.tur==='guclu' ? 'BIST100 kararsızken (alım şartı yokken) hissenin kendi AL puanı 80\'in üstüne çıktığı için aldım; güçlü hisse endeksten bağımsız yükseliyor.'
+    : g.tur==='guclu_kisa' ? 'BIST100 net düşmüyorken hissenin kendi SAT puanı 80\'in üstüne çıktığı için açığa sattım; zayıf hisse endeksten bağımsız düşüyor.'
     : g.tur==='kisa' ? 'BIST100 düşüş trendindeyken bu hissenin satış sinyali güçlü olduğu için açığa sattım (düştükçe kazanır).'
     : 'Alım sinyali giriş eşiğini geçtiği ve hissenin 4 saatlik trendi yukarı olduğu için aldım.';
   const tfMetin = oy.map(t=>`${ad[t]} <b>${p((g.tf||{})[t])}</b> <span class="mut">(%${N0.format(W[t])})</span>`).join(' · ');
