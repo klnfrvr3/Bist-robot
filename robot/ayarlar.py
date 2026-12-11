@@ -54,6 +54,7 @@ VARSAYILAN = {
     "basabas_atr_kat": 0.75,
     "gunluk_zarar_limiti_yuzde": 3.0,
     "endeks_filtresi": True,
+    "serbest_esik": 0.0,               # >0: BIST100 engelliyken de puanı bu eşiği geçen hisselerde AL / açığa satış
     # Piyasa süzgeci (gerçek veri testi: dört farklı başlangıçta ortalama getiri +%70 -> +%82, ortalama en
     # büyük düşüş -%25 -> -%13, Eylül-Kasım 2026 düşüşünde kayıp -%13 -> -%2,5)
     "endeks_gunluk_filtre": False,     # BIST100 günlük EMA50 altındayken yeni alım yok

@@ -603,12 +603,14 @@ class Konsey:
                     risk = ps["giris"] - ps["ilk_stop"]
                     if risk > 0 and sk["fiyat"] - ps["giris"] < durgun_r * risk:
                         p.emir(sym, "SAT", ps["adet"], "Durgun pozisyon (%d gün)" % (self.gun_sira - ps["gi"]), T, s)
-            if giris_kapali or p.zarar_freni() or not endeks_ok or p.koruma_engel(T):
+            serbest = float(a.get("serbest_esik", 0) or 0) if ad == "konsey" else 0.0
+            if giris_kapali or p.zarar_freni() or p.koruma_engel(T) or (not endeks_ok and serbest <= 0):
                 continue
+            esik = giris if endeks_ok else max(giris, serbest)   # endeks engelliyken yalnız çok güçlü hisseler
             adaylar = []
             for sym, sk in skorlar.items():
                 s = S(sk)
-                if s is None or s < giris or not sk["rejim"] or sym in self.savunma_set:
+                if s is None or s < esik or not sk["rejim"] or sym in self.savunma_set:
                     continue
                 if sym in p.poz or sym in p.bekleyen or p.bekleme.get(sym) == d or p.kilitli(sym, T):
                     continue
@@ -625,10 +627,11 @@ class Konsey:
                 atr = sk["atrs"][p.atr_tf]
                 adet = p.boyut(sk["fiyat"], atr, sym)
                 if adet > 0:
-                    if p.emir(sym, "AL", adet, "Sinyal (skor %.2f)" % s, T, s, sk["fiyat"], atr) and ad == "konsey":
+                    neden = ("Sinyal (skor %.2f)" if endeks_ok else "Güçlü sinyal, endekse rağmen (skor %.2f)") % s
+                    if p.emir(sym, "AL", adet, neden, T, s, sk["fiyat"], atr) and ad == "konsey":
                         p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "sinyal", T)
 
-        if gercek and not giris_kapali and a.get("aciga_satis") and (ayi or a.get("kisa_genis")):
+        if gercek and not giris_kapali and a.get("aciga_satis") and (ayi or a.get("kisa_genis") or float(a.get("serbest_esik", 0) or 0) > 0):
             self._kisa_gir(T, skorlar, giris)
         if gercek and not giris_kapali and int(a.get("gunluk_min_islem", 0) or 0) > 0:
             self._gunluk_islem(T, skorlar, evren)
@@ -686,7 +689,7 @@ class Konsey:
                     neden = "puan düştü (AL %d)" % round(max(0, sc or 0) * 100) if sc is not None and sc >= 0 else "sinyal SAT'a döndü"
                 elif f0 and f > f0 * (1 + kacma):
                     neden = "fiyat emirden %%%.1f yukarı kaçtı" % ((f / f0 - 1) * 100)
-                elif not endeks_ok and not e["sebep"].startswith("Günün"):
+                elif not endeks_ok and not e["sebep"].startswith(("Günün", "Güçlü")):
                     neden = "BIST100 süzgeci alımı kapattı"
             else:
                 if sc is None or sc > -cikis:
@@ -701,8 +704,14 @@ class Konsey:
         hissenin 4 saatlik trendi aşağı ve BIST100'den zayıf. Ödünç ücreti ve yukarı adım kuralı uygulanır."""
         a = self.ayar
         p = self.portfoyler["konsey"]
-        if not self.kisa_serbest(T) or not self._endeks_kisa_ok(T):
+        if not self.kisa_serbest(T):
             return
+        serbest = float(a.get("serbest_esik", 0) or 0)
+        endeks_uygun = self._endeks_kisa_ok(T) and (self._endeks_gunluk_ust(T) is False or a.get("kisa_genis"))
+        if not endeks_uygun:
+            if serbest <= 0:
+                return
+            giris = max(giris, serbest)        # endeks düşmüyorken yalnız çok güçlü SAT puanlı hisseler
         derin = float(a.get("kisa_derinlik", 0) or 0)
         if derin > 0:
             o = self._endeks_gunluk_oran(T)
@@ -734,7 +743,7 @@ class Konsey:
             sk = skorlar[sym]
             atr = sk["atrs"][p.atr_tf]
             adet = p.boyut(sk["fiyat"], atr, sym)
-            if adet > 0 and p.emir(sym, "AC", adet, "Açığa satış (skor %.2f)" % s, T, s, sk["fiyat"], atr):
+            if adet > 0 and p.emir(sym, "AC", adet, ("Açığa satış (skor %.2f)" if endeks_uygun else "Güçlü sinyal, açığa satış (skor %.2f)") % s, T, s, sk["fiyat"], atr):
                 p.bekleyen[sym]["gerekce"] = self.gerekce(sk, "kisa", T)
                 p.bekleyen[sym]["yukari_adim"] = True
 

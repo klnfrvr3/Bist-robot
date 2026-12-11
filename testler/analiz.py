@@ -62,13 +62,13 @@ GK = dict(GI, gun_ici_kosul="kar")
 YENI = dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0)
 SETLER = {
     "Canli": dict(YENI),
-    "Gevsek_endeks": dict(YENI, endeks_siki=False),
-    "Genis_kisa": dict(YENI, kisa_genis=True),
-    "Gevsek_ikisi": dict(YENI, endeks_siki=False, kisa_genis=True),
-    "Gunde1_zorunlu": dict(YENI, gunluk_min_islem=1),
-    "Gunde2_zorunlu": dict(YENI, gunluk_min_islem=2),
-    "Gevsek_gunde1": dict(YENI, endeks_siki=False, kisa_genis=True, gunluk_min_islem=1),
-    "Esik_dusuk": dict(YENI, giris_esigi=0.2),
+    "Serbest70": dict(YENI, serbest_esik=0.7),
+    "Serbest80": dict(YENI, serbest_esik=0.8),
+    "Serbest90": dict(YENI, serbest_esik=0.9),
+    "Risk3": dict(YENI, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0),
+    "Risk3_6poz": dict(YENI, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0, max_acik_pozisyon=6, kisa_max_pozisyon=4),
+    "Serbest80_Risk3": dict(YENI, serbest_esik=0.8, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0, max_acik_pozisyon=6, kisa_max_pozisyon=4),
+    "Serbest90_Risk3": dict(YENI, serbest_esik=0.9, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0, max_acik_pozisyon=6, kisa_max_pozisyon=4),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("K", "K2", "D") for ad in ANA]
