@@ -1,0 +1,3880 @@
+{
+ "tarih": "2026-12-11 14:27",
+ "hisse": 490,
+ "bir_dk_hisse": 190,
+ "dinamik_evren": 120,
+ "sermaye": 5000.0,
+ "komisyon": "binde 2 (alış ve satış ayrı ayrı)",
+ "son": "25.11.2026 18:10",
+ "veri": {
+  "5m": [
+   5743,
+   "18.09.2026"
+  ],
+  "15m": [
+   1955,
+   "18.09.2026"
+  ],
+  "1h": [
+   6233,
+   "12.01.2024"
+  ],
+  "2h": [
+   2892,
+   "12.01.2024"
+  ],
+  "4h": [
+   1446,
+   "12.01.2024"
+  ],
+  "1d": [
+   726,
+   "12.01.2024"
+  ]
+ },
+ "basarisiz": [],
+ "sonuclar": [
+  {
+   "pencere": "K",
+   "ad": "Canli",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 36.11,
+    "yillik_getiri": 213.48,
+    "max_dusus": -27.59,
+    "sharpe": 2.92,
+    "isabet": 62.9,
+    "kar_faktoru": 1.31,
+    "islem": 465,
+    "komisyon": 2019.84,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 36.11,
+     "mdd": -27.59,
+     "islem": 465,
+     "komisyon": 2020
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.15,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 157
+    },
+    "supertrend": {
+     "getiri": -10.32,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 155
+    },
+    "kirilim": {
+     "getiri": 0.5,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 134
+    },
+    "momentum": {
+     "getiri": -9.1,
+     "islem": 62,
+     "isabet": 51.6,
+     "komisyon": 174
+    },
+    "donus": {
+     "getiri": -12.29,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -6.97,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 175
+    },
+    "tf_2h": {
+     "getiri": -11.24,
+     "islem": 40,
+     "isabet": 35.0,
+     "komisyon": 102
+    },
+    "tf_4h": {
+     "getiri": -3.6,
+     "islem": 20,
+     "isabet": 60.0,
+     "komisyon": 67
+    },
+    "tf_1d": {
+     "getiri": -1.79,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 54
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 21,
+    "İz süren stop": 110,
+    "Stop-loss": 60,
+    "Geri al: gün sonu kapanış": 41
+   },
+   "gunler": {
+    "islemli": 59,
+    "kazanc": 29,
+    "zarar": 30,
+    "en_kotu": -5.2
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 36.4,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 277,
+    "kz": 2167,
+    "kazanan": 93,
+    "kapanan": 138,
+    "odunc": 27,
+    "komisyon": 1181
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Serbest70",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.7
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 12.13,
+    "yillik_getiri": 52.85,
+    "max_dusus": -26.65,
+    "sharpe": 1.2,
+    "isabet": 60.0,
+    "kar_faktoru": 1.13,
+    "islem": 390,
+    "komisyon": 1430.27,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 12.13,
+     "mdd": -26.65,
+     "islem": 390,
+     "komisyon": 1430
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.15,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 157
+    },
+    "supertrend": {
+     "getiri": -10.32,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 155
+    },
+    "kirilim": {
+     "getiri": 0.5,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 134
+    },
+    "momentum": {
+     "getiri": -9.1,
+     "islem": 62,
+     "isabet": 51.6,
+     "komisyon": 174
+    },
+    "donus": {
+     "getiri": -12.29,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -6.97,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 175
+    },
+    "tf_2h": {
+     "getiri": -11.24,
+     "islem": 40,
+     "isabet": 35.0,
+     "komisyon": 102
+    },
+    "tf_4h": {
+     "getiri": -3.6,
+     "islem": 20,
+     "isabet": 60.0,
+     "komisyon": 67
+    },
+    "tf_1d": {
+     "getiri": -1.79,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 54
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 20,
+    "İz süren stop": 88,
+    "Stop-loss": 58,
+    "Geri al: gün sonu kapanış": 29
+   },
+   "gunler": {
+    "islemli": 50,
+    "kazanc": 23,
+    "zarar": 27,
+    "en_kotu": -5.2
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 12.45,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 218,
+    "kz": 1292,
+    "kazanan": 73,
+    "kapanan": 109,
+    "odunc": 15,
+    "komisyon": 778
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Serbest80",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.8
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 36.11,
+    "yillik_getiri": 213.48,
+    "max_dusus": -27.59,
+    "sharpe": 2.92,
+    "isabet": 62.9,
+    "kar_faktoru": 1.31,
+    "islem": 465,
+    "komisyon": 2019.84,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 36.11,
+     "mdd": -27.59,
+     "islem": 465,
+     "komisyon": 2020
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.15,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 157
+    },
+    "supertrend": {
+     "getiri": -10.32,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 155
+    },
+    "kirilim": {
+     "getiri": 0.5,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 134
+    },
+    "momentum": {
+     "getiri": -9.1,
+     "islem": 62,
+     "isabet": 51.6,
+     "komisyon": 174
+    },
+    "donus": {
+     "getiri": -12.29,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -6.97,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 175
+    },
+    "tf_2h": {
+     "getiri": -11.24,
+     "islem": 40,
+     "isabet": 35.0,
+     "komisyon": 102
+    },
+    "tf_4h": {
+     "getiri": -3.6,
+     "islem": 20,
+     "isabet": 60.0,
+     "komisyon": 67
+    },
+    "tf_1d": {
+     "getiri": -1.79,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 54
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 21,
+    "İz süren stop": 110,
+    "Stop-loss": 60,
+    "Geri al: gün sonu kapanış": 41
+   },
+   "gunler": {
+    "islemli": 59,
+    "kazanc": 29,
+    "zarar": 30,
+    "en_kotu": -5.2
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 36.4,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 277,
+    "kz": 2167,
+    "kazanan": 93,
+    "kapanan": 138,
+    "odunc": 27,
+    "komisyon": 1181
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Serbest90",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.9
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 32.95,
+    "yillik_getiri": 187.36,
+    "max_dusus": -24.5,
+    "sharpe": 2.78,
+    "isabet": 62.8,
+    "kar_faktoru": 1.29,
+    "islem": 431,
+    "komisyon": 1856.09,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 32.95,
+     "mdd": -24.5,
+     "islem": 431,
+     "komisyon": 1856
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.15,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 157
+    },
+    "supertrend": {
+     "getiri": -10.32,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 155
+    },
+    "kirilim": {
+     "getiri": 0.5,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 134
+    },
+    "momentum": {
+     "getiri": -9.1,
+     "islem": 62,
+     "isabet": 51.6,
+     "komisyon": 174
+    },
+    "donus": {
+     "getiri": -12.29,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -6.97,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 175
+    },
+    "tf_2h": {
+     "getiri": -11.24,
+     "islem": 40,
+     "isabet": 35.0,
+     "komisyon": 102
+    },
+    "tf_4h": {
+     "getiri": -3.6,
+     "islem": 20,
+     "isabet": 60.0,
+     "komisyon": 67
+    },
+    "tf_1d": {
+     "getiri": -1.79,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 54
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 15,
+    "İz süren stop": 97,
+    "Stop-loss": 60,
+    "Geri al: gün sonu kapanış": 43
+   },
+   "gunler": {
+    "islemli": 59,
+    "kazanc": 30,
+    "zarar": 29,
+    "en_kotu": -5.2
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 32.74,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 281,
+    "kz": 2126,
+    "kazanan": 91,
+    "kapanan": 140,
+    "odunc": 23,
+    "komisyon": 1225
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 46.47,
+    "yillik_getiri": 311.34,
+    "max_dusus": -24.69,
+    "sharpe": 3.5,
+    "isabet": 64.2,
+    "kar_faktoru": 1.45,
+    "islem": 408,
+    "komisyon": 1889.49,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 46.47,
+     "mdd": -24.69,
+     "islem": 408,
+     "komisyon": 1889
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.226,
+    "2h": 0.191,
+    "4h": 0.433,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.18,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 208
+    },
+    "supertrend": {
+     "getiri": -12.79,
+     "islem": 54,
+     "isabet": 40.7,
+     "komisyon": 191
+    },
+    "kirilim": {
+     "getiri": 1.23,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 170
+    },
+    "momentum": {
+     "getiri": -9.27,
+     "islem": 60,
+     "isabet": 53.3,
+     "komisyon": 200
+    },
+    "donus": {
+     "getiri": -15.81,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 126
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -8.26,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 205
+    },
+    "tf_2h": {
+     "getiri": -10.6,
+     "islem": 38,
+     "isabet": 47.4,
+     "komisyon": 135
+    },
+    "tf_4h": {
+     "getiri": -5.88,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 78
+    },
+    "tf_1d": {
+     "getiri": -3.65,
+     "islem": 10,
+     "isabet": 40.0,
+     "komisyon": 41
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 24,
+    "Stop-loss": 53,
+    "İz süren stop": 88,
+    "Geri al: BIST100 toparlandı": 1,
+    "Geri al: gün sonu kapanış": 38
+   },
+   "gunler": {
+    "islemli": 50,
+    "kazanc": 28,
+    "zarar": 22,
+    "en_kotu": -4.71
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 37.35,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 224,
+    "kz": 2759,
+    "kazanan": 82,
+    "kapanan": 112,
+    "odunc": 20,
+    "komisyon": 881
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Risk3_6poz",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 48.11,
+    "yillik_getiri": 328.68,
+    "max_dusus": -25.35,
+    "sharpe": 3.56,
+    "isabet": 65.3,
+    "kar_faktoru": 1.45,
+    "islem": 432,
+    "komisyon": 1994.0,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 48.11,
+     "mdd": -25.35,
+     "islem": 432,
+     "komisyon": 1994
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.226,
+    "2h": 0.191,
+    "4h": 0.433,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.18,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 208
+    },
+    "supertrend": {
+     "getiri": -12.55,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 199
+    },
+    "kirilim": {
+     "getiri": 1.23,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 170
+    },
+    "momentum": {
+     "getiri": -9.27,
+     "islem": 60,
+     "isabet": 53.3,
+     "komisyon": 200
+    },
+    "donus": {
+     "getiri": -15.81,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 126
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -8.26,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 205
+    },
+    "tf_2h": {
+     "getiri": -10.6,
+     "islem": 38,
+     "isabet": 47.4,
+     "komisyon": 135
+    },
+    "tf_4h": {
+     "getiri": -5.88,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 78
+    },
+    "tf_1d": {
+     "getiri": -3.65,
+     "islem": 10,
+     "isabet": 40.0,
+     "komisyon": 41
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 25,
+    "Stop-loss": 55,
+    "İz süren stop": 96,
+    "Geri al: gün sonu kapanış": 40
+   },
+   "gunler": {
+    "islemli": 52,
+    "kazanc": 29,
+    "zarar": 23,
+    "en_kotu": -4.68
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 38.06,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 244,
+    "kz": 2974,
+    "kazanan": 91,
+    "kapanan": 122,
+    "odunc": 20,
+    "komisyon": 956
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Serbest80_Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.8,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 48.11,
+    "yillik_getiri": 328.68,
+    "max_dusus": -25.35,
+    "sharpe": 3.56,
+    "isabet": 65.3,
+    "kar_faktoru": 1.45,
+    "islem": 432,
+    "komisyon": 1994.0,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 48.11,
+     "mdd": -25.35,
+     "islem": 432,
+     "komisyon": 1994
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.226,
+    "2h": 0.191,
+    "4h": 0.433,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.18,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 208
+    },
+    "supertrend": {
+     "getiri": -12.55,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 199
+    },
+    "kirilim": {
+     "getiri": 1.23,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 170
+    },
+    "momentum": {
+     "getiri": -9.27,
+     "islem": 60,
+     "isabet": 53.3,
+     "komisyon": 200
+    },
+    "donus": {
+     "getiri": -15.81,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 126
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -8.26,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 205
+    },
+    "tf_2h": {
+     "getiri": -10.6,
+     "islem": 38,
+     "isabet": 47.4,
+     "komisyon": 135
+    },
+    "tf_4h": {
+     "getiri": -5.88,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 78
+    },
+    "tf_1d": {
+     "getiri": -3.65,
+     "islem": 10,
+     "isabet": 40.0,
+     "komisyon": 41
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 25,
+    "Stop-loss": 55,
+    "İz süren stop": 96,
+    "Geri al: gün sonu kapanış": 40
+   },
+   "gunler": {
+    "islemli": 52,
+    "kazanc": 29,
+    "zarar": 23,
+    "en_kotu": -4.68
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 38.06,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 244,
+    "kz": 2974,
+    "kazanan": 91,
+    "kapanan": 122,
+    "odunc": 20,
+    "komisyon": 956
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K",
+   "ad": "Serbest90_Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.9,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 37.0,
+    "yillik_getiri": 221.13,
+    "max_dusus": -30.81,
+    "sharpe": 3.01,
+    "isabet": 59.8,
+    "kar_faktoru": 1.31,
+    "islem": 358,
+    "komisyon": 1867.75,
+    "gun_sayisi": 68
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 37.0,
+     "mdd": -30.81,
+     "islem": 358,
+     "komisyon": 1868
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.226,
+    "2h": 0.191,
+    "4h": 0.433,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": 0.18,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 208
+    },
+    "supertrend": {
+     "getiri": -12.55,
+     "islem": 54,
+     "isabet": 44.4,
+     "komisyon": 199
+    },
+    "kirilim": {
+     "getiri": 1.23,
+     "islem": 50,
+     "isabet": 56.0,
+     "komisyon": 170
+    },
+    "momentum": {
+     "getiri": -9.27,
+     "islem": 60,
+     "isabet": 53.3,
+     "komisyon": 200
+    },
+    "donus": {
+     "getiri": -15.81,
+     "islem": 34,
+     "isabet": 29.4,
+     "komisyon": 126
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -8.26,
+     "islem": 52,
+     "isabet": 46.2,
+     "komisyon": 205
+    },
+    "tf_2h": {
+     "getiri": -10.6,
+     "islem": 38,
+     "isabet": 47.4,
+     "komisyon": 135
+    },
+    "tf_4h": {
+     "getiri": -5.88,
+     "islem": 18,
+     "isabet": 55.6,
+     "komisyon": 78
+    },
+    "tf_1d": {
+     "getiri": -3.65,
+     "islem": 10,
+     "isabet": 40.0,
+     "komisyon": 41
+    }
+   },
+   "sebep": {
+    "Gün sonu kapanış": 17,
+    "Stop-loss": 54,
+    "İz süren stop": 68,
+    "Geri al: BIST100 toparlandı": 1,
+    "Geri al: gün sonu kapanış": 39
+   },
+   "gunler": {
+    "islemli": 51,
+    "kazanc": 24,
+    "zarar": 27,
+    "en_kotu": -4.32
+   },
+   "ayi": {
+    "gun": 61,
+    "getiri": 27.29,
+    "endeks": -21.96
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 234,
+    "kz": 2839,
+    "kazanan": 75,
+    "kapanan": 117,
+    "odunc": 27,
+    "komisyon": 1217
+   },
+   "endeks_toplam": -24.22,
+   "endeks_yillik": {
+    "2026": -24.22
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Canli",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 18.25,
+    "yillik_getiri": 107.15,
+    "max_dusus": -25.73,
+    "sharpe": 1.98,
+    "isabet": 64.0,
+    "kar_faktoru": 1.21,
+    "islem": 444,
+    "komisyon": 1636.43,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 18.25,
+     "mdd": -25.73,
+     "islem": 444,
+     "komisyon": 1636
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.39,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 103
+    },
+    "supertrend": {
+     "getiri": -7.67,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 106
+    },
+    "kirilim": {
+     "getiri": 3.19,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 93
+    },
+    "momentum": {
+     "getiri": -5.08,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 122
+    },
+    "donus": {
+     "getiri": -7.69,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 83
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.75,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 63
+    },
+    "tf_4h": {
+     "getiri": -0.62,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 38
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 15
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 40,
+    "İz süren stop": 108,
+    "Gün sonu kapanış": 16,
+    "Stop-loss": 58
+   },
+   "gunler": {
+    "islemli": 49,
+    "kazanc": 25,
+    "zarar": 24,
+    "en_kotu": -4.99
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": 18.89,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 274,
+    "kz": 1248,
+    "kazanan": 94,
+    "kapanan": 137,
+    "odunc": 20,
+    "komisyon": 962
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Serbest70",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.7
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 18.64,
+    "yillik_getiri": 110.14,
+    "max_dusus": -22.63,
+    "sharpe": 2.01,
+    "isabet": 62.8,
+    "kar_faktoru": 1.27,
+    "islem": 328,
+    "komisyon": 1280.59,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 18.64,
+     "mdd": -22.63,
+     "islem": 328,
+     "komisyon": 1281
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.39,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 103
+    },
+    "supertrend": {
+     "getiri": -7.67,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 106
+    },
+    "kirilim": {
+     "getiri": 3.19,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 93
+    },
+    "momentum": {
+     "getiri": -5.08,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 122
+    },
+    "donus": {
+     "getiri": -7.69,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 83
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.75,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 63
+    },
+    "tf_4h": {
+     "getiri": -0.62,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 38
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 15
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 30,
+    "İz süren stop": 79,
+    "Gün sonu kapanış": 12,
+    "Stop-loss": 43
+   },
+   "gunler": {
+    "islemli": 40,
+    "kazanc": 18,
+    "zarar": 22,
+    "en_kotu": -5.04
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": 19.28,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 196,
+    "kz": 1366,
+    "kazanan": 69,
+    "kapanan": 98,
+    "odunc": 14,
+    "komisyon": 740
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Serbest80",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.8
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 18.25,
+    "yillik_getiri": 107.15,
+    "max_dusus": -25.73,
+    "sharpe": 1.98,
+    "isabet": 64.0,
+    "kar_faktoru": 1.21,
+    "islem": 444,
+    "komisyon": 1636.43,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 18.25,
+     "mdd": -25.73,
+     "islem": 444,
+     "komisyon": 1636
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.39,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 103
+    },
+    "supertrend": {
+     "getiri": -7.67,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 106
+    },
+    "kirilim": {
+     "getiri": 3.19,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 93
+    },
+    "momentum": {
+     "getiri": -5.08,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 122
+    },
+    "donus": {
+     "getiri": -7.69,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 83
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.75,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 63
+    },
+    "tf_4h": {
+     "getiri": -0.62,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 38
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 15
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 40,
+    "İz süren stop": 108,
+    "Gün sonu kapanış": 16,
+    "Stop-loss": 58
+   },
+   "gunler": {
+    "islemli": 49,
+    "kazanc": 25,
+    "zarar": 24,
+    "en_kotu": -4.99
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": 18.89,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 274,
+    "kz": 1248,
+    "kazanan": 94,
+    "kapanan": 137,
+    "odunc": 20,
+    "komisyon": 962
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Serbest90",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.9
+   },
+   "sure": 44,
+   "ist": {
+    "toplam_yuzde": 12.33,
+    "yillik_getiri": 65.7,
+    "max_dusus": -25.8,
+    "sharpe": 1.48,
+    "isabet": 59.6,
+    "kar_faktoru": 1.16,
+    "islem": 285,
+    "komisyon": 1165.42,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 12.33,
+     "mdd": -25.8,
+     "islem": 285,
+     "komisyon": 1165
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.236,
+    "2h": 0.195,
+    "4h": 0.419,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.39,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 103
+    },
+    "supertrend": {
+     "getiri": -7.67,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 106
+    },
+    "kirilim": {
+     "getiri": 3.19,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 93
+    },
+    "momentum": {
+     "getiri": -5.08,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 122
+    },
+    "donus": {
+     "getiri": -7.69,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 83
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.75,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 63
+    },
+    "tf_4h": {
+     "getiri": -0.62,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 38
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 15
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 32,
+    "Stop-loss": 40,
+    "İz süren stop": 67,
+    "Gün sonu kapanış": 2
+   },
+   "gunler": {
+    "islemli": 43,
+    "kazanc": 17,
+    "zarar": 26,
+    "en_kotu": -4.14
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": 11.59,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 225,
+    "kz": 1241,
+    "kazanan": 71,
+    "kapanan": 111,
+    "odunc": 18,
+    "komisyon": 924
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": 26.13,
+    "yillik_getiri": 174.18,
+    "max_dusus": -22.66,
+    "sharpe": 2.49,
+    "isabet": 63.4,
+    "kar_faktoru": 1.33,
+    "islem": 344,
+    "komisyon": 1432.53,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 26.13,
+     "mdd": -22.66,
+     "islem": 344,
+     "komisyon": 1433
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.227,
+    "2h": 0.191,
+    "4h": 0.432,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.45,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 147
+    },
+    "supertrend": {
+     "getiri": -9.91,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 142
+    },
+    "kirilim": {
+     "getiri": 4.17,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 121
+    },
+    "momentum": {
+     "getiri": -6.13,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 149
+    },
+    "donus": {
+     "getiri": -9.96,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.71,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 130
+    },
+    "tf_2h": {
+     "getiri": -8.58,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 87
+    },
+    "tf_4h": {
+     "getiri": -0.79,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 46
+    },
+    "tf_1d": {
+     "getiri": -4.49,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 19
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 36,
+    "İz süren stop": 78,
+    "Gün sonu kapanış": 14,
+    "Stop-loss": 44
+   },
+   "gunler": {
+    "islemli": 43,
+    "kazanc": 21,
+    "zarar": 22,
+    "en_kotu": -4.79
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": 27.3,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 206,
+    "kz": 1790,
+    "kazanan": 74,
+    "kapanan": 103,
+    "odunc": 16,
+    "komisyon": 677
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Risk3_6poz",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 44,
+   "ist": {
+    "toplam_yuzde": -0.68,
+    "yillik_getiri": -2.94,
+    "max_dusus": -31.47,
+    "sharpe": 0.12,
+    "isabet": 61.4,
+    "kar_faktoru": 0.99,
+    "islem": 355,
+    "komisyon": 1306.35,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -0.68,
+     "mdd": -31.47,
+     "islem": 355,
+     "komisyon": 1306
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.227,
+    "2h": 0.191,
+    "4h": 0.432,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.45,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 147
+    },
+    "supertrend": {
+     "getiri": -9.86,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 149
+    },
+    "kirilim": {
+     "getiri": 4.17,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 121
+    },
+    "momentum": {
+     "getiri": -6.13,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 149
+    },
+    "donus": {
+     "getiri": -9.96,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.71,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 130
+    },
+    "tf_2h": {
+     "getiri": -8.58,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 87
+    },
+    "tf_4h": {
+     "getiri": -0.79,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 46
+    },
+    "tf_1d": {
+     "getiri": -4.49,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 19
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 37,
+    "İz süren stop": 82,
+    "Gün sonu kapanış": 9,
+    "Stop-loss": 48
+   },
+   "gunler": {
+    "islemli": 41,
+    "kazanc": 17,
+    "zarar": 24,
+    "en_kotu": -4.75
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": -0.45,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 241,
+    "kz": 1398,
+    "kazanan": 82,
+    "kapanan": 120,
+    "odunc": 13,
+    "komisyon": 758
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Serbest80_Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.8,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 45,
+   "ist": {
+    "toplam_yuzde": -0.68,
+    "yillik_getiri": -2.94,
+    "max_dusus": -31.47,
+    "sharpe": 0.12,
+    "isabet": 61.4,
+    "kar_faktoru": 0.99,
+    "islem": 355,
+    "komisyon": 1306.35,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -0.68,
+     "mdd": -31.47,
+     "islem": 355,
+     "komisyon": 1306
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.227,
+    "2h": 0.191,
+    "4h": 0.432,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.45,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 147
+    },
+    "supertrend": {
+     "getiri": -9.86,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 149
+    },
+    "kirilim": {
+     "getiri": 4.17,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 121
+    },
+    "momentum": {
+     "getiri": -6.13,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 149
+    },
+    "donus": {
+     "getiri": -9.96,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.71,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 130
+    },
+    "tf_2h": {
+     "getiri": -8.58,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 87
+    },
+    "tf_4h": {
+     "getiri": -0.79,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 46
+    },
+    "tf_1d": {
+     "getiri": -4.49,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 19
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 37,
+    "İz süren stop": 82,
+    "Gün sonu kapanış": 9,
+    "Stop-loss": 48
+   },
+   "gunler": {
+    "islemli": 41,
+    "kazanc": 17,
+    "zarar": 24,
+    "en_kotu": -4.75
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": -0.45,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 241,
+    "kz": 1398,
+    "kazanan": 82,
+    "kapanan": 120,
+    "odunc": 13,
+    "komisyon": 758
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "K2",
+   "ad": "Serbest90_Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.9,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 44,
+   "ist": {
+    "toplam_yuzde": 15.49,
+    "yillik_getiri": 86.96,
+    "max_dusus": -24.28,
+    "sharpe": 1.7,
+    "isabet": 61.0,
+    "kar_faktoru": 1.19,
+    "islem": 285,
+    "komisyon": 1265.11,
+    "gun_sayisi": 58
+   },
+   "yillik": {
+    "2026": {
+     "getiri": 15.49,
+     "mdd": -24.28,
+     "islem": 285,
+     "komisyon": 1265
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.227,
+    "2h": 0.191,
+    "4h": 0.432,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.45,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 147
+    },
+    "supertrend": {
+     "getiri": -9.86,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 149
+    },
+    "kirilim": {
+     "getiri": 4.17,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 121
+    },
+    "momentum": {
+     "getiri": -6.13,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 149
+    },
+    "donus": {
+     "getiri": -9.96,
+     "islem": 28,
+     "isabet": 28.6,
+     "komisyon": 102
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.71,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 130
+    },
+    "tf_2h": {
+     "getiri": -8.58,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 87
+    },
+    "tf_4h": {
+     "getiri": -0.79,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 46
+    },
+    "tf_1d": {
+     "getiri": -4.49,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 19
+    }
+   },
+   "sebep": {
+    "Geri al: gün sonu kapanış": 37,
+    "Stop-loss": 37,
+    "İz süren stop": 61,
+    "Gün sonu kapanış": 6
+   },
+   "gunler": {
+    "islemli": 40,
+    "kazanc": 17,
+    "zarar": 23,
+    "en_kotu": -6.01
+   },
+   "ayi": {
+    "gun": 56,
+    "getiri": 14.59,
+    "endeks": -17.87
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 213,
+    "kz": 1478,
+    "kazanan": 68,
+    "kapanan": 105,
+    "odunc": 17,
+    "komisyon": 891
+   },
+   "endeks_toplam": -19.11,
+   "endeks_yillik": {
+    "2026": -19.33
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Canli",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75
+   },
+   "sure": 38,
+   "ist": {
+    "toplam_yuzde": -4.61,
+    "yillik_getiri": -39.08,
+    "max_dusus": -16.34,
+    "sharpe": -1.11,
+    "isabet": 64.4,
+    "kar_faktoru": 0.86,
+    "islem": 211,
+    "komisyon": 602.0,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -4.61,
+     "mdd": -16.34,
+     "islem": 211,
+     "komisyon": 602
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.48,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 88
+    },
+    "supertrend": {
+     "getiri": -7.8,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 118
+    },
+    "kirilim": {
+     "getiri": 3.18,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 109
+    },
+    "momentum": {
+     "getiri": -5.05,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 144
+    },
+    "donus": {
+     "getiri": -6.33,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 134
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.77,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 72
+    },
+    "tf_4h": {
+     "getiri": -0.51,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 31
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 13
+    }
+   },
+   "sebep": {
+    "Stop-loss": 28,
+    "İz süren stop": 56,
+    "Gün sonu kapanış": 8,
+    "Geri al: gün sonu kapanış": 12
+   },
+   "gunler": {
+    "islemli": 21,
+    "kazanc": 9,
+    "zarar": 12,
+    "en_kotu": -4.44
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": -2.4,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 95,
+    "kz": -72,
+    "kazanan": 34,
+    "kapanan": 47,
+    "odunc": 2,
+    "komisyon": 242
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Serbest70",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.7
+   },
+   "sure": 38,
+   "ist": {
+    "toplam_yuzde": -17.91,
+    "yillik_getiri": -87.41,
+    "max_dusus": -18.33,
+    "sharpe": -8.74,
+    "isabet": 49.3,
+    "kar_faktoru": 0.4,
+    "islem": 153,
+    "komisyon": 411.69,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -17.91,
+     "mdd": -18.33,
+     "islem": 153,
+     "komisyon": 412
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.48,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 88
+    },
+    "supertrend": {
+     "getiri": -7.8,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 118
+    },
+    "kirilim": {
+     "getiri": 3.18,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 109
+    },
+    "momentum": {
+     "getiri": -5.05,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 144
+    },
+    "donus": {
+     "getiri": -6.33,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 134
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.77,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 72
+    },
+    "tf_4h": {
+     "getiri": -0.51,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 31
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 13
+    }
+   },
+   "sebep": {
+    "Stop-loss": 25,
+    "İz süren stop": 37,
+    "Gün sonu kapanış": 4,
+    "Geri al: gün sonu kapanış": 9
+   },
+   "gunler": {
+    "islemli": 15,
+    "kazanc": 5,
+    "zarar": 10,
+    "en_kotu": -3.93
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": -16.35,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 73,
+    "kz": -215,
+    "kazanan": 20,
+    "kapanan": 36,
+    "odunc": 2,
+    "komisyon": 174
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Serbest80",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.8
+   },
+   "sure": 39,
+   "ist": {
+    "toplam_yuzde": -4.61,
+    "yillik_getiri": -39.08,
+    "max_dusus": -16.34,
+    "sharpe": -1.11,
+    "isabet": 64.4,
+    "kar_faktoru": 0.86,
+    "islem": 211,
+    "komisyon": 602.0,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -4.61,
+     "mdd": -16.34,
+     "islem": 211,
+     "komisyon": 602
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.48,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 88
+    },
+    "supertrend": {
+     "getiri": -7.8,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 118
+    },
+    "kirilim": {
+     "getiri": 3.18,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 109
+    },
+    "momentum": {
+     "getiri": -5.05,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 144
+    },
+    "donus": {
+     "getiri": -6.33,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 134
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.77,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 72
+    },
+    "tf_4h": {
+     "getiri": -0.51,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 31
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 13
+    }
+   },
+   "sebep": {
+    "Stop-loss": 28,
+    "İz süren stop": 56,
+    "Gün sonu kapanış": 8,
+    "Geri al: gün sonu kapanış": 12
+   },
+   "gunler": {
+    "islemli": 21,
+    "kazanc": 9,
+    "zarar": 12,
+    "en_kotu": -4.44
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": -2.4,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 95,
+    "kz": -72,
+    "kazanan": 34,
+    "kapanan": 47,
+    "odunc": 2,
+    "komisyon": 242
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Serbest90",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.9
+   },
+   "sure": 40,
+   "ist": {
+    "toplam_yuzde": -1.24,
+    "yillik_getiri": -12.31,
+    "max_dusus": -8.98,
+    "sharpe": -0.2,
+    "isabet": 61.5,
+    "kar_faktoru": 0.94,
+    "islem": 195,
+    "komisyon": 594.39,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -1.24,
+     "mdd": -8.98,
+     "islem": 195,
+     "komisyon": 594
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -4.48,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 88
+    },
+    "supertrend": {
+     "getiri": -7.8,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 118
+    },
+    "kirilim": {
+     "getiri": 3.18,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 109
+    },
+    "momentum": {
+     "getiri": -5.05,
+     "islem": 44,
+     "isabet": 54.5,
+     "komisyon": 144
+    },
+    "donus": {
+     "getiri": -6.33,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 134
+    },
+    "tf_5m": {
+     "getiri": -1.37,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 168
+    },
+    "tf_15m": {
+     "getiri": -5.32,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 171
+    },
+    "tf_1h": {
+     "getiri": -2.96,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 106
+    },
+    "tf_2h": {
+     "getiri": -6.77,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 72
+    },
+    "tf_4h": {
+     "getiri": -0.51,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 31
+    },
+    "tf_1d": {
+     "getiri": -3.3,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 13
+    }
+   },
+   "sebep": {
+    "Stop-loss": 25,
+    "İz süren stop": 49,
+    "Gün sonu kapanış": 11,
+    "Geri al: gün sonu kapanış": 11
+   },
+   "gunler": {
+    "islemli": 22,
+    "kazanc": 12,
+    "zarar": 10,
+    "en_kotu": -4.42
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": 0.31,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 96,
+    "kz": 39,
+    "kazanan": 31,
+    "kapanan": 47,
+    "odunc": 3,
+    "komisyon": 280
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 3,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0
+   },
+   "sure": 38,
+   "ist": {
+    "toplam_yuzde": -4.16,
+    "yillik_getiri": -35.98,
+    "max_dusus": -18.47,
+    "sharpe": -0.81,
+    "isabet": 63.0,
+    "kar_faktoru": 0.87,
+    "islem": 201,
+    "komisyon": 590.1,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -4.16,
+     "mdd": -18.47,
+     "islem": 201,
+     "komisyon": 590
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.73,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 115
+    },
+    "supertrend": {
+     "getiri": -9.88,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 150
+    },
+    "kirilim": {
+     "getiri": 4.06,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 142
+    },
+    "momentum": {
+     "getiri": -6.02,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 176
+    },
+    "donus": {
+     "getiri": -8.05,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 171
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.84,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 138
+    },
+    "tf_2h": {
+     "getiri": -8.64,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 92
+    },
+    "tf_4h": {
+     "getiri": -0.68,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 41
+    },
+    "tf_1d": {
+     "getiri": -4.4,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 17
+    }
+   },
+   "sebep": {
+    "Stop-loss": 25,
+    "İz süren stop": 54,
+    "Gün sonu kapanış": 9,
+    "Geri al: gün sonu kapanış": 12
+   },
+   "gunler": {
+    "islemli": 20,
+    "kazanc": 7,
+    "zarar": 13,
+    "en_kotu": -3.91
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": -0.16,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 87,
+    "kz": 23,
+    "kazanan": 31,
+    "kapanan": 43,
+    "odunc": 1,
+    "komisyon": 142
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Risk3_6poz",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 38,
+   "ist": {
+    "toplam_yuzde": -3.53,
+    "yillik_getiri": -31.43,
+    "max_dusus": -16.94,
+    "sharpe": -0.65,
+    "isabet": 65.4,
+    "kar_faktoru": 0.89,
+    "islem": 209,
+    "komisyon": 613.51,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -3.53,
+     "mdd": -16.94,
+     "islem": 209,
+     "komisyon": 614
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.73,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 115
+    },
+    "supertrend": {
+     "getiri": -9.88,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 150
+    },
+    "kirilim": {
+     "getiri": 4.06,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 142
+    },
+    "momentum": {
+     "getiri": -6.02,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 176
+    },
+    "donus": {
+     "getiri": -8.05,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 171
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.84,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 138
+    },
+    "tf_2h": {
+     "getiri": -8.64,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 92
+    },
+    "tf_4h": {
+     "getiri": -0.68,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 41
+    },
+    "tf_1d": {
+     "getiri": -4.4,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 17
+    }
+   },
+   "sebep": {
+    "Stop-loss": 26,
+    "İz süren stop": 54,
+    "Gün sonu kapanış": 9,
+    "Geri al: gün sonu kapanış": 15
+   },
+   "gunler": {
+    "islemli": 20,
+    "kazanc": 8,
+    "zarar": 12,
+    "en_kotu": -4.03
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": 0.5,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 95,
+    "kz": -1,
+    "kazanan": 35,
+    "kapanan": 47,
+    "odunc": 1,
+    "komisyon": 169
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Serbest80_Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.8,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 39,
+   "ist": {
+    "toplam_yuzde": -3.53,
+    "yillik_getiri": -31.43,
+    "max_dusus": -16.94,
+    "sharpe": -0.65,
+    "isabet": 65.4,
+    "kar_faktoru": 0.89,
+    "islem": 209,
+    "komisyon": 613.51,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -3.53,
+     "mdd": -16.94,
+     "islem": 209,
+     "komisyon": 614
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.73,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 115
+    },
+    "supertrend": {
+     "getiri": -9.88,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 150
+    },
+    "kirilim": {
+     "getiri": 4.06,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 142
+    },
+    "momentum": {
+     "getiri": -6.02,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 176
+    },
+    "donus": {
+     "getiri": -8.05,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 171
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.84,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 138
+    },
+    "tf_2h": {
+     "getiri": -8.64,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 92
+    },
+    "tf_4h": {
+     "getiri": -0.68,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 41
+    },
+    "tf_1d": {
+     "getiri": -4.4,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 17
+    }
+   },
+   "sebep": {
+    "Stop-loss": 26,
+    "İz süren stop": 54,
+    "Gün sonu kapanış": 9,
+    "Geri al: gün sonu kapanış": 15
+   },
+   "gunler": {
+    "islemli": 20,
+    "kazanc": 8,
+    "zarar": 12,
+    "en_kotu": -4.03
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": 0.5,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 95,
+    "kz": -1,
+    "kazanan": 35,
+    "kapanan": 47,
+    "odunc": 1,
+    "komisyon": 169
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  },
+  {
+   "pencere": "D",
+   "ad": "Serbest90_Risk3",
+   "fark": {
+    "zaman_dilimleri": {
+     "15m": 0.15,
+     "1h": 0.25,
+     "2h": 0.25,
+     "4h": 0.35
+    },
+    "tf_pencere_gun": 60,
+    "tf_adaptif_pay": 0.25,
+    "endeks_siki": true,
+    "ayi_max_pozisyon": 2,
+    "savunma": false,
+    "aciga_satis": true,
+    "kisa_max_pozisyon": 4,
+    "kisa_genis": false,
+    "gunluk_min_islem": 0,
+    "gunluk_min_saat": 620,
+    "gun_ici": true,
+    "gun_ici_kosul": "kar",
+    "atr_zaman_dilimi": "1h",
+    "stop_atr_kat": 1.5,
+    "iz_suren_atr_kat": 2.0,
+    "basabas_atr_kat": 0.75,
+    "serbest_esik": 0.9,
+    "islem_basina_risk_yuzde": 3.0,
+    "max_pozisyon_yuzde": 45.0,
+    "max_acik_pozisyon": 6
+   },
+   "sure": 38,
+   "ist": {
+    "toplam_yuzde": -12.01,
+    "yillik_getiri": -73.91,
+    "max_dusus": -12.93,
+    "sharpe": -4.27,
+    "isabet": 55.4,
+    "kar_faktoru": 0.59,
+    "islem": 151,
+    "komisyon": 520.75,
+    "gun_sayisi": 24
+   },
+   "yillik": {
+    "2026": {
+     "getiri": -12.01,
+     "mdd": -12.93,
+     "islem": 151,
+     "komisyon": 521
+    }
+   },
+   "tf_agirlik": {
+    "5m": 0.0,
+    "15m": 0.15,
+    "1h": 0.25,
+    "2h": 0.25,
+    "4h": 0.35,
+    "1d": 0.0
+   },
+   "golge": {
+    "trend": {
+     "getiri": -5.73,
+     "islem": 28,
+     "isabet": 57.1,
+     "komisyon": 115
+    },
+    "supertrend": {
+     "getiri": -9.88,
+     "islem": 36,
+     "isabet": 44.4,
+     "komisyon": 150
+    },
+    "kirilim": {
+     "getiri": 4.06,
+     "islem": 32,
+     "isabet": 62.5,
+     "komisyon": 142
+    },
+    "momentum": {
+     "getiri": -6.02,
+     "islem": 42,
+     "isabet": 57.1,
+     "komisyon": 176
+    },
+    "donus": {
+     "getiri": -8.05,
+     "islem": 40,
+     "isabet": 45.0,
+     "komisyon": 171
+    },
+    "tf_5m": {
+     "getiri": -1.76,
+     "islem": 50,
+     "isabet": 32.0,
+     "komisyon": 216
+    },
+    "tf_15m": {
+     "getiri": -6.86,
+     "islem": 52,
+     "isabet": 30.8,
+     "komisyon": 219
+    },
+    "tf_1h": {
+     "getiri": -3.84,
+     "islem": 32,
+     "isabet": 43.8,
+     "komisyon": 138
+    },
+    "tf_2h": {
+     "getiri": -8.64,
+     "islem": 22,
+     "isabet": 36.4,
+     "komisyon": 92
+    },
+    "tf_4h": {
+     "getiri": -0.68,
+     "islem": 10,
+     "isabet": 60.0,
+     "komisyon": 41
+    },
+    "tf_1d": {
+     "getiri": -4.4,
+     "islem": 4,
+     "isabet": 0.0,
+     "komisyon": 17
+    }
+   },
+   "sebep": {
+    "Stop-loss": 22,
+    "İz süren stop": 37,
+    "Gün sonu kapanış": 6,
+    "Geri al: gün sonu kapanış": 9
+   },
+   "gunler": {
+    "islemli": 19,
+    "kazanc": 4,
+    "zarar": 15,
+    "en_kotu": -3.82
+   },
+   "ayi": {
+    "gun": 22,
+    "getiri": -9.88,
+    "endeks": -6.82
+   },
+   "savunma": {
+    "islem": 0,
+    "kz": 0,
+    "komisyon": 0
+   },
+   "kisa": {
+    "islem": 77,
+    "kz": -39,
+    "kazanan": 25,
+    "kapanan": 37,
+    "odunc": 2,
+    "komisyon": 219
+   },
+   "endeks_toplam": -8.94,
+   "endeks_yillik": {
+    "2026": -8.8
+   }
+  }
+ ]
+}
