@@ -38,7 +38,7 @@ def ts(y, m, d, sa=9, dk=0):
     return datetime(y, m, d, sa, dk, tzinfo=TZ).timestamp()
 
 
-SON_T = ts(2026, 12, 8, 18, 10)   # canlı dönem dahil: 8 Aralık kapanışına kadar
+SON_T = ts(2026, 12, 11, 12, 0)   # canlı dönem dahil
 PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 11, 10),
            "U2": ts(2024, 4, 15), "U3": ts(2024, 6, 17), "U4": ts(2024, 9, 16), "K2": ts(2026, 9, 22),
            "Y": ts(2025, 7, 1), "Y2": ts(2025, 9, 1)}
@@ -59,17 +59,16 @@ C3 = dict(CANLI, gunluk_min_saat=620, gunluk_min_islem=3)
 GI = dict(C3, gun_ici=True)
 S1 = dict(GI, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75)
 GK = dict(GI, gun_ici_kosul="kar")
+YENI = dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0)
 SETLER = {
-    "Eski_cok_gunluk": dict(C3, gun_ici=False),
-    "Eski_zorunsuz": dict(C3, gun_ici=False, gunluk_min_islem=0),
-    "Eski_kar1": dict(C3, gun_ici=False, kar_al_r=1.0),
-    "Eski_kar2": dict(C3, gun_ici=False, kar_al_r=2.0),
-    "GI_4s_zorunsuz": dict(GI, gunluk_min_islem=0),
-    "GKar_4s": dict(GK),
-    "GKar_4s_zorunsuz": dict(GK, gunluk_min_islem=0),
-    "GKar_4s_1islem": dict(GK, gunluk_min_islem=1),
-    "GKar_4s_kar2": dict(GK, kar_al_r=2.0),
-    "GKar_1s_zorunsuz": dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0),
+    "Canli": dict(YENI),
+    "Gevsek_endeks": dict(YENI, endeks_siki=False),
+    "Genis_kisa": dict(YENI, kisa_genis=True),
+    "Gevsek_ikisi": dict(YENI, endeks_siki=False, kisa_genis=True),
+    "Gunde1_zorunlu": dict(YENI, gunluk_min_islem=1),
+    "Gunde2_zorunlu": dict(YENI, gunluk_min_islem=2),
+    "Gevsek_gunde1": dict(YENI, endeks_siki=False, kisa_genis=True, gunluk_min_islem=1),
+    "Esik_dusuk": dict(YENI, giris_esigi=0.2),
 }
 ANA = list(SETLER)
 ISLER = [(p, ad) for p in ("K", "K2", "D") for ad in ANA]
