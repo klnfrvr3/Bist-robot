@@ -552,6 +552,8 @@ class Konsey:
         yt = datetime.fromtimestamp(T, TZ)
         dk = yt.hour * 60 + yt.minute
         giris_kapali = gun_ici and dk >= int(a.get("gun_ici_son_giris", 1020))
+        if dk < int(a.get("acilis_bekle", 0) or 0):
+            giris_kapali = True          # açılış dalgalanması: ilk dakikalarda yeni pozisyon yok
         kosul = a.get("gun_ici_kosul", "hepsi")
         if gun_ici and dk >= int(a.get("gun_ici_kapat", 1065)):
             for _, p in aktif_p:

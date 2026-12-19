@@ -90,6 +90,7 @@ VARSAYILAN = {
     # Durgun pozisyon (Freqtrade ROI tablosu fikri): bu kadar işlem günü geçti ve kâr riskin yarısına
     # ulaşmadıysa çık, parayı daha iyi fırsata aktar
     "gun_ici": True,                   # kullanıcı isteği: gün içinde açılan her pozisyon aynı gün kapanır
+    "acilis_bekle": 0,                 # dakika (ör. 630 = 10:30): bu saatten önce yeni pozisyon açılmaz
     "gun_ici_son_giris": 1020,         # dakika: 17:00'den sonra yeni pozisyon açılmaz
     "gun_ici_kapat": 1065,             # dakika: 17:45 mumunda gün sonu kapanışı
     "gun_ici_kosul": "kar",            # kar: gün sonunda kârdakiler kapanır, zarardakiler stop/sinyalle yönetilir (14. tur)

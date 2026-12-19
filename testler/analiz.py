@@ -38,8 +38,8 @@ def ts(y, m, d, sa=9, dk=0):
     return datetime(y, m, d, sa, dk, tzinfo=TZ).timestamp()
 
 
-SON_T = ts(2026, 12, 11, 12, 0)   # canlı dönem dahil
-PENCERE = {"K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 11, 10),
+SON_T = ts(2026, 12, 18, 18, 10)   # canlı dönem dahil
+PENCERE = {"H": ts(2026, 12, 14), "A": ts(2026, 12, 1), "K": ts(2026, 9, 8), "U": ts(2024, 2, 15), "D": ts(2026, 11, 10),
            "U2": ts(2024, 4, 15), "U3": ts(2024, 6, 17), "U4": ts(2024, 9, 16), "K2": ts(2026, 9, 22),
            "Y": ts(2025, 7, 1), "Y2": ts(2025, 9, 1)}
 FONLAR = ["GLDTR", "OPTLR"]      # savunma varlıkları: altın katılım BYF, TLREF (gecelik faiz) BYF
@@ -60,18 +60,22 @@ GI = dict(C3, gun_ici=True)
 S1 = dict(GI, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75)
 GK = dict(GI, gun_ici_kosul="kar")
 YENI = dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0)
+ESKI = dict(YENI, serbest_esik=0.0)
 SETLER = {
-    "Canli": dict(YENI),
-    "Serbest70": dict(YENI, serbest_esik=0.7),
-    "Serbest80": dict(YENI, serbest_esik=0.8),
-    "Serbest90": dict(YENI, serbest_esik=0.9),
-    "Risk3": dict(YENI, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0),
-    "Risk3_6poz": dict(YENI, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0, max_acik_pozisyon=6, kisa_max_pozisyon=4),
-    "Serbest80_Risk3": dict(YENI, serbest_esik=0.8, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0, max_acik_pozisyon=6, kisa_max_pozisyon=4),
-    "Serbest90_Risk3": dict(YENI, serbest_esik=0.9, islem_basina_risk_yuzde=3.0, max_pozisyon_yuzde=45.0, max_acik_pozisyon=6, kisa_max_pozisyon=4),
+    "Canli_S80": dict(YENI, serbest_esik=0.8),
+    "S0": dict(ESKI),
+    "S0_bekle1030": dict(ESKI, acilis_bekle=630),
+    "S80_bekle1030": dict(YENI, serbest_esik=0.8, acilis_bekle=630),
+    "S0_kisasiz": dict(ESKI, aciga_satis=False),
+    "S0_4s_stop": dict(ESKI, atr_zaman_dilimi="4h", stop_atr_kat=2.0, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5),
+    "S0_4s_bekle": dict(ESKI, atr_zaman_dilimi="4h", stop_atr_kat=2.0, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5, acilis_bekle=630),
+    "S0_1s_genis_iz": dict(ESKI, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5),
+    "S0_genis_bekle": dict(ESKI, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5, acilis_bekle=630),
+    "S0_esik40_bekle": dict(ESKI, giris_esigi=0.4, acilis_bekle=630),
+    "Coklu_gun": dict(ESKI, gun_ici=False, atr_zaman_dilimi="4h", stop_atr_kat=2.0, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5),
 }
 ANA = list(SETLER)
-ISLER = [(p, ad) for p in ("K", "K2", "D") for ad in ANA]
+ISLER = [(p, ad) for p in ("K", "D", "A", "H") for ad in ANA]
 
 SERILER = None
 ENDEKS = None
