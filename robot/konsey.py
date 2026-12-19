@@ -269,8 +269,23 @@ class Konsey:
                 asagi = self._goreli_guc(sym, T) is False      # BIST100'den zayıf
         if self.ayar.get("goreli_guc_filtresi", False) and rejim and self.endeks:
             rejim = self._goreli_guc(sym, T) is not False
+        kap = self._kap(sym, T)
+        if kap and konsey is not None:
+            konsey = max(-1.0, min(1.0, konsey + float(self.ayar.get("kap_agirlik", 0.2)) * kap))
         return {"konsey": konsey, "motor": motor_skor, "tf": tf_skor, "rejim": rejim, "asagi": asagi,
-                "atr": atr, "atrs": atrs, "fiyat": fiyat, "T": T}
+                "atr": atr, "atrs": atrs, "fiyat": fiyat, "T": T, "kap": kap}
+
+    def _kap(self, sym, T):
+        """KAP bildirim etkisi (-1..1); kayıt yoksa 0. Saat başına bir kez hesaplanır."""
+        kayit = getattr(self, "kap_kayit", None)
+        if not kayit or not self.ayar.get("kap_analizi", True):
+            return 0.0
+        anah = int(T // 3600)
+        if getattr(self, "_kap_anah", None) != anah:
+            from .kap import etkiler
+            self._kap_tablo = etkiler(kayit, T, int(self.ayar.get("kap_sure_gun", 3)))
+            self._kap_anah = anah
+        return self._kap_tablo.get(sym, 0.0)
 
     def _aktif(self):
         """Konsey'de oy kullanan motorlar (kapalı motorlar gölge portföyde çalışmaya devam eder)."""
@@ -668,7 +683,7 @@ class Konsey:
     def gerekce(self, sk, tur, T):
         """Emrin nedeni: hangi zaman dilimlerinin puanı ve ağırlığı, hangi yöntemler, piyasa durumu."""
         r = lambda x: None if x is None or x != x else round(float(x), 3)
-        return {"tur": tur, "toplam": r(sk.get("konsey")),
+        return {"tur": tur, "kap": round(float(sk.get("kap") or 0), 2), "toplam": r(sk.get("konsey")),
                 "tf": {t: r(v) for t, v in (sk.get("tf") or {}).items()},
                 "agirlik": {t: round(float(w) * 100) for t, w in self.tf_agirlik.items() if w > 0},
                 "motor": {m: r(v) for m, v in (sk.get("motor") or {}).items() if m in self._aktif()},

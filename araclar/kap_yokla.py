@@ -1,25 +1,28 @@
-"""KAP erişim yoklaması 3: bildirim detay metni nerede."""
-import re
-import urllib.request
+"""KAP analizinin uçtan uca denemesi: son 3 günün bildirimlerini YİP dışı bütün hisseler için analiz eder."""
+import json
+import os
+import sys
+import time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from robot.evren import evren_olustur  # noqa: E402
+from robot.kap import analiz_et, etkiler  # noqa: E402
 
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-
-
-def al(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "tr"})
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return r.read().decode("utf-8", "replace")
-
-
-for idx in (1713960, 1713969, 1713967):
-    t = al("https://www.kap.org.tr/tr/Bildirim/%d" % idx)
-    print("== ", idx, len(t))
-    for anahtar in ("notificationDetailMessage", "Açıklamalar", "aciklama", "htmlMessage", "message"):
-        for m in list(re.finditer(anahtar, t))[:3]:
-            print("--", anahtar, m.start(), repr(t[m.start(): m.start() + 600]))
-    # büyük metin blokları
-    for m in re.finditer(r'"(?:[^"\\]|\\.){400,}"', t):
-        s = m.group(0)
-        if "className" in s[:200] or "_next" in s[:200]:
-            continue
-        print("BLOK", m.start(), repr(s[:900]))
+try:
+    os.makedirs("/tmp/ev", exist_ok=True); ev = evren_olustur("/tmp/ev")
+    sem = set(ev.get("izinli") or [])
+except Exception as e:
+    print("evren alınamadı:", e)
+    sem = set()
+print("hisse sayısı", len(sem))
+t0 = time.time()
+k = analiz_et(sem, None, gun_geri=3)
+print("süre %.0f sn, kayıt %d" % (time.time() - t0, len(k)))
+from collections import Counter
+print(Counter(r["yon"] for r in k))
+for r in k:
+    if r["yon"] != "NÖTR":
+        print(r["zaman"], r["sembol"], r["yon"], r["etki"], "|", r["konu"], "|", r["ozet"], "|", r["neden"], "|", r["metin"][:200])
+print("--- nötr örnekleri")
+for r in [r for r in k if r["yon"] == "NÖTR"][:40]:
+    print(r["sembol"], "|", r["konu"], "|", r["ozet"], "|", r["metin"][:150])
+print(sorted(etkiler(k, time.time()).items(), key=lambda x: x[1])[:10])

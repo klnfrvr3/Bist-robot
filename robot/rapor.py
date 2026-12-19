@@ -273,6 +273,7 @@ def panel_verisi(k, ayar, mod, durum=None):
             "tf": {tf: (None if v is None else _r(v, 3)) for tf, v in (sk.get("tf") or {}).items()},
             "motor": {m: (None if v is None else _r(v, 3)) for m, v in (sk.get("motor") or {}).items()},
             "rejim": sk.get("rejim"), "karar": _karar(sk, p, sym, ayar, getattr(k, "son_endeks_ok", True)),
+            "kap": round(float(sk.get("kap") or 0), 2) or None,
             "zaman": yerel(sk["T"]).strftime("%d.%m %H:%M") if sk.get("T") else None,
         })
     for sym, sk in sorted((getattr(k, "ek_skorlar", None) or {}).items()):
@@ -283,6 +284,7 @@ def panel_verisi(k, ayar, mod, durum=None):
             "tf": {tf: (None if v is None else _r(v, 3)) for tf, v in (sk.get("tf") or {}).items()},
             "motor": {m: (None if v is None else _r(v, 3)) for m, v in (sk.get("motor") or {}).items()},
             "rejim": sk.get("rejim"), "karar": "Robotun işlem listesi dışında (düşük hacim) · yalnız puan",
+            "kap": round(float(sk.get("kap") or 0), 2) or None,
             "zaman": yerel(sk["T"]).strftime("%d.%m %H:%M") if sk.get("T") else None, "dis": True,
         })
     sinyaller.sort(key=lambda r: -(r["konsey"] if r["konsey"] is not None else -9))

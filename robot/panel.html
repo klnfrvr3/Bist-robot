@@ -301,6 +301,7 @@ main{min-width:0}
       <button data-p="kazanc"><span class="ic">₺</span>Kazançlar ve varlık</button>
       <button data-p="fiyat"><span class="ic">≡</span>Fiyatlar ve takip <span class="c" id="cTakip"></span></button>
       <button data-p="sinyal"><span class="ic">◎</span>Hisse puanları</button>
+      <button data-p="kap"><span class="ic">📰</span>KAP bildirimleri</button>
       <button data-p="ayar"><span class="ic">✎</span>Ayarlar</button>
     </nav>
     <main>
@@ -373,6 +374,16 @@ main{min-width:0}
         <div id="grafikPuan" style="margin-top:10px"></div></div></div>
       <div class="card" style="margin-top:12px"><div class="hd"><h3>Robotun referans aldığı zaman dilimleri</h3></div><div class="bd"><div class="tw" id="referansTablo"></div></div></div>
       <div class="note" style="margin-top:10px">Yeşil kesik çizgiler <b>destek</b>, kırmızı kesik çizgiler <b>direnç</b> seviyeleridir (seçili zaman diliminin son 150 mumundaki — günlükte son 180 günün — tepe ve diplerinin birbirine %1,5'ten yakın olanları toplanarak bulunur; parantezdeki sayı seviyenin kaç kez test edildiği). Oklar robotun işlemleridir: ▲ alış / açığa satışı kapatma, ▼ satış / açığa satış. Açık pozisyonda mavi çizgi giriş, turuncu stop, mor hedef.</div>
+    </div>
+
+    <div class="pane" id="p-kap">
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <input type="text" id="kapAra" placeholder="Hisse ara" autocomplete="off" style="text-transform:uppercase;width:150px">
+        <select id="kapYon"><option value="">Tümü</option><option value="OLUMLU">Olumlu</option><option value="OLUMSUZ">Olumsuz</option><option value="NÖTR">Nötr</option></select>
+        <span class="mut" id="kapBilgi"></span>
+      </div>
+      <div class="tw" id="kapTablo"></div>
+      <div class="note" style="margin-top:10px">Robot KAP bildirimlerini her gün 18:40'ta (gün sonu), 22:30'da ve sabah 09:00'da okur. Konu, özet ve özel durum açıklamasının metni olumlu / olumsuz ifadelere göre değerlendirilir. Olumlu bildirim hissenin puanını en fazla <b>+20</b>, olumsuz bildirim en fazla <b>−20</b> kaydırır; etki ilk gün tam uygulanır, 3. günün sonunda sıfırlanır. Finansal raporlar, devre kesici, genel kurul gibi bildirimler puanı etkilemez.</div>
     </div>
 
     <div class="pane" id="p-sinyal">
@@ -631,6 +642,7 @@ function gerekceMetni(g, yon, sym){
   const piyasa = g.ayi ? 'BIST100 günlük ortalamasının altında (düşüş piyasası)' : 'BIST100 günlük ortalamasının üstünde';
   return `<b>${kisa?'Açığa satış':'Alım'}:</b> ${amac} Toplam puan <b>${p(g.toplam)}</b>.<br>`+
     `<b>Baktığım grafikler:</b> ${tfMetin}${en?` — en etkili <b>${ad[en]}</b> grafiği`:''}.<br>`+
+    (g.kap? `<b>KAP bildirimi:</b> ${g.kap>0?'olumlu':'olumsuz'} bildirim puanı ${g.kap>0?'+':'−'}${Math.round(Math.abs(g.kap)*20)} etkiledi.<br>` : '')+
     `<b>En güçlü yöntem:</b> ${M.length? `${MOTOR_KISA[M[0][0]]||M[0][0]} (${p(M[0][1])})` : '—'}. ${piyasa}.<br>`+
     `<span class="mut">Emir ${ad[g.taban]||g.taban} mumunda verildi, anlık fiyattan doldu.${g.yeniden?' Puanlar giriş anı verisinden yeniden hesaplandı.':''}</span>`;
 }
@@ -874,6 +886,33 @@ const TF_AD_UZ={'5m':'5 dk','15m':'15 dk','1h':'1 saat','2h':'2 saat','4h':'4 sa
 async function uzunYukle(){ if(UZUN&&Date.now()-UZUN_T<30*60000) return UZUN;
   try{ UZUN=(await (await fetch('veri/uzun_puan.json?t='+Date.now(),{cache:'no-store'})).json()).puan||{}; UZUN_T=Date.now(); }catch(e){ UZUN=UZUN||{}; }
   return UZUN; }
+let KAP=null, KAP_T=0;
+async function kapYukle(zorla){ if(!zorla&&KAP&&Date.now()-KAP_T<10*60000) return KAP;
+  try{ KAP=await (await fetch('veri/kap.json?t='+Date.now(),{cache:'no-store'})).json(); KAP_T=Date.now(); }catch(e){ KAP=KAP||{kayitlar:[]}; }
+  return KAP; }
+function kapEtiket(v){ if(!v) return ''; const r=v>0?'var(--pos)':'var(--neg)'; return ` <span title="KAP bildirim etkisi" style="font-size:11px;font-weight:600;color:${r};border:1px solid ${r};border-radius:4px;padding:0 4px">KAP ${v>0?'+':'−'}${Math.round(Math.abs(v)*20)}</span>`; }
+async function kapCiz(){
+  const d=await kapYukle(); const q=$('#kapAra').value.trim().toUpperCase(), yon=$('#kapYon').value;
+  const L=(d.kayitlar||[]).filter(r=>(!q||r.sembol.includes(q))&&(!yon||r.yon===yon));
+  const w=d.agirlik||0.2;
+  $('#kapBilgi').textContent = d.guncelleme? `son analiz ${d.guncelleme} · ${L.length} bildirim` : 'henüz analiz yapılmadı';
+  if(!L.length){ $('#kapTablo').innerHTML='<table><tbody><tr class="empty"><td>Bildirim yok</td></tr></tbody></table>'; return; }
+  const g=new Map(); for(const r of L){ const t=(r.zaman||'').slice(6,10)+'-'+(r.zaman||'').slice(3,5)+'-'+(r.zaman||'').slice(0,2); if(!g.has(t)) g.set(t,[]); g.get(t).push(r); }
+  let rows='';
+  for(const [t,R] of g){
+    const ol=R.filter(r=>r.yon==='OLUMLU').length, os=R.filter(r=>r.yon==='OLUMSUZ').length;
+    rows+=`<tr class="gunbas"><td class="l" colspan="5"><b>${gunBasligi(t)}</b> <span class="mut">· ${R.length} bildirim · ${ol} olumlu · ${os} olumsuz</span></td></tr>`;
+    rows+=R.map(r=>{ const renk=r.yon==='OLUMLU'?'var(--pos)':r.yon==='OLUMSUZ'?'var(--neg)':'var(--mut,#888)';
+      const etki=r.etki? `${r.etki>0?'+':'−'}${Math.round(Math.abs(r.etki)*w*100)} puan` : 'etkisiz';
+      return `<tr><td class="l num">${esc((r.zaman||'').slice(11,16))}</td><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(r.sembol)}">${esc(r.sembol)}</a></b></td>
+        <td class="l"><b style="color:${renk}">${r.yon}</b><br><span class="mut" style="font-size:12px">${etki}</span></td>
+        <td class="l" style="white-space:normal;min-width:320px;font-size:12.5px;line-height:1.45"><a href="${esc(r.url)}" target="_blank" rel="noopener"><b>${esc(r.konu||'')}</b></a>${r.ozet&&r.ozet!==r.konu?` — ${esc(r.ozet)}`:''}${r.metin?`<br><span class="mut">${esc(r.metin.slice(0,260))}${r.metin.length>260?'…':''}</span>`:''}</td>
+        <td class="l" style="white-space:normal;min-width:200px;font-size:12.5px">${(r.neden||[]).map(esc).join('<br>')}</td></tr>`; }).join('');
+  }
+  $('#kapTablo').innerHTML=`<table><thead><tr><th class="l">Saat</th><th class="l">Hisse</th><th class="l">Değerlendirme</th><th class="l">Bildirim</th><th class="l">Neden</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+$('#kapAra').oninput=kapCiz; $('#kapYon').onchange=kapCiz;
+
 function sinyalCiz(){
   const S=PANEL.sinyaller||[];
   const TFS=['5m','15m','1h','2h','4h','1d'];
@@ -888,7 +927,7 @@ function sinyalCiz(){
   if(!UZUN){ uzunYukle().then(()=>{ if($('#p-sinyal').classList.contains('on')) sinyalCiz(); }); }
   const U=UZUN||{};
   const bas=t=>{ if(UZUN_TF.includes(t)) return `<th class="l">${TF_AD_UZ[t]}<div class="mut" style="font-weight:400;font-size:11px">izleme</div></th>`; const z=Z[t]; const w=z&&z.agirlik>0? `<div class="mut" style="font-weight:400;font-size:11px">karara %${N0.format(z.agirlik)}</div>` : `<div class="mut" style="font-weight:400;font-size:11px">izleme</div>`; return `<th class="l">${ad[t]}${w}</th>`; };
-  $('#sinyalTablo').innerHTML = L.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Toplam puan</th>${TFS.concat(UZUN_TF).map(bas).join('')}<th>Fiyat</th><th class="l">Karar</th></tr></thead><tbody>${L.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l">${puanHucre(x.konsey)}</td>${TFS.map(t=>`<td class="l">${puanHucre(x.tf?x.tf[t]:null)}</td>`).join('')}${UZUN_TF.map(t=>`<td class="l">${puanHucre(U[x.sembol]?U[x.sembol][t]:null)}</td>`).join('')}<td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l mut">${esc(x.karar||'')}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Eşleşen hisse yok</td></tr></tbody></table>';
+  $('#sinyalTablo').innerHTML = L.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Toplam puan</th>${TFS.concat(UZUN_TF).map(bas).join('')}<th>Fiyat</th><th class="l">Karar</th></tr></thead><tbody>${L.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${kapEtiket(x.kap)}</td><td class="l">${puanHucre(x.konsey)}</td>${TFS.map(t=>`<td class="l">${puanHucre(x.tf?x.tf[t]:null)}</td>`).join('')}${UZUN_TF.map(t=>`<td class="l">${puanHucre(U[x.sembol]?U[x.sembol][t]:null)}</td>`).join('')}<td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l mut">${esc(x.karar||'')}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Eşleşen hisse yok</td></tr></tbody></table>';
   $('#sinyalNot').innerHTML = puanMetni() + ` Zaman dilimi sütunları, o grafikte (5 dk, 15 dk, 1 saat …) motorların verdiği puandır; toplam puan bunların "karara" yazan ağırlıklarla ortalamasıdır. Haftalık ve aylık puan aynı motorlarla haftalık/aylık mumlardan; yıllık ve tüm zamanlar puanı ise dönem getirisinin oynaklığa oranından hesaplanır (günde bir güncellenir, karara katılmaz).`;
 }
 $('#puanAra')&&($('#puanAra').oninput=()=>sinyalCiz());
@@ -1266,7 +1305,7 @@ function segSecim(id){
 }
 function menuKapat(){ $('#tabs').classList.remove('acik'); $('#perde').classList.remove('acik'); }
 function sekme(ad){ const b=$$('#tabs button').find(x=>x.dataset.p===ad); if(b) b.click(); }
-$$('#tabs button').forEach(b=>b.onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p)); menuKapat(); window.scrollTo(0,0); hepsiniCiz(); if(b.dataset.p==='fiyat') fiyatYukle(true); if(b.dataset.p==='grafik') grafikAc(); });
+$$('#tabs button').forEach(b=>b.onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p)); menuKapat(); window.scrollTo(0,0); hepsiniCiz(); if(b.dataset.p==='fiyat') fiyatYukle(true); if(b.dataset.p==='grafik') grafikAc(); if(b.dataset.p==='kap') kapYukle(true).then(kapCiz); });
 $('#menuBtn').onclick=()=>{ $('#tabs').classList.toggle('acik'); $('#perde').classList.toggle('acik'); };
 $('#perde').onclick=menuKapat;
 document.addEventListener('click',e=>{ const a=e.target.closest('.grafikLink'); if(!a) return; e.preventDefault(); GRAFIK_SYM=a.dataset.s; sekme('grafik'); });

@@ -370,6 +370,56 @@ class Bulut:
         liste = [s for s in sicak if s in mevcut] + sorted(s for s in mevcut if s not in sicak)
         self._yaz(os.path.join("grafik", "liste.json"), liste)
 
+    KAP_SAATLERI = ((9, 0), (18, 40), (22, 30))
+
+    def kap_yukle(self):
+        try:
+            with open(os.path.join(self.veri_dir, "kap.json"), encoding="utf-8") as f:
+                d = json.load(f)
+            self.k.kap_kayit = d.get("kayitlar") or []
+            self._kap_son = float(d.get("T") or 0)
+        except Exception:
+            self.k.kap_kayit, self._kap_son = [], 0.0
+        self.k._kap_anah = None
+
+    def kap_kontrol(self, zorla=False):
+        """KAP bildirimlerini gün sonunda (18:40), akşam (22:30) ve sabah (09:00) analiz et; puanlara uygula."""
+        if not self.ayar.get("kap_analizi", True):
+            return False
+        if not hasattr(self, "_kap_son") or not hasattr(self.k, "kap_kayit"):
+            self.kap_yukle()
+        tr = simdi_tr()
+        son_slot = None
+        for h, m in self.KAP_SAATLERI:
+            t = tr.replace(hour=h, minute=m, second=0, microsecond=0).timestamp()
+            if t <= time.time():
+                son_slot = t
+        if son_slot is None:
+            son_slot = tr.replace(hour=0, minute=0, second=0).timestamp() - 1.5 * 3600   # dünün 22:30'u
+        if not zorla and self._kap_son >= son_slot:
+            return False
+        from robot.kap import analiz_et
+        semboller = set(self.k.veri) | set((self.evren or {}).get("izinli") or [])
+        onceki = getattr(self.k, "kap_kayit", None) or []
+        kayit = analiz_et(semboller, onceki, gun_geri=1 if onceki else 3, log=self.log)
+        self._kap_son = time.time()
+        w = float(self.ayar.get("kap_agirlik", 0.2))
+        self.k.kap_kayit = kayit
+        self.k._kap_anah = None
+        # yayımlanan puanları hemen güncelle (bir sonraki seansı beklemeden)
+        for tablo in (self.k.son_skorlar, getattr(self.k, "ek_skorlar", None) or {}):
+            for sym, sk in tablo.items():
+                if sk.get("konsey") is None:
+                    continue
+                yeni = self.k._kap(sym, time.time())
+                eski = float(sk.get("kap") or 0)
+                if abs(yeni - eski) > 1e-9:
+                    sk["konsey"] = max(-1.0, min(1.0, sk["konsey"] + w * (yeni - eski)))
+                    sk["kap"] = yeni
+        self._yaz("kap.json", {"T": self._kap_son, "guncelleme": simdi_tr().strftime("%d.%m.%Y %H:%M"),
+                               "agirlik": w, "sure_gun": int(self.ayar.get("kap_sure_gun", 3)), "kayitlar": kayit})
+        return True
+
     def ek_puan(self, zorla=False):
         """Robot evreni dışındaki YİP dışı hisseler: veriyi tazele (seansta ~30 dk'da bir), puanlarını
         robotla aynı motorlarla hesapla ve grafik dosyalarını puanla yaz. Bu hisselerde işlem yapılmaz."""
@@ -492,6 +542,8 @@ class Bulut:
         self.log("Bulut robotu başladı (sürüm %s, çalışma süresi en fazla %d dk)." % (
             SURUM, (self.bitis - time.time()) / 60))
         var = self.durum_oku()
+        if var:
+            self.kap_yukle()
         if not self.komut_uygula() and not var:
             self.log("Durum yok, komut yok: 5.000 TL ile şimdi başlatılıyor.")
             self.sifirla(5000.0, time.time())
@@ -522,6 +574,11 @@ class Bulut:
                     self.ek_grafik()
                 except Exception as e:
                     self.log("UYARI ek grafik: %s" % e)
+                try:
+                    if self.kap_kontrol():
+                        self.yayinla(zorla=True)
+                except Exception as e:
+                    self.log("UYARI KAP: %s" % e)
                 self.uyu(max(5, min(240, kalan - DONGU - 150)))
                 try:
                     if self.komut_uygula():          # uygulamadan gelen sıfırlama seans dışında da uygulanır
