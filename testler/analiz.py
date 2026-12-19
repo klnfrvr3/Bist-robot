@@ -30,7 +30,7 @@ from robot.rapor import istatistik  # noqa: E402
 from robot.veri import VeriYoneticisi, TZ, gun_no  # noqa: E402
 
 CIKTI = os.path.join(KOK, "analiz_sonuc")
-N = int(os.environ.get("ANALIZ_HISSE", "120"))
+N = int(os.environ.get("ANALIZ_HISSE", "600"))   # veri birleşimi; her ayar kendi dinamik_evren değerini kullanır
 SERMAYE = 5000.0
 
 
@@ -62,20 +62,13 @@ GK = dict(GI, gun_ici_kosul="kar")
 YENI = dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0)
 ESKI = dict(YENI, serbest_esik=0.0)
 SETLER = {
-    "Canli_S80": dict(YENI, serbest_esik=0.8),
-    "S0": dict(ESKI),
-    "S0_bekle1030": dict(ESKI, acilis_bekle=630),
-    "S80_bekle1030": dict(YENI, serbest_esik=0.8, acilis_bekle=630),
-    "S0_kisasiz": dict(ESKI, aciga_satis=False),
-    "S0_4s_stop": dict(ESKI, atr_zaman_dilimi="4h", stop_atr_kat=2.0, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5),
-    "S0_4s_bekle": dict(ESKI, atr_zaman_dilimi="4h", stop_atr_kat=2.0, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5, acilis_bekle=630),
-    "S0_1s_genis_iz": dict(ESKI, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5),
-    "S0_genis_bekle": dict(ESKI, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5, acilis_bekle=630),
-    "S0_esik40_bekle": dict(ESKI, giris_esigi=0.4, acilis_bekle=630),
-    "Coklu_gun": dict(ESKI, gun_ici=False, atr_zaman_dilimi="4h", stop_atr_kat=2.0, iz_suren_atr_kat=3.0, basabas_atr_kat=1.5),
+    "Evren120": dict(ESKI, dinamik_evren=120),
+    "Evren250": dict(ESKI, dinamik_evren=250),
+    "Evren400": dict(ESKI, dinamik_evren=400),
+    "Evren600": dict(ESKI, dinamik_evren=600),
 }
 ANA = list(SETLER)
-ISLER = [(p, ad) for p in ("K", "D", "A", "H") for ad in ANA]
+ISLER = [(p, ad) for p in ("K", "D", "A") for ad in ANA]
 
 SERILER = None
 ENDEKS = None
@@ -159,7 +152,7 @@ def calistir(is_):
     pencere, ad = is_
     bas = PENCERE[pencere]
     t0 = time.time()
-    ayar = A.dogrula(dict(SETLER[ad], evren="liste", dinamik_evren=N, baslangic_sermayesi=SERMAYE))
+    ayar = A.dogrula(dict(dict(dinamik_evren=120, **SETLER[ad]), evren="liste", baslangic_sermayesi=SERMAYE))
     k = Konsey(ayar)
     k.hazirla(SERILER, ENDEKS, sinyaller=SIG, endeks_sinyal=ENDEKS_SIG)
     k.son_T = bas - 45 * 86400          # gölgeler 45 gün önceden ısınır
