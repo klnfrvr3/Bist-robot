@@ -205,7 +205,17 @@ def etkiler(kayitlar, T, sure_gun=3):
         if not r.get("etki"):
             continue
         yas = (T - r["T"]) / 86400.0
-        if yas < 0 or yas > sure_gun:
+        if yas < 0:
+            continue
+        # hafta sonu günleri sayılmaz: cuma akşamı gelen haber pazartesi de tam etkili
+        g = datetime.fromtimestamp(r["T"], TZ).date()
+        son = datetime.fromtimestamp(T, TZ).date()
+        while g < son:
+            g += timedelta(days=1)
+            if g.weekday() >= 5:
+                yas -= 1.0
+        yas = max(0.0, yas)
+        if yas > sure_gun:
             continue
         k = max(0.0, 1.0 - yas / sure_gun) if yas > 1 else 1.0
         out[r["sembol"]] = max(-1.0, min(1.0, out.get(r["sembol"], 0.0) + r["etki"] * k))
