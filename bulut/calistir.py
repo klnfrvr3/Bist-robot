@@ -34,6 +34,7 @@ from robot.veri import TZ, VeriYoneticisi, yerel  # noqa: E402
 
 SURUM = "2.0"
 REPO = os.environ.get("GITHUB_REPOSITORY", "klnfrvr3/Bist-robot")
+NTFY = ("https://ntfy.hostux.net", "https://ntfy.mzte.de", "https://ntfy.sh")   # ntfy.sh anonim gönderimi engelliyor (Ara 2026)
 KOMUT_KONU = "bistkonsey-d298c564c91fa7dc"      # uygulamadaki "Güncelle" düğmesi buraya {"tip":"guncelle"} yazar
 SEANS_BAS = 9 * 60 + 30                           # robot 09:30'da uyanır (borsa 10:00'da açılır, veri 15 dk gecikmeli)
 SIFIRLA_URL = "https://github.com/%s/actions/workflows/sifirla.yml" % REPO
@@ -626,26 +627,42 @@ class Bulut:
         self.fiyat_guncelle()
         self.yayinla(son=True)
 
+    def _ntfy_oku(self, konu, son):
+        """Bütün ntfy sunucularından konudaki yeni iletiler. son: {sunucu: zaman}. (sunucu, ileti) listesi."""
+        import urllib.request
+        out = []
+        for sv in NTFY:
+            try:
+                url = "%s/%s/json?poll=1&since=%d" % (sv, konu, son.get(sv, int(time.time()) - 900))
+                satirlar = urllib.request.urlopen(url, timeout=6).read().decode("utf-8").splitlines()
+            except Exception:
+                continue
+            for sat in satirlar:
+                try:
+                    m = json.loads(sat)
+                except Exception:
+                    continue
+                if m.get("event") != "message":
+                    continue
+                son[sv] = max(son.get(sv, 0), int(m["time"]) + 1)
+                out.append((sv, m))
+        return out
+
     def hata_bildirimleri(self):
         """Uygulamadan gelen hata bildirimlerini (ntfy, <konu>-hata) robot kayıtlarına yaz."""
         if time.time() - getattr(self, "_hata_bak_t", 0) < 60:
             return
         self._hata_bak_t = time.time()
         if not hasattr(self, "_hata_son"):
-            self._hata_son = int(time.time()) - 3600
-        try:
-            import urllib.request
-            url = "https://ntfy.sh/%s-hata/json?poll=1&since=%d" % (KOMUT_KONU, self._hata_son)
-            satirlar = urllib.request.urlopen(url, timeout=15).read().decode("utf-8").splitlines()
-        except Exception:
-            return
-        for sat in satirlar[-20:]:
+            self._hata_son = {sv: int(time.time()) - 3600 for sv in NTFY}
+        gorulen = set()
+        for sv, m in self._ntfy_oku(KOMUT_KONU + "-hata", self._hata_son)[-30:]:
             try:
-                m = json.loads(sat)
-                if m.get("event") != "message":
-                    continue
-                self._hata_son = max(self._hata_son, int(m["time"]) + 1)
                 i = json.loads(m.get("message") or "{}")
+                anah = (i.get("tur"), i.get("detay"), i.get("zaman"))
+                if anah in gorulen:
+                    continue
+                gorulen.add(anah)
                 self.log("UYGULAMA HATASI [%s] %s · %s · %s" % (str(i.get("tur"))[:20], str(i.get("detay"))[:200],
                                                               str(i.get("uygulama"))[:20], str(i.get("ua"))[:80]))
             except Exception:
@@ -663,29 +680,19 @@ class Bulut:
             pass
 
     def guncelle_istegi(self):
-        """Uygulamadaki "Güncelle" düğmesine basıldı mı? (ntfy.sh üzerinden; yetki gerekmez, yalnız veriyi tazeler)"""
+        """Uygulamadaki "Güncelle" düğmesine basıldı mı? (ntfy sunucuları üzerinden; yetki gerekmez, yalnız veriyi tazeler)"""
         if not hasattr(self, "_guncelle_son"):
-            self._guncelle_son = int(time.time()) - 900     # robot yeniden başlarken gelen istekler kaçmasın
-        try:
-            import urllib.request
-            url = "https://ntfy.sh/%s/json?poll=1&since=%d" % (KOMUT_KONU, self._guncelle_son)
-            satirlar = urllib.request.urlopen(url, timeout=15).read().decode("utf-8").splitlines()
-        except Exception:
-            return False
+            self._guncelle_son = {sv: int(time.time()) - 900 for sv in NTFY}   # yeniden başlarken gelenler kaçmasın
         var = False
-        for sat in satirlar:
+        for sv, m in self._ntfy_oku(KOMUT_KONU, self._guncelle_son):
             try:
-                m = json.loads(sat)
-                if m.get("event") != "message":
-                    continue
-                self._guncelle_son = max(self._guncelle_son, int(m["time"]) + 1)
                 i = json.loads(m.get("message") or "{}")
-                if i.get("tip") == "guncelle":
-                    var = True
-                elif i.get("tip", "sifirla") == "sifirla" and "x" in i:
-                    self.hizli_sifirla(m, i)
             except Exception:
                 continue
+            if i.get("tip") == "guncelle":
+                var = True
+            elif i.get("tip", "sifirla") == "sifirla" and "x" in i:
+                self.hizli_sifirla(m, i)       # aynı istek başka sunucudan da gelirse zincir tutmaz, yok sayılır
         return var
 
     def _dal_yaz(self, dal, dosya, veri, mesaj):

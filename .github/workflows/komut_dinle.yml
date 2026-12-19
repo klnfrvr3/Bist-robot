@@ -1,6 +1,6 @@
 name: Uygulamadan sermaye / sıfırlama isteğini al
 
-# Uygulamadaki "Bu sermayeyle sıfırdan başlat" düğmesi isteği ntfy.sh/bistkonsey-d298c564c91fa7dc konusuna yazar.
+# Uygulamadaki "Bu sermayeyle sıfırdan başlat" düğmesi isteği birkaç ntfy sunucusundaki bistkonsey-d298c564c91fa7dc konusuna yazar.
 # Bu iş 10 dakikada bir istekleri okur; onay anahtarı tek kullanımlık karma zinciriyle doğrulanır
 # (zincir dalındaki zincir.json: n ve v = sha256^n(anahtar)). Geçerli istek komut dalına yazılır.
 on:
@@ -32,11 +32,13 @@ jobs:
           import hashlib, json, os, re, sys, time, urllib.request
           z = json.load(open("z/zincir.json"))
           ku = json.load(open("u/kullanicilar.json"))
-          url = "https://ntfy.sh/%s/json?poll=1&since=12h" % os.environ["KONU"]
-          try:
-              satirlar = urllib.request.urlopen(url, timeout=30).read().decode("utf-8").splitlines()
-          except Exception as e:
-              print("ntfy okunamadı:", e); sys.exit(0)
+          satirlar = []
+          for sv in ("https://ntfy.hostux.net", "https://ntfy.mzte.de", "https://ntfy.sh"):
+              try:
+                  satirlar += urllib.request.urlopen("%s/%s/json?poll=1&since=12h" % (sv, os.environ["KONU"]), timeout=20).read().decode("utf-8").splitlines()
+              except Exception as e:
+                  print("ntfy okunamadı:", sv, e)
+          satirlar.sort(key=lambda t: (json.loads(t).get("time", 0) if t.strip().startswith("{") else 0))
           kabul = None
           kul_degisti = False
           sifre_degisti = False

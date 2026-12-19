@@ -11,4 +11,4 @@ jobs:
       - run: python3 araclar/yoklama.py
         continue-on-error: true
       - name: İstek kanalları
-        run: bash araclar/kanal_yokla.sh
+        run: UCTAN=1 bash araclar/kanal_yokla.sh

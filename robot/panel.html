@@ -969,16 +969,25 @@ function evrenBilgi(){
 }
 // ---- Giriş, kullanıcılar ve yönetici istekleri ----
 // Kullanıcı listesi (kullanicilar dalı) ve yönetici onay zinciri (zincir dalı) GitHub'dan okunur.
-// Yönetici istekleri ntfy.sh üzerinden robota gider; her istek zincirin bir halkasını harcar.
+// Yönetici istekleri ntfy sunucuları üzerinden robota gider; her istek zincirin bir halkasını harcar.
 const API='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/';
 const KOMUT_KONU='bistkonsey-d298c564c91fa7dc';
+// ntfy.sh Aralık 2026'da anonim gönderimleri engellemeye başladı (403 "blocked"); istek aynı anda birkaç
+// ntfy sunucusuna gönderilir, robot hepsini dinler. Biri ulaşırsa yeter; zincir aynı isteğin iki kez işlenmesini önler.
+const NTFY=['https://ntfy.hostux.net','https://ntfy.mzte.de','https://ntfy.sh'];
+async function ntfyGonder(konu, govde){
+  const sonuc=await Promise.allSettled(NTFY.map(s=>fetch(s+'/'+konu,{method:'POST',body:govde}).then(r=>{ if(!r.ok) throw new Error(s.replace('https://','')+' '+r.status); return s; })));
+  const ok=sonuc.filter(x=>x.status==='fulfilled');
+  if(!ok.length) throw new Error('ntfy erişilemedi: '+sonuc.map(x=>x.reason&&x.reason.message||'?').join(', '));
+  return ok.map(x=>x.value);
+}
 // Uygulamada oluşan hatalar robota bildirilir (robot kayıtlarında 'UYGULAMA HATASI' olarak görünür); şifre gönderilmez.
 const HATA_KONU=KOMUT_KONU+'-hata'; let _hataSon={};
 function hataBildir(tur, detay){
   try{ const a=tur+':'+String(detay).slice(0,80); if(_hataSon[a]&&Date.now()-_hataSon[a]<10*60000) return; _hataSon[a]=Date.now();
     const o=oturum&&oturum();
-    fetch('https://ntfy.sh/'+HATA_KONU,{method:'POST',body:JSON.stringify({tur, detay:String(detay).slice(0,500), ad:o?o.ad:'', ua:navigator.userAgent.slice(0,160),
-      uygulama:(window.Uygulama&&Uygulama.surum)?String(Uygulama.surum()):'tarayıcı', sayfa:location.href.slice(0,80), zaman:new Date().toISOString()})}).catch(()=>{});
+    ntfyGonder(HATA_KONU, JSON.stringify({tur, detay:String(detay).slice(0,500), ad:o?o.ad:'', ua:navigator.userAgent.slice(0,160),
+      uygulama:(window.Uygulama&&Uygulama.surum)?String(Uygulama.surum()):'tarayıcı', sayfa:location.href.slice(0,80), zaman:new Date().toISOString()})).catch(()=>{});
   }catch(e){}
 }
 window.addEventListener('error', e=>hataBildir('js', (e.message||'')+' @'+(e.lineno||'')));
@@ -1061,12 +1070,12 @@ async function yoneticiGonder(ileti, ekstra){
   const k=await anahtarBul(z,[anahtarOku()]);
   if(!k) throw new Error('anahtar');
   let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
-  let r=null;
-  for(let d=0; d<3 && !(r&&r.ok); d++){
-    try{ r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify(Object.assign({},ileti,{n:z.n-1,x:v}))}); }catch(e){ r=null; }
-    if(!(r&&r.ok)) await new Promise(ok=>setTimeout(ok,1500));
+  const govde=JSON.stringify(Object.assign({},ileti,{n:z.n-1,x:v}));
+  let hata=null;
+  for(let d=0; d<2; d++){
+    try{ await ntfyGonder(KOMUT_KONU, govde); hata=null; break; }catch(e){ hata=e; await new Promise(ok=>setTimeout(ok,1500)); }
   }
-  if(!(r&&r.ok)) throw new Error('ntfy '+(r?r.status:'erişilemedi'));
+  if(hata) throw hata;
   ls('bekleyenIstek',JSON.stringify(Object.assign({v:z.v,zaman:Date.now()},ekstra||{})));
 }
 function hataMetni(e){ if(!(e&&['bekliyor'].includes(e.message))) hataBildir('yonetici', (e&&(e.message||e))||'?');
@@ -1260,8 +1269,8 @@ let guncelleBekle=null;
 async function verileriGuncelle(){
   const b=$('#guncelleBtn'); if(guncelleBekle) return;
   const once=DURUM&&DURUM.zaman; b.disabled=true; b.textContent='⟳ Güncelleniyor…';
-  try{ const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify({tip:'guncelle',t:Date.now()})}); if(!r.ok) throw 0; }
-  catch(e){ b.disabled=false; b.textContent='⟳ Güncelle'; alert('Gönderilemedi, internet bağlantısını kontrol edin.'); return; }
+  try{ await ntfyGonder(KOMUT_KONU, JSON.stringify({tip:'guncelle',t:Date.now()})); }
+  catch(e){ b.disabled=false; b.textContent='⟳ Güncelle'; $('#mesaj').textContent='Güncelleme isteği gönderilemedi ('+(e&&e.message||'?')+'). Biraz sonra tekrar deneyin.'; return; }
   const bas=Date.now();
   guncelleBekle=setInterval(async()=>{
     await yenile();
