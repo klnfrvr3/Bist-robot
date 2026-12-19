@@ -623,7 +623,7 @@ class Bulut:
     def guncelle_istegi(self):
         """Uygulamadaki "Güncelle" düğmesine basıldı mı? (ntfy.sh üzerinden; yetki gerekmez, yalnız veriyi tazeler)"""
         if not hasattr(self, "_guncelle_son"):
-            self._guncelle_son = int(time.time())
+            self._guncelle_son = int(time.time()) - 900     # robot yeniden başlarken gelen istekler kaçmasın
         try:
             import urllib.request
             url = "https://ntfy.sh/%s/json?poll=1&since=%d" % (KOMUT_KONU, self._guncelle_son)
@@ -637,11 +637,69 @@ class Bulut:
                 if m.get("event") != "message":
                     continue
                 self._guncelle_son = max(self._guncelle_son, int(m["time"]) + 1)
-                if json.loads(m.get("message") or "{}").get("tip") == "guncelle":
+                i = json.loads(m.get("message") or "{}")
+                if i.get("tip") == "guncelle":
                     var = True
+                elif i.get("tip", "sifirla") == "sifirla" and "x" in i:
+                    self.hizli_sifirla(m, i)
             except Exception:
                 continue
         return var
+
+    def _dal_yaz(self, dal, dosya, veri, mesaj):
+        """Tek dosyalık bir dalı (zincir / komut) zorla yeniden yaz."""
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if os.environ.get("BULUT_YAYIN") != "1" or not token:
+            return True
+        import tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, dosya), "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        url = "https://x-access-token:%s@github.com/%s.git" % (token, REPO)
+        for c in (["git", "init", "-q", "-b", dal], ["git", "config", "user.name", "BIST Konsey Robotu"],
+                  ["git", "config", "user.email", "actions@github.com"], ["git", "add", "-A"],
+                  ["git", "commit", "-q", "-m", mesaj], ["git", "push", "-q", "-f", url, dal]):
+            subprocess.run(c, cwd=d, check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(d, ignore_errors=True)
+        return True
+
+    def hizli_sifirla(self, m, i):
+        """Uygulamadan gelen sıfırlama isteğini robot doğrudan uygular (dinleyici iş akışını beklemeden).
+        Yetki: yönetici şifresinden türeyen tek kullanımlık karma zinciri (zincir dalı)."""
+        import hashlib
+        try:
+            x, n, sermaye = str(i["x"]), int(i["n"]), float(i["s"])
+        except Exception:
+            return False
+        if not 1000 <= sermaye <= 1e9:
+            return False
+        try:
+            subprocess.run(["git", "-C", KOK, "fetch", "-q", "--depth=1", "origin", "+refs/heads/zincir:refs/remotes/origin/zincir"],
+                           check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            z = json.loads(subprocess.run(["git", "-C", KOK, "show", "origin/zincir:zincir.json"], check=True, timeout=30,
+                                          capture_output=True).stdout.decode("utf-8"))
+        except Exception as e:
+            self.log("UYARI sıfırlama: onay zinciri okunamadı (%s)" % e)
+            return False
+        if n != z["n"] - 1 or hashlib.sha256(x.encode()).hexdigest() != z["v"]:
+            return False      # eski / geçersiz istek (ya da dinleyici zaten işledi)
+        self.log("Sıfırlama isteği alındı (uygulamadan): %.0f TL ile hemen başlatılıyor." % sermaye)
+        try:
+            self._dal_yaz("zincir", "zincir.json", {"n": n, "v": x, "konu": z.get("konu")}, "Zincir ilerledi (robot)")
+            self._dal_yaz("komut", "komut.json", {"id": m["id"], "sermaye": sermaye, "baslangic": "", "zaman": float(m["time"])},
+                          "Sıfırla: %d TL (uygulamadan, robot)" % sermaye)
+        except Exception as e:
+            self.log("UYARI sıfırlama: dal yazılamadı (%s)" % e)
+            return False
+        self.durum["mesaj"] = "Sıfırlanıyor…"
+        self.sifirla(sermaye, time.time())
+        self.durum["komut_id"] = m["id"]
+        try:
+            self.kap_yukle()
+        except Exception:
+            pass
+        self.yayinla(zorla=True)
+        return True
 
     def elle_guncelle(self):
         """Tüm veriyi baştan çek, analiz et, yayımla (uygulamadaki Güncelle düğmesi)."""
@@ -669,7 +727,7 @@ class Bulut:
             kalan = bitis - time.time()
             if kalan <= 0:
                 return
-            time.sleep(min(20, kalan))
+            time.sleep(min(6, kalan))
             if self.guncelle_istegi():
                 self.elle_guncelle()
             if time.time() - getattr(self, "_son_anlik", 0) >= 60:
