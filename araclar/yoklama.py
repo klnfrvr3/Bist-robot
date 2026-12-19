@@ -1,5 +1,5 @@
 """Veri kaynağı yoklaması: hangi kaynak BIST fiyatını kaç dakika gecikmeyle veriyor?"""
-import json, time, urllib.request, sys
+import json, urllib.request
 from datetime import datetime, timezone, timedelta
 TR = timezone(timedelta(hours=3))
 def al(url, veri=None, bas=None):

@@ -30,7 +30,7 @@ from robot import ayarlar as A  # noqa: E402
 from robot.evren import evren_olustur, tv_fiyatlar  # noqa: E402
 from robot.konsey import Konsey, TF_AD  # noqa: E402
 from robot.rapor import panel_verisi  # noqa: E402
-from robot.veri import TZ, VeriYoneticisi, dakika, yerel  # noqa: E402
+from robot.veri import TZ, VeriYoneticisi, yerel  # noqa: E402
 
 SURUM = "2.0"
 REPO = os.environ.get("GITHUB_REPOSITORY", "klnfrvr3/Bist-robot")
@@ -480,10 +480,9 @@ class Bulut:
     def ek_grafik(self):
         """YİP dışı tüm hisselerin grafiği (günde bir, seans dışında): robotun evreni dışındakiler için
         5 dk + 1 saatlik veri ayrı bir önbellekte tutulur."""
-        if time.time() - getattr(self, "_ek_grafik_t", 0) < 20 * 3600:
-            return
-        self._ek_grafik_t = time.time()
-        from robot.grafik import grafik_verisi_seri
+        if time.time() - float(self.durum.get("ek_grafik_t") or 0) < 20 * 3600:
+            return                       # günde bir (robot yeniden başlasa da tekrarlamaz)
+        self.durum["ek_grafik_t"] = time.time()
         izinli = sorted(set((self.evren or {}).get("izinli") or []) - set(self.k.veri))
         if not izinli:
             return
@@ -627,6 +626,31 @@ class Bulut:
         self.fiyat_guncelle()
         self.yayinla(son=True)
 
+    def hata_bildirimleri(self):
+        """Uygulamadan gelen hata bildirimlerini (ntfy, <konu>-hata) robot kayıtlarına yaz."""
+        if time.time() - getattr(self, "_hata_bak_t", 0) < 60:
+            return
+        self._hata_bak_t = time.time()
+        if not hasattr(self, "_hata_son"):
+            self._hata_son = int(time.time()) - 3600
+        try:
+            import urllib.request
+            url = "https://ntfy.sh/%s-hata/json?poll=1&since=%d" % (KOMUT_KONU, self._hata_son)
+            satirlar = urllib.request.urlopen(url, timeout=15).read().decode("utf-8").splitlines()
+        except Exception:
+            return
+        for sat in satirlar[-20:]:
+            try:
+                m = json.loads(sat)
+                if m.get("event") != "message":
+                    continue
+                self._hata_son = max(self._hata_son, int(m["time"]) + 1)
+                i = json.loads(m.get("message") or "{}")
+                self.log("UYGULAMA HATASI [%s] %s · %s · %s" % (str(i.get("tur"))[:20], str(i.get("detay"))[:200],
+                                                              str(i.get("uygulama"))[:20], str(i.get("ua"))[:80]))
+            except Exception:
+                continue
+
     def _istek_bak(self):
         """Uzun süren işlerin arasında ~6 sn'de bir uygulamadan gelen sıfırlama isteğine bak (Güncelle sonra işlenir)."""
         if time.time() - getattr(self, "_istek_bak_t", 0) < 6:
@@ -746,6 +770,7 @@ class Bulut:
             if kalan <= 0:
                 return
             time.sleep(min(6, kalan))
+            self.hata_bildirimleri()
             if self.guncelle_istegi() or getattr(self, "_guncelle_bekliyor", False):
                 self._guncelle_bekliyor = False
                 self.elle_guncelle()

@@ -16,7 +16,6 @@ başlar ve 17:55-18:00 barıyla biter (18:00-18:10 kapanış seansı ayrı bar d
 from __future__ import annotations
 
 import json
-import math
 import os
 import threading
 from array import array

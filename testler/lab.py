@@ -12,7 +12,7 @@ import json
 import os
 import sys
 import time
-from bisect import bisect_left, bisect_right
+from bisect import bisect_left
 from datetime import datetime
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -972,6 +972,17 @@ function evrenBilgi(){
 // Yönetici istekleri ntfy.sh üzerinden robota gider; her istek zincirin bir halkasını harcar.
 const API='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/';
 const KOMUT_KONU='bistkonsey-d298c564c91fa7dc';
+// Uygulamada oluşan hatalar robota bildirilir (robot kayıtlarında 'UYGULAMA HATASI' olarak görünür); şifre gönderilmez.
+const HATA_KONU=KOMUT_KONU+'-hata'; let _hataSon={};
+function hataBildir(tur, detay){
+  try{ const a=tur+':'+String(detay).slice(0,80); if(_hataSon[a]&&Date.now()-_hataSon[a]<10*60000) return; _hataSon[a]=Date.now();
+    const o=oturum&&oturum();
+    fetch('https://ntfy.sh/'+HATA_KONU,{method:'POST',body:JSON.stringify({tur, detay:String(detay).slice(0,500), ad:o?o.ad:'', ua:navigator.userAgent.slice(0,160),
+      uygulama:(window.Uygulama&&Uygulama.surum)?String(Uygulama.surum()):'tarayıcı', sayfa:location.href.slice(0,80), zaman:new Date().toISOString()})}).catch(()=>{});
+  }catch(e){}
+}
+window.addEventListener('error', e=>hataBildir('js', (e.message||'')+' @'+(e.lineno||'')));
+window.addEventListener('unhandledrejection', e=>hataBildir('js-promise', (e.reason&&(e.reason.stack||e.reason.message))||e.reason));
 // GitHub API saatte 60 istekle sınırlı: dolarsa (403/429) ya da ulaşılamazsa raw.githubusercontent.com'dan oku
 const RAW='https://raw.githubusercontent.com/klnfrvr3/Bist-robot/';
 async function ghJson(dosya,dal){
@@ -1014,7 +1025,7 @@ async function girisYap(){
       ls('oturum',JSON.stringify({ad,rol:'kullanici'}));
     }
     m.textContent=''; $('#gSifre').value=''; oturumCiz();
-  }catch(e){ m.textContent='Bağlantı hatası, tekrar deneyin.'; }
+  }catch(e){ hataBildir('giris', e&&e.message); m.textContent='Bağlantı hatası ('+esc((e&&e.message)||'?')+'), tekrar deneyin.'; }
 }
 function cikisYap(){ ls('oturum',null); oturumCiz(); }
 function oturumCiz(){
@@ -1030,7 +1041,7 @@ function oturumCiz(){
 
 // Bekleyen istek: robot işleyene kadar (zincir ilerleyene kadar) yeni istek gönderilmez.
 function bekleyen(){ try{ return JSON.parse(ls('bekleyenIstek')||'null'); }catch(e){ return null; } }
-function bekleyenVar(){ const b=bekleyen(); return !!(b&&Date.now()-b.zaman<30*60*1000); }
+function bekleyenVar(){ const b=bekleyen(); return !!(b&&Date.now()-b.zaman<4*60*1000); }
 let izleyici=null;
 function izle(mesajEl, bitti){
   clearInterval(izleyici);
@@ -1040,9 +1051,9 @@ function izle(mesajEl, bitti){
       if(z.v!==b.v){ ls('bekleyenIstek',null); clearInterval(izleyici);
         if(b.yeniAnahtar){ anahtarYaz(b.yeniAnahtar); ls('bekleyenAnahtar',null); }
         if(mesajEl()) mesajEl().textContent='Tamamlandı ✓ '+(b.tamam||''); kullaniciCiz(); if(bitti) bitti(); return; }
-      if(Date.now()-b.zaman>30*60*1000){ ls('bekleyenIstek',null); clearInterval(izleyici); if(mesajEl()) mesajEl().textContent='İstek işlenemedi, tekrar deneyin.'; }
+      if(Date.now()-b.zaman>10*60*1000){ ls('bekleyenIstek',null); clearInterval(izleyici); hataBildir('zaman-asimi', JSON.stringify(b).slice(0,200)); if(mesajEl()) mesajEl().textContent='İstek robota ulaşmadı, tekrar deneyin.'; }
     }catch(e){}
-  }, 45000);
+  }, 15000);
 }
 async function yoneticiGonder(ileti, ekstra){
   if(bekleyenVar()) throw new Error('bekliyor');
@@ -1058,10 +1069,11 @@ async function yoneticiGonder(ileti, ekstra){
   if(!(r&&r.ok)) throw new Error('ntfy '+(r?r.status:'erişilemedi'));
   ls('bekleyenIstek',JSON.stringify(Object.assign({v:z.v,zaman:Date.now()},ekstra||{})));
 }
-function hataMetni(e){ return e&&e.message==='bekliyor'?'Önceki istek hâlâ işleniyor; bitince (birkaç dakika) tekrar deneyin.'
+function hataMetni(e){ if(!(e&&['bekliyor'].includes(e.message))) hataBildir('yonetici', (e&&(e.message||e))||'?');
+  return e&&e.message==='bekliyor'?'Önceki istek hâlâ işleniyor; bitince (birkaç dakika) tekrar deneyin.'
   : e&&e.message==='anahtar'?'Yönetici şifresi bu cihazda doğrulanamadı; çıkış yapıp yeniden giriş yapın.'
   : 'Gönderilemedi ('+esc((e&&e.message)||'bilinmeyen hata')+'). Bir dakika sonra tekrar deneyin.'; }
-const ISLENIYOR=' İşleniyor… (genellikle 5 dakika içinde; bu sayfa açık kalırsa tamamlanınca yazar)';
+const ISLENIYOR=' İşleniyor… (genellikle 1 dakika içinde; bu sayfa açık kalırsa tamamlanınca yazar)';
 
 async function kullaniciCiz(){
   const el=$('#kulListe'); if(!el) return;
@@ -1316,7 +1328,7 @@ async function yenile(){
     const anahtar = MOD+':'+DURUM.surum;
     if(anahtar!==SON_SURUM){ PANEL = sifirlamaGorunumu(await api('/api/panel?mod='+MOD)); SON_SURUM=anahtar; hepsiniCiz(); if(STATIK) akisUygula(); }
     stripCiz();
-  }catch(e){ $('#mesaj').textContent= STATIK? 'Bulut verisi alınamadı — internet bağlantınızı kontrol edin; sayfa kendiliğinden yeniden dener.' : 'Robot programına ulaşılamıyor. (Bilgisayarda BASLAT.bat penceresi, telefonda uygulama açık mı?)'; }
+  }catch(e){ if(STATIK) hataBildir('veri', e&&e.message); $('#mesaj').textContent= STATIK? 'Bulut verisi alınamadı — internet bağlantınızı kontrol edin; sayfa kendiliğinden yeniden dener.' : 'Robot programına ulaşılamıyor. (Bilgisayarda BASLAT.bat penceresi, telefonda uygulama açık mı?)'; }
 }
 
 function modAyarla(m){ MOD=m; localStorage.setItem('mod',m); $$('#modSec button').forEach(b=>b.classList.toggle('on',b.dataset.mod===m)); SON_SURUM=-1; }

@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import sentetik  # noqa: E402
 from robot.sunucu import Robot, sunucu_baslat  # noqa: E402
-from robot.veri import temizle  # noqa: E402
 
 TMP = "/tmp/bist_panel_test"
 shutil.rmtree(TMP, ignore_errors=True)

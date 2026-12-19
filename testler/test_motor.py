@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from robot import ayarlar as A  # noqa: E402
 from robot.konsey import Konsey  # noqa: E402
 from robot.rapor import panel_verisi, tablolar  # noqa: E402
-from robot.veri import VeriYoneticisi, temizle, TZ  # noqa: E402
+from robot.veri import VeriYoneticisi, TZ  # noqa: E402
 import sentetik  # noqa: E402
 
 SEMBOLLER = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
@@ -106,7 +106,6 @@ def main():
     print("satış sebepleri:", sebepler)
 
     # kalıcılık: to_dict -> from_dict -> devam
-    import copy
     d = json.loads(json.dumps(k.to_dict()))
     k2 = Konsey.from_dict(d, ayar)
     k2.hazirla(seriler, endeks)

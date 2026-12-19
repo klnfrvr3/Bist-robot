@@ -1,5 +1,4 @@
 """KAP analizinin uçtan uca denemesi: son 3 günün bildirimlerini YİP dışı bütün hisseler için analiz eder."""
-import json
 import os
 import sys
 import time
