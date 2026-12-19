@@ -58,12 +58,20 @@ def detay_metni(idx: int) -> str:
     if son < 0:
         son = len(t)
     # düz HTML bölümü sayfanın sonundadır; açıklama tablosundan dipnota kadar olan kısmı al
-    bas = t.rfind("notification-body", 0, son)
+    bas = t.rfind("Açıklamalar</div>", 0, son)
+    if bas < 0 or son - bas > 30000:
+        bas = t.rfind("notification-body", 0, son)
     parca = t[max(bas, son - 20000):son]
     parca = re.sub(r"<div[^>]*content-en[^>]*>.*?</div>", " ", parca, flags=re.S)
     parca = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", parca, flags=re.S)
     parca = re.sub(r"<[^>]+>", " ", parca)
     parca = html.unescape(parca)
+    for isaret in ("oda_ExplanationTextBlock|", "Açıklamalar"):
+        k = parca.rfind(isaret)
+        if k >= 0:
+            parca = parca[k + len(isaret):]
+            break
+    parca = re.sub(r"\boda_\w+\|", " ", parca)
     cumleler = []
     for c in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", parca)):
         c = c.strip()
@@ -82,56 +90,53 @@ def _kucuk(s: str) -> str:
     return (s or "").replace("İ", "i").replace("I", "ı").lower()
 
 
-# (desen, etki, açıklama) — konu + özet + metin üzerinde aranır; ilk eşleşen güçlü kural ve ek kurallar toplanır
+# (desen, etki, açıklama, kapsam) — kapsam 'b': yalnız konu + özet, 't': konu + özet + açıklama metni
 KURALLAR = [
     # olumsuzlar
-    (r"konkordato|iflas|tasfiye", -0.9, "konkordato / iflas / tasfiye"),
-    (r"faaliyet(ler)?in(in)? durdurul|üretime ara|üretim(in)? durdurul|tesis(in)?de yangın|yangın çık|patlama", -0.6, "üretim / faaliyet durması, yangın"),
-    (r"bedelli sermaye artırımı|sermaye artırımı - bedelli|bedelli olarak", -0.4, "bedelli sermaye artırımı (sulandırma)"),
-    (r"idari para cezası|vergi cezası|ceza(sı)? (tebliğ|verilmiş|kesil)", -0.4, "para cezası"),
-    (r"soruşturma|haciz|icra takibi|tedbir kararı|el koy", -0.4, "soruşturma / haciz / tedbir"),
-    (r"aleyhine (açılan|açılmış)|dava açıl|tazminat davası", -0.3, "aleyhte dava"),
-    (r"sözleşme(nin)? fesh|feshedil|ihale(nin)? iptal|siparişin iptal|iptal edilmiştir", -0.4, "sözleşme feshi / ihale iptali"),
-    (r"kar payı dağıtılmama|kâr payı dağıtılmama|dağıtılmamasına", -0.3, "kâr payı dağıtılmayacak"),
-    (r"kredi derecelendirme.*(düşür|negatif)|notu(nu)? düşür|görünüm(ü)? negatif", -0.3, "kredi notu düşüşü"),
-    (r"zarar(ı)? artış|net dönem zararı|zarar açıkla", -0.3, "zarar açıklaması"),
-    (r"pay satış(ı)?|paylarını sat|satış(ı)? gerçekleştir|satılmıştır", -0.15, "ortak / yönetici pay satışı"),
+    (r"konkordato|iflas|şirketimizin tasfiye|iflasın ertelen", -0.9, "konkordato / iflas", "t"),
+    (r"faaliyet(ler)?in(in)? durdurul|üretime ara ver|üretim(in)? durdurul|tesis(imiz)?de yangın|yangın çık|patlama meydana", -0.6, "üretim / faaliyet durması, yangın", "t"),
+    (r"bedelli", -0.4, "bedelli sermaye artırımı (sulandırma)", "b"),
+    (r"idari para cezası|vergi cezası|ceza(sı)? (tebliğ|verilmiş|kesil)|ihbarname", -0.4, "para / vergi cezası", "t"),
+    (r"soruşturma|haciz|icra takibi|tedbir kararı|el kon", -0.4, "soruşturma / haciz / tedbir", "t"),
+    (r"aleyhine (açılan|açılmış)|dava açıl|tazminat davası", -0.3, "aleyhte dava", "t"),
+    (r"sözleşme(si|nin)? fesh|feshedil|ihale(nin)? iptal|siparişin iptal", -0.4, "sözleşme feshi / ihale iptali", "t"),
+    (r"kar payı dağıtılmama|kâr payı dağıtılmama|dağıtılmamasına", -0.3, "kâr payı dağıtılmayacak", "t"),
+    (r"(not|görünüm)\w* (negatif|düşür)|notunu düşür", -0.3, "kredi notu / görünüm düşüşü", "t"),
+    (r"geri çekil|vazgeç", -0.2, "işlemden vazgeçme / geri çekme", "b"),
     # olumlular
-    (r"bedelsiz sermaye artırımı|sermaye artırımı - bedelsiz|bedelsiz olarak", 0.5, "bedelsiz sermaye artırımı"),
-    (r"yeni iş ilişkisi|sözleşme imzala|sözleşmesi imzala|anlaşma imzala|sipariş al|siparişi al|ihale(yi)? kazan|en avantajlı teklif|ihale(si)? üzerimizde", 0.5, "yeni iş / sözleşme / ihale"),
-    (r"geri alım|geri alınmıştır|geri alınmasına", 0.3, "pay geri alımı"),
-    (r"kar payı dağıt|kâr payı dağıt|nakit kar payı|temettü", 0.3, "kâr payı dağıtımı"),
-    (r"yatırım teşvik|kapasite artış|yeni yatırım|yeni tesis|üretim kapasitesi", 0.3, "yatırım / kapasite artışı"),
-    (r"kredi derecelendirme.*(yükselt|pozitif)|notu(nu)? yükselt|görünüm(ü)? pozitif", 0.3, "kredi notu artışı"),
-    (r"ihracat|yurt dışı satış", 0.15, "ihracat"),
-    (r"pay alım(ı)?|paylarını al|alım(ı)? gerçekleştir|satın alınmıştır|pay edinim", 0.15, "ortak / yönetici pay alımı"),
-    (r"lehine sonuçlan|lehine karar|davanın reddi", 0.3, "lehte mahkeme kararı"),
+    (r"bedelsiz", 0.5, "bedelsiz sermaye artırımı", "b"),
+    (r"yeni iş ilişkisi|sözleşme(si)? imzala|anlaşma(sı)? imzala|sipariş al|siparişi al|ihale(yi)? kazan|en avantajlı teklif|ihale(si)? üzerimizde|yeni sözleşme", 0.5, "yeni iş / sözleşme / ihale", "t"),
+    (r"geri alım program\w* (başlat|karar)|geri alım(ına)? (karar|başla)", 0.3, "yeni pay geri alım programı", "b"),
+    (r"geri alım|geri alın", 0.1, "pay geri alımı (rutin günlük bildirim)", "b"),
+    (r"kar payı|kâr payı|temettü", 0.3, "kâr payı dağıtımı", "b"),
+    (r"yatırım teşvik|kapasite artış|yatırımının tamamlan|yeni tesis|üretim kapasitesi", 0.3, "yatırım / kapasite artışı", "t"),
+    (r"(not|görünüm)\w* (pozitif|yükselt)|notunu yükselt", 0.3, "kredi notu / görünüm artışı", "t"),
+    (r"lehine sonuçlan|lehine karar|davanın reddi", 0.3, "lehte mahkeme kararı", "t"),
 ]
 NOTR_KONULAR = ("devre kesici", "işlem yasağı nedeniyle pay duyurusu", "genel kurul", "yönetim kurulu üye",
                 "bağımsız denetim kuruluşu", "kurumsal yönetim", "sürdürülebilirlik", "faaliyet raporu",
                 "esas sözleşme tadil", "borsada işlem gören tipe dönüş", "ihraç tavanı", "borçlanma aracı",
-                "kupon ödemesi", "itfa", "sorumluluk beyanı", "finansal rapor")
+                "kupon", "itfa", "sorumluluk beyanı", "finansal rapor", "pay dışında sermaye piyasası aracı",
+                "finansman bonosu", "tahvil", "sukuk", "kira sertifika")
 
 
 def sinifla(konu: str, ozet: str, metin: str = ""):
     """(etki -1..1, yön 'OLUMLU'/'OLUMSUZ'/'NÖTR', nedenler listesi)."""
-    k = _kucuk(konu)
-    tum = _kucuk(" ".join([konu or "", ozet or "", metin or ""]))
-    if any(n in k for n in NOTR_KONULAR) and not any(w in tum for w in ("bedelsiz", "bedelli", "kar payı", "kâr payı", "temettü")):
+    kb = _kucuk((konu or "") + " " + (ozet or ""))
+    tum = kb + " " + _kucuk(metin)
+    if any(n in kb for n in NOTR_KONULAR) and not any(w in kb for w in ("bedelsiz", "bedelli", "kar payı", "kâr payı", "temettü")):
         return 0.0, "NÖTR", ["konu fiyatı doğrudan etkilemez: " + (konu or "")]
     etki, nedenler, gorulen = 0.0, [], set()
-    for desen, e, aciklama in KURALLAR:
-        if aciklama in gorulen:
-            continue
-        if re.search(desen, tum):
-            # 'satış' kelimesi geri alım bildirimlerinde de geçer: geri alım varsa pay satışını sayma
-            if aciklama.startswith("ortak / yönetici pay satışı") and "geri al" in tum:
-                continue
-            if aciklama.startswith("ortak / yönetici pay alımı") and ("geri al" in tum or "satış" in tum):
-                continue
+    if "pay alım satım" in kb:      # ortak / yönetici işlemi: yön özetten
+        if re.search(r"satış|satım bildirimi hk|sattı", _kucuk(ozet)) and "alım" not in _kucuk(ozet):
+            etki, nedenler = -0.15, ["− ortak / yönetici pay satışı"]
+        elif "alım" in _kucuk(ozet) or "alış" in _kucuk(ozet):
+            etki, nedenler = 0.15, ["+ ortak / yönetici pay alımı"]
+    for desen, e, aciklama, kapsam in KURALLAR:
+        if re.search(desen, kb if kapsam == "b" else tum):
             if aciklama == "kâr payı dağıtımı" and "kâr payı dağıtılmayacak" in gorulen:
                 continue
-            if aciklama == "bedelli sermaye artırımı (sulandırma)" and "bedelsiz" in tum and "bedelli" not in _kucuk(konu):
+            if aciklama.startswith("pay geri alımı") and "yeni pay geri alım programı" in gorulen:
                 continue
             etki += e
             nedenler.append(("+" if e > 0 else "−") + " " + aciklama)
