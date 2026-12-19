@@ -152,7 +152,7 @@ def calistir(is_):
     pencere, ad = is_
     bas = PENCERE[pencere]
     t0 = time.time()
-    ayar = A.dogrula(dict(dict(dinamik_evren=120, **SETLER[ad]), evren="liste", baslangic_sermayesi=SERMAYE))
+    ayar = A.dogrula(dict({"dinamik_evren": 120, **SETLER[ad]}, evren="liste", baslangic_sermayesi=SERMAYE))
     k = Konsey(ayar)
     k.hazirla(SERILER, ENDEKS, sinyaller=SIG, endeks_sinyal=ENDEKS_SIG)
     k.son_T = bas - 45 * 86400          # gölgeler 45 gün önceden ısınır
