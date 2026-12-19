@@ -755,15 +755,12 @@ class Bulut:
         self.log("Güncelle isteği alındı: tüm veriler çekiliyor ve analiz ediliyor.")
         self.durum["mesaj"] = "Güncelleniyor…"
         try:
-            self.ilk_guncelleme = True          # 5 dk + 1 saatlik verinin tamamını yeniden çek
+            # artımlı güncelleme (yalnız yeni mumlar): tam yeniden çekme Yahoo'da 10+ dk sürüp robotu kilitliyordu
             self.komut_uygula()
             self.adim()
             self.fiyat_guncelle()
-            try:
-                self.ek_puan(zorla=True)
-            except Exception as e:
-                self.log("UYARI ek puan: %s" % e)
             self.yayinla(zorla=True)
+            self._ek_puan_t = 0                 # düşük hacimli hisselerin puanı bir sonraki döngüde arka planda
             self.log("Güncelleme tamamlandı.")
         except Exception as e:
             self.log("HATA güncelleme: %s" % e)
