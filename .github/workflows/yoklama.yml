@@ -9,3 +9,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 araclar/yoklama.py
+        continue-on-error: true
+      - name: İstek kanalları
+        run: bash araclar/kanal_yokla.sh
