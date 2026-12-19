@@ -524,6 +524,9 @@ class Konsey:
                     sira.append((gl[1][k], sym2))
             sira.sort(reverse=True)
             self._evren_set = {x for _, x in sira[:dn]}
+            # iki katmanlı evren: en likit 'ana_evren' hisse normal eşikle, geri kalanı yalnız çok güçlü sinyalle (dis_esik)
+            na = int(a.get("ana_evren", 0) or 0)
+            self._ana_set = {x for _, x in sira[:na]} if 0 < na < dn else None
             # açığa satış yalnız BIST 50 paylarında serbest: o günün en likit 50 hissesi yaklaşık karşılığı
             self._kisa_set = {x for _, x in sira[:int(a.get("kisa_evren", 50) or 50)]}
 
@@ -560,6 +563,8 @@ class Konsey:
         durgun_gun = int(a.get("durgun_gun", 0) or 0)
         durgun_r = float(a.get("durgun_r", 0.5))
         evren = self._evren_set if dn > 0 else None
+        dis_esik = float(a.get("dis_esik", 0) or 0)
+        ana = getattr(self, "_ana_set", None) if (dn > 0 and dis_esik > 0) else None
         if gercek:
             self._emir_gozden_gecir(T, skorlar, cikis, endeks_ok)
         # gün içi işlem: 17:45'te elde ne varsa kapat, 17:00'den sonra yeni pozisyon açma
@@ -633,6 +638,8 @@ class Konsey:
                     continue
                 if evren is not None and sym not in evren:
                     continue
+                if ana is not None and sym not in ana and s < dis_esik:
+                    continue          # düşük hacimli hisse: yalnız çok güçlü sinyalle
                 if not sk["atrs"].get(p.atr_tf):
                     continue
                 adaylar.append((s, sym))

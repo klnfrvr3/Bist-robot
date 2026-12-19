@@ -61,14 +61,17 @@ S1 = dict(GI, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, bas
 GK = dict(GI, gun_ici_kosul="kar")
 YENI = dict(GK, atr_zaman_dilimi="1h", stop_atr_kat=1.5, iz_suren_atr_kat=2.0, basabas_atr_kat=0.75, gunluk_min_islem=0)
 ESKI = dict(YENI, serbest_esik=0.0)
+DIS = dict(ESKI, dinamik_evren=600, ana_evren=120, min_gunluk_hacim_tl=0.0)   # tüm YİP dışı hisseler (hacim alt sınırı yok)
 SETLER = {
     "Evren120": dict(ESKI, dinamik_evren=120),
-    "Evren250": dict(ESKI, dinamik_evren=250),
-    "Evren400": dict(ESKI, dinamik_evren=400),
-    "Evren600": dict(ESKI, dinamik_evren=600),
+    "Tum_esik30": dict(DIS, dis_esik=0.3),
+    "Dis50": dict(DIS, dis_esik=0.5),
+    "Dis60": dict(DIS, dis_esik=0.6),
+    "Dis70": dict(DIS, dis_esik=0.7),
+    "Dis80": dict(DIS, dis_esik=0.8),
 }
 ANA = list(SETLER)
-ISLER = [(p, ad) for p in ("K", "D", "A") for ad in ANA]
+ISLER = [(p, ad) for p in ("K", "D", "A", "H") for ad in ANA]
 
 SERILER = None
 ENDEKS = None

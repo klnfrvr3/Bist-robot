@@ -81,6 +81,8 @@ VARSAYILAN = {
     "gunluk_min_saat": 620,            # dakika (10:20: seansın ilk verisi gelir gelmez)
     "odunc_yillik_yuzde": 6.0,         # ödünç pay ücreti (Takasbank'ta BIST 50 için çoğunlukla yıllık %3-5)
     "goreli_guc_filtresi": True,       # yalnız son dönemde BIST100'den güçlü hisseleri al
+    "ana_evren": 0,                    # >0 ve dinamik_evren'den küçükse: en likit bu kadar hisse normal eşikle işlem görür,
+    "dis_esik": 0.0,                   # geri kalanlarda yalnız puanı bu eşiği geçen (çok güçlü) sinyallerle alım yapılır
     "dinamik_evren": 0,                # >0: her gün o günkü (geçmiş 20 gün hacmine göre) en likit N hisse
     # Korumalar (Freqtrade'in StoplossGuard / MaxDrawdown / CooldownPeriod / LowProfitPairs fikirleri)
     "korumalar": True,
