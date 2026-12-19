@@ -97,10 +97,10 @@ KURALLAR = [
     (r"faaliyet(ler)?in(in)? durdurul|üretime ara ver|üretim(in)? durdurul|tesis(imiz)?de yangın|yangın çık|patlama meydana", -0.6, "üretim / faaliyet durması, yangın", "t"),
     (r"bedelli", -0.4, "bedelli sermaye artırımı (sulandırma)", "b"),
     (r"idari para cezası|vergi cezası|ceza(sı)? (tebliğ|verilmiş|kesil)|ihbarname", -0.4, "para / vergi cezası", "t"),
-    (r"soruşturma|haciz|icra takibi|tedbir kararı|el kon", -0.4, "soruşturma / haciz / tedbir", "t"),
+    (r"soruşturma|haciz|icra takibi|tedbir kararı|el kon|kayyım", -0.4, "soruşturma / haciz / tedbir / kayyım", "t"),
     (r"aleyhine (açılan|açılmış)|dava açıl|tazminat davası", -0.3, "aleyhte dava", "t"),
     (r"sözleşme(si|nin)? fesh|feshedil|ihale(nin)? iptal|siparişin iptal", -0.4, "sözleşme feshi / ihale iptali", "t"),
-    (r"kar payı dağıtılmama|kâr payı dağıtılmama|dağıtılmamasına", -0.3, "kâr payı dağıtılmayacak", "t"),
+    (r"kar payı dağıtılmama|kâr payı dağıtılmama|dağıtılmamasına|da[ğg]ıtımı yapılmama|ertelen", -0.3, "kâr payı dağıtılmayacak / ertelendi", "t"),
     (r"(not|görünüm)\w* (negatif|düşür)|notunu düşür", -0.3, "kredi notu / görünüm düşüşü", "t"),
     (r"geri çekil|vazgeç", -0.2, "işlemden vazgeçme / geri çekme", "b"),
     # olumlular
@@ -124,7 +124,7 @@ def sinifla(konu: str, ozet: str, metin: str = ""):
     """(etki -1..1, yön 'OLUMLU'/'OLUMSUZ'/'NÖTR', nedenler listesi)."""
     kb = _kucuk((konu or "") + " " + (ozet or ""))
     tum = kb + " " + _kucuk(metin)
-    if any(n in kb for n in NOTR_KONULAR) and not any(w in kb for w in ("bedelsiz", "bedelli", "kar payı", "kâr payı", "temettü")):
+    if any(n in _kucuk(konu) for n in NOTR_KONULAR) and not any(w in kb for w in ("bedelsiz", "bedelli", "kar payı", "kâr payı", "temettü")):
         return 0.0, "NÖTR", ["konu fiyatı doğrudan etkilemez: " + (konu or "")]
     etki, nedenler, gorulen = 0.0, [], set()
     if "pay alım satım" in kb:      # ortak / yönetici işlemi: yön özetten
@@ -134,7 +134,7 @@ def sinifla(konu: str, ozet: str, metin: str = ""):
             etki, nedenler = 0.15, ["+ ortak / yönetici pay alımı"]
     for desen, e, aciklama, kapsam in KURALLAR:
         if re.search(desen, kb if kapsam == "b" else tum):
-            if aciklama == "kâr payı dağıtımı" and "kâr payı dağıtılmayacak" in gorulen:
+            if aciklama == "kâr payı dağıtımı" and "kâr payı dağıtılmayacak / ertelendi" in gorulen:
                 continue
             if aciklama.startswith("pay geri alımı") and "yeni pay geri alım programı" in gorulen:
                 continue

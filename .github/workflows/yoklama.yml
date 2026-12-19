@@ -9,5 +9,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 araclar/yoklama.py
-      - name: KAP erişimi
-        run: python3 araclar/kap_yokla.py
