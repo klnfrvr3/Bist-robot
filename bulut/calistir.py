@@ -439,7 +439,12 @@ class Bulut:
             except Exception:
                 pass
         if zorla:
-            vy.guncelle(izinli, tam=not all(s in vy.ham for s in izinli))
+            import threading
+            th = threading.Thread(target=vy.guncelle, args=(izinli,), kwargs={"tam": not all(s in vy.ham for s in izinli)}, daemon=True)
+            th.start()
+            while th.is_alive():          # uzun veri çekimi sırasında da sıfırlama / Güncelle isteklerine bak
+                th.join(6)
+                self._istek_bak()
         else:
             # seans içinde veri çekme arka planda: işlem döngüsü 3-4 dk bekletilmesin
             th = getattr(self, "_ek_is", None)
@@ -456,6 +461,7 @@ class Bulut:
         simdi = time.time()
         ek = {}
         for sym in izinli:
+            self._istek_bak()
             try:
                 d = vy.seriler(sym, simdi)
                 if not d:
@@ -503,6 +509,7 @@ class Bulut:
                 return sym, (None, None)
         with ThreadPoolExecutor(6) as ex:
             for sym, (g, p) in ex.map(is_, semboller):
+                self._istek_bak()
                 if g:
                     self._yaz(os.path.join("grafik", "uzun", sym + ".json"), g)
                     puanlar[sym] = p
@@ -620,6 +627,17 @@ class Bulut:
         self.fiyat_guncelle()
         self.yayinla(son=True)
 
+    def _istek_bak(self):
+        """Uzun süren işlerin arasında ~6 sn'de bir uygulamadan gelen sıfırlama isteğine bak (Güncelle sonra işlenir)."""
+        if time.time() - getattr(self, "_istek_bak_t", 0) < 6:
+            return
+        self._istek_bak_t = time.time()
+        try:
+            if self.guncelle_istegi():
+                self._guncelle_bekliyor = True
+        except Exception:
+            pass
+
     def guncelle_istegi(self):
         """Uygulamadaki "Güncelle" düğmesine basıldı mı? (ntfy.sh üzerinden; yetki gerekmez, yalnız veriyi tazeler)"""
         if not hasattr(self, "_guncelle_son"):
@@ -728,7 +746,8 @@ class Bulut:
             if kalan <= 0:
                 return
             time.sleep(min(6, kalan))
-            if self.guncelle_istegi():
+            if self.guncelle_istegi() or getattr(self, "_guncelle_bekliyor", False):
+                self._guncelle_bekliyor = False
                 self.elle_guncelle()
             if time.time() - getattr(self, "_son_anlik", 0) >= 60:
                 self._son_anlik = time.time()
