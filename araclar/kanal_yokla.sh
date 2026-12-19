@@ -1,15 +1,12 @@
 #!/bin/bash
-# Uygulama -> robot istek kanallarının (ntfy sunucuları) gönderip okuyabildiğini sına
-K="bistkonsey-yokla-$RANDOM"
-for S in https://ntfy.hostux.net https://ntfy.mzte.de https://ntfy.sh; do
-  P=$(curl -s -m 15 -o /dev/null -w "%{http_code}" -H "Origin: https://klnfrvr3.github.io" -d '{"tip":"deneme"}' "$S/$K")
-  G=$(curl -s -m 15 "$S/$K/json?poll=1" | grep -c deneme)
-  echo "$S gönder=$P oku=$G"
-done
-# uçtan uca: robota Güncelle isteği gönder (yetki gerektirmez, yalnız veriyi tazeler) ve test hata bildirimi
-if [ "$UCTAN" = "1" ]; then
-  for S in https://ntfy.hostux.net https://ntfy.mzte.de; do
-    curl -s -m 15 -o /dev/null -w "guncelle $S %{http_code}\n" -d "{\"tip\":\"guncelle\",\"t\":$(date +%s)000}" "$S/bistkonsey-d298c564c91fa7dc"
-  done
-  curl -s -m 15 -o /dev/null -w "hata %{http_code}\n" -d '{"tur":"deneme","detay":"kanal testi (robot)","uygulama":"yoklama","ua":"curl"}' "https://ntfy.hostux.net/bistkonsey-d298c564c91fa7dc-hata"
-fi
+python3 - <<'PY'
+import urllib.request, time
+for sv in ("https://ntfy.hostux.net","https://ntfy.mzte.de","https://ntfy.sh"):
+    for ua in (None, "Mozilla/5.0 BIST-Konsey-Robotu"):
+        try:
+            req = urllib.request.Request("%s/bistkonsey-d298c564c91fa7dc/json?poll=1&since=%d" % (sv, int(time.time())-1800), headers={"User-Agent": ua} if ua else {})
+            t = urllib.request.urlopen(req, timeout=10).read().decode()
+            print(sv, ua, "OK", len(t.splitlines()), t[:150].replace("\n"," | "))
+        except Exception as e:
+            print(sv, ua, "HATA", e)
+PY
