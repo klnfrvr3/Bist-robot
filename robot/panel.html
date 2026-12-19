@@ -247,6 +247,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 main{min-width:0}
 #perde{display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.35)}
 #perde.acik{display:block}
+  tr.gunbas td{background:var(--bg2,rgba(127,127,127,.10));padding-top:9px;padding-bottom:7px;border-top:2px solid rgba(127,127,127,.25)}
 </style>
 </head>
 <body>
@@ -299,7 +300,6 @@ main{min-width:0}
       <button data-p="grafik"><span class="ic">📈</span>Grafik, destek / direnç</button>
       <button data-p="kazanc"><span class="ic">₺</span>Kazançlar ve varlık</button>
       <button data-p="fiyat"><span class="ic">≡</span>Fiyatlar ve takip <span class="c" id="cTakip"></span></button>
-      <button data-p="islem"><span class="ic">⇄</span>İşlemler <span class="c" id="cIslem"></span></button>
       <button data-p="sinyal"><span class="ic">◎</span>Hisse puanları</button>
       <button data-p="ayar"><span class="ic">✎</span>Ayarlar</button>
     </nav>
@@ -357,6 +357,9 @@ main{min-width:0}
       <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Gerçekleşen emirler</h3><span class="sub">pozisyonu açık olanlar</span></div><div class="bd"><div class="tw" id="gerTablo"></div></div></div>
       <div class="card"><div class="hd"><h3>Bekleyen emirler</h3></div><div class="bd"><div class="tw" id="bekTablo"></div></div></div>
       <div class="card hidden" id="iptalKart" style="margin-top:14px"><div class="hd"><h3>İptal edilen emirler</h3><span class="sub">son 7 gün</span></div><div class="bd"><div class="tw" id="iptalTablo"></div></div></div>
+      <div class="card" style="margin-top:14px"><div class="hd"><h3>İşlem geçmişi</h3><span class="sub" id="islemOzet"></span></div><div class="bd">
+        <div class="row" style="margin-bottom:8px"><input type="text" id="islemAra" placeholder="Hisse ara (ör. THYAO)" style="width:170px"><select id="islemYon"><option value="">Tümü</option><option value="AL">Alışlar</option><option value="SAT">Satışlar</option><option value="AÇIĞA SAT">Açığa satışlar</option><option value="GERİ AL">Geri alışlar</option></select></div>
+        <div class="tw" id="islemTablo"></div></div></div>
     </div>
 
     <div class="pane" id="p-grafik">
@@ -370,15 +373,6 @@ main{min-width:0}
         <div id="grafikPuan" style="margin-top:10px"></div></div></div>
       <div class="card" style="margin-top:12px"><div class="hd"><h3>Robotun referans aldığı zaman dilimleri</h3></div><div class="bd"><div class="tw" id="referansTablo"></div></div></div>
       <div class="note" style="margin-top:10px">Yeşil kesik çizgiler <b>destek</b>, kırmızı kesik çizgiler <b>direnç</b> seviyeleridir (seçili zaman diliminin son 150 mumundaki — günlükte son 180 günün — tepe ve diplerinin birbirine %1,5'ten yakın olanları toplanarak bulunur; parantezdeki sayı seviyenin kaç kez test edildiği). Oklar robotun işlemleridir: ▲ alış / açığa satışı kapatma, ▼ satış / açığa satış. Açık pozisyonda mavi çizgi giriş, turuncu stop, mor hedef.</div>
-    </div>
-
-    <div class="pane" id="p-islem">
-      <div class="row">
-        <input type="text" id="islemAra" placeholder="Hisse ara (ör. THYAO)">
-        <select id="islemYon"><option value="">Tümü</option><option value="AL">Alışlar</option><option value="SAT">Satışlar</option></select>
-        <span class="mut" id="islemOzet"></span>
-      </div>
-      <div class="tw" id="islemTablo" style="max-height:640px"></div>
     </div>
 
     <div class="pane" id="p-sinyal">
@@ -666,6 +660,21 @@ function islemTablo(liste, kompakt){
   return `<table><thead><tr><th class="l">Zaman</th><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th>Fiyat</th><th>Tutar ₺</th><th>Komisyon ₺</th><th>Net K/Z</th><th>%</th><th class="l">Sebep</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+const GUN_ADI=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'], AY_ADI=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+function gunBasligi(t){ const [y,m,d]=t.split('-').map(Number); const g=new Date(y,m-1,d); return `${d} ${AY_ADI[m-1]} ${y} ${GUN_ADI[g.getDay()]}`; }
+function islemGecmisi(liste){
+  if(!liste.length) return '<table><tbody><tr class="empty"><td>İşlem yok</td></tr></tbody></table>';
+  const gruplar=new Map();
+  for(const x of liste){ const t=x.tarih||(x.zaman||'').slice(6,10)+'-'+(x.zaman||'').slice(3,5)+'-'+(x.zaman||'').slice(0,2); if(!gruplar.has(t)) gruplar.set(t,[]); gruplar.get(t).push(x); }
+  let rows='';
+  for(const [t,L] of [...gruplar.entries()].sort((a,b)=>a[0]<b[0]?1:-1)){
+    const kap=L.filter(x=>x.kz!=null), top=kap.reduce((a,x)=>a+x.kz,0), kaz=kap.filter(x=>x.kz>0).length;
+    rows+=`<tr class="gunbas"><td class="l" colspan="10"><b>${gunBasligi(t)}</b> <span class="mut">· ${L.length} işlem${kap.length?` · ${kap.length} kapanış (${kaz} kazançlı)`:''}</span>${kap.length?` · net K/Z ${kzSpan(top)}`:''}</td></tr>`;
+    rows+=L.map(x=>`<tr><td class="l num">${(x.zaman||'').slice(11)}</td><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b></td><td class="l"><span class="side ${yonSinif(x.yon)}">${YON_AD[x.yon]||x.yon}</span></td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.tutar)}</td><td class="num">${TL.format(x.komisyon)}</td><td>${x.kz!=null?kzSpan(x.kz):'<span class="mut">—</span>'}</td><td>${x.kz_yuzde!=null?yuzde(x.kz_yuzde):''}</td><td class="l mut">${esc(x.sebep)}</td></tr>`).join('');
+  }
+  return `<table><thead><tr><th class="l">Saat</th><th class="l">Hisse</th><th class="l">Yön</th><th>Adet</th><th>Fiyat</th><th>Tutar ₺</th><th>Komisyon ₺</th><th>Net K/Z</th><th>%</th><th class="l">Sebep</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function grupSatir(etiket, x, sinif=''){
   return `<tr class="${sinif}"><td class="l">${etiket}</td><td class="num opt">${tl(x.bas)}</td><td class="num">${tl(x.son)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="opt">${kzSpan(x.gerceklesen)}</td><td class="num">${TL.format(x.komisyon)}</td><td class="num">${x.islem}</td><td class="num opt">${x.kazanan} / ${x.kaybeden}</td></tr>`;
 }
@@ -844,10 +853,9 @@ function pozisyonCiz(){
 function islemlerCiz(){
   const ara=$('#islemAra').value.trim().toUpperCase(), yon=$('#islemYon').value;
   const L=PANEL.islemler.filter(x=>(!ara||x.sembol.includes(ara))&&(!yon||x.yon===yon));
-  $('#cIslem').textContent=PANEL.islemler.length||'';
   const sat=L.filter(x=>x.kz!=null); const top=sat.reduce((a,x)=>a+x.kz,0);
-  $('#islemOzet').innerHTML=`${L.length} işlem · kapanan işlemlerin net K/Z toplamı ${kzSpan(top)}`;
-  $('#islemTablo').innerHTML=islemTablo(L.slice(0,600));
+  $('#islemOzet').innerHTML=`${L.length} işlem · kapananların net K/Z toplamı ${kzSpan(top)}`;
+  $('#islemTablo').innerHTML=islemGecmisi(L.slice(0,600));
 }
 
 function skorHucre(v){
