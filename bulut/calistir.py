@@ -221,6 +221,7 @@ class Bulut:
         t0 = time.time()
         k.calistir(T_son=k.ortak_son_T(tolerans=600))
         k.skorlari_tazele()
+        k.ek_skorlar = getattr(getattr(self, "k", None), "ek_skorlar", None) or {}
         self.k = k
         p = k.portfoyler["konsey"]
         self.log("Robot hazır (%.0f sn): gölgeler %d gün önceden ısındı; başlangıçtan beri %d işlem, varlık %.2f TL." % (
@@ -476,12 +477,19 @@ class Bulut:
             except Exception:
                 continue
         self.k.ek_skorlar = ek
+        try:
+            self._yaz("ek_puan.json", {"T": time.time(), "skorlar": ek})
+        except Exception:
+            pass
         self.log("Puan: işlem listesi dışındaki %d hissenin puanı güncellendi (%.0f sn)." % (len(ek), time.time() - t0))
 
     def ek_grafik(self):
         """YİP dışı tüm hisselerin grafiği (günde bir, seans dışında): robotun evreni dışındakiler için
         5 dk + 1 saatlik veri ayrı bir önbellekte tutulur."""
         if time.time() - float(self.durum.get("ek_grafik_t") or 0) < 20 * 3600:
+            if not getattr(self.k, "ek_skorlar", None):
+                self.ek_puan(zorla=True)  # yeniden başlamada kayıtlı puan yoksa yalnız puanları hesapla
+                self.yayinla(zorla=True)
             return                       # günde bir (robot yeniden başlasa da tekrarlamaz)
         self.durum["ek_grafik_t"] = time.time()
         izinli = sorted(set((self.evren or {}).get("izinli") or []) - set(self.k.veri))
@@ -551,6 +559,13 @@ class Bulut:
         var = self.durum_oku()
         if var:
             self.kap_yukle()
+            try:
+                with open(os.path.join(self.veri_dir, "ek_puan.json"), encoding="utf-8") as f:
+                    e = json.load(f)
+                if time.time() - float(e.get("T") or 0) < 4 * 86400:
+                    self.k.ek_skorlar = e.get("skorlar") or {}
+            except Exception:
+                pass
         if not self.komut_uygula() and not var:
             self.log("Durum yok, komut yok: 5.000 TL ile şimdi başlatılıyor.")
             self.sifirla(5000.0, time.time())
