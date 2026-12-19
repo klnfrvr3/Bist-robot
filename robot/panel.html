@@ -972,7 +972,14 @@ function evrenBilgi(){
 // Yönetici istekleri ntfy.sh üzerinden robota gider; her istek zincirin bir halkasını harcar.
 const API='https://api.github.com/repos/klnfrvr3/Bist-robot/contents/';
 const KOMUT_KONU='bistkonsey-d298c564c91fa7dc';
-async function ghJson(dosya,dal){ const r=await fetch(`${API}${dosya}?ref=${dal}&t=${Date.now()}`,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
+// GitHub API saatte 60 istekle sınırlı: dolarsa (403/429) ya da ulaşılamazsa raw.githubusercontent.com'dan oku
+const RAW='https://raw.githubusercontent.com/klnfrvr3/Bist-robot/';
+async function ghJson(dosya,dal){
+  try{ const r=await fetch(`${API}${dosya}?ref=${dal}&t=${Date.now()}`,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});
+    if(r.ok) return await r.json(); }catch(e){}
+  const r2=await fetch(`${RAW}${dal}/${dosya}?t=${Date.now()}`,{cache:'no-store'});
+  if(!r2.ok) throw new Error('veri HTTP '+r2.status); return await r2.json();
+}
 async function zincirAl(){ return await ghJson('zincir.json','zincir'); }
 async function kullanicilarAl(){ try{ return (await ghJson('kullanicilar.json','kullanicilar')).kullanicilar||[]; }catch(e){ return null; } }
 async function sha(x){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)); return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join(''); }
@@ -1035,7 +1042,7 @@ function izle(mesajEl, bitti){
         if(mesajEl()) mesajEl().textContent='Tamamlandı ✓ '+(b.tamam||''); kullaniciCiz(); if(bitti) bitti(); return; }
       if(Date.now()-b.zaman>30*60*1000){ ls('bekleyenIstek',null); clearInterval(izleyici); if(mesajEl()) mesajEl().textContent='İstek işlenemedi, tekrar deneyin.'; }
     }catch(e){}
-  }, 20000);
+  }, 45000);
 }
 async function yoneticiGonder(ileti, ekstra){
   if(bekleyenVar()) throw new Error('bekliyor');
@@ -1043,12 +1050,17 @@ async function yoneticiGonder(ileti, ekstra){
   const k=await anahtarBul(z,[anahtarOku()]);
   if(!k) throw new Error('anahtar');
   let v=k; for(let i=0;i<z.n-1;i++) v=await sha(v);
-  const r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify(Object.assign({},ileti,{n:z.n-1,x:v}))});
-  if(!r.ok) throw new Error('HTTP '+r.status);
+  let r=null;
+  for(let d=0; d<3 && !(r&&r.ok); d++){
+    try{ r=await fetch('https://ntfy.sh/'+KOMUT_KONU,{method:'POST',body:JSON.stringify(Object.assign({},ileti,{n:z.n-1,x:v}))}); }catch(e){ r=null; }
+    if(!(r&&r.ok)) await new Promise(ok=>setTimeout(ok,1500));
+  }
+  if(!(r&&r.ok)) throw new Error('ntfy '+(r?r.status:'erişilemedi'));
   ls('bekleyenIstek',JSON.stringify(Object.assign({v:z.v,zaman:Date.now()},ekstra||{})));
 }
 function hataMetni(e){ return e&&e.message==='bekliyor'?'Önceki istek hâlâ işleniyor; bitince (birkaç dakika) tekrar deneyin.'
-  : e&&e.message==='anahtar'?'Yönetici şifresi bu cihazda doğrulanamadı; çıkış yapıp yeniden giriş yapın.' : 'Gönderilemedi, internet bağlantısını kontrol edip tekrar deneyin.'; }
+  : e&&e.message==='anahtar'?'Yönetici şifresi bu cihazda doğrulanamadı; çıkış yapıp yeniden giriş yapın.'
+  : 'Gönderilemedi ('+esc((e&&e.message)||'bilinmeyen hata')+'). Bir dakika sonra tekrar deneyin.'; }
 const ISLENIYOR=' İşleniyor… (genellikle 5 dakika içinde; bu sayfa açık kalırsa tamamlanınca yazar)';
 
 async function kullaniciCiz(){
