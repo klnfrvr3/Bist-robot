@@ -1,0 +1,22 @@
+name: Araştırma verisi
+on:
+  push:
+    branches: [arastirma]
+permissions:
+  contents: read
+jobs:
+  veri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy
+      - run: python araclar/veri_disari.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arastirma-veri
+          path: arastirma_cikti
+          retention-days: 5
