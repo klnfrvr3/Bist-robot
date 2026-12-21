@@ -3,7 +3,7 @@ on:
   push:
     branches: [arastirma]
 permissions:
-  contents: read
+  contents: write
 jobs:
   veri:
     runs-on: ubuntu-latest
@@ -15,8 +15,12 @@ jobs:
           python-version: "3.12"
       - run: pip install -q numpy
       - run: python araclar/veri_disari.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: arastirma-veri
-          path: arastirma_cikti
-          retention-days: 5
+      - name: Sonuçları 'arastirma-sonuc' dalına yaz
+        run: |
+          cd arastirma_cikti
+          git init -q -b arastirma-sonuc
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "Araştırma verisi #${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" arastirma-sonuc

@@ -41,3 +41,25 @@ for aralik in ("5m", "1h", "1m"):
     np.savez_compressed(yol, adlar=np.array(adlar), **{k: np.concatenate(v) for k, v in parca.items()})
     print("%s: %d hisse, %d satır, %d başarısız, %.0f sn, %.1f MB" % (
         aralik, len(adlar), sum(len(x) for x in parca["ts"]), len(kotu), time.time() - t0, os.path.getsize(yol) / 1e6), flush=True)
+
+# KAP bildirim geçmişi (konu + özet; metinler okunmaz): gün gün tek sorgu
+import json  # noqa: E402
+from datetime import datetime, timedelta  # noqa: E402
+from robot.kap import gun_listesi  # noqa: E402
+from robot.veri import TZ  # noqa: E402
+kap, hata = [], 0
+g = datetime(2026, 9, 21, tzinfo=TZ)
+bugun = datetime.now(TZ)
+while g <= bugun:
+    a = g.strftime("%Y-%m-%d")
+    try:
+        for d in gun_listesi(a, a):
+            kap.append([d.get("publishDate"), d.get("stockCodes"), d.get("disclosureClass"), d.get("subject"), d.get("summary"), d.get("disclosureIndex")])
+    except Exception as e:
+        hata += 1
+        print("KAP", a, "HATA", str(e)[:120])
+    time.sleep(1.0)
+    g += timedelta(days=1)
+with open(os.path.join(CIKTI, "kap_gecmis.json"), "w", encoding="utf-8") as f:
+    json.dump(kap, f, ensure_ascii=False)
+print("KAP geçmişi: %d bildirim, %d gün hatalı" % (len(kap), hata), flush=True)
