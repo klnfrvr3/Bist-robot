@@ -368,9 +368,18 @@ class Portfoy:
             return None
         return ps["giris"] - kr * R if ps.get("kisa") else ps["giris"] + kr * R
 
-    def bar_isle(self, sym, o, h, l, c, T, atr, ts=None):
-        """Bir sembolün yeni kapanan barı: bekleyen emirler açılışta (ts), stoplar bar içinde."""
+    def bar_isle(self, sym, o, h, l, c, T, atr, ts=None, kilit=0):
+        """Bir sembolün yeni kapanan barı: bekleyen emirler açılışta (ts), stoplar bar içinde.
+        kilit: +1 tavana kilitli (alış gerçekleşmez), -1 tabana kilitli (satış gerçekleşmez)."""
         acilis = ts if ts is not None else T
+        if kilit:
+            e = self.bekleyen.get(sym)
+            ps = self.poz.get(sym)
+            if e and ((kilit > 0 and e["yon"] == "AL") or (kilit < 0 and e["yon"] == "AC")):
+                self.iptal(sym, T, "hisse tavana kilitli, satıcı yok" if kilit > 0 else "hisse tabana kilitli, alıcı yok")
+            elif ps and ((kilit > 0 and ps.get("kisa")) or (kilit < 0 and not ps.get("kisa"))):
+                self.son_fiyat[sym] = c          # çıkış emri / stop bu barda gerçekleşemez; emir bekler
+                return
         e = self.bekleyen.pop(sym, None)
         if e:
             if e["yon"] == "AC" and sym not in self.poz:

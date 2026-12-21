@@ -102,6 +102,7 @@ VARSAYILAN = {
     "kar_al_r": 0.0,                   # >0: fiyat giriş ± bu kadar R'ye (R = giriş-stop arası) ulaşınca kârı al
     "durgun_gun": 8,
     "durgun_r": 0.5,
+    "tavan_taban": True,               # tavana kilitli hisse alınmış, tabana kilitli hisse satılmış sayılmaz
     "likidite_kaymasi": True,          # sığ hissede ek fiyat kayması
     "rejim_filtresi": True,
     "min_islem_tl": 1000.0,

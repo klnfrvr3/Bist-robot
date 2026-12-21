@@ -485,6 +485,29 @@ class Konsey:
     def gercek_aktif(self, T):
         return self.islem_bas_T is None or T >= self.islem_bas_T
 
+    def _tavan_taban(self, sym, s, i):
+        """Bar tavana (+1) ya da tabana (-1) kilitli mi? Kilitli: bar boyunca fiyat hiç kıpırdamadı ve önceki güne
+        göre değişim günlük %10 sınırına dayandı. Tavanda satıcı, tabanda alıcı yoktur: emir gerçekleşmez.
+        (Borsanın resmî kapanışı verideki son fiyattan biraz farklı olabildiği için sınır %8,5 alınır.)"""
+        if not self.ayar.get("tavan_taban", True):
+            return 0
+        if not hasattr(self, "_dun"):
+            self._dun = {}
+        g = gun_no(s.ts[i])
+        k = self._dun.get(sym)
+        if k is None or k[0] != g:
+            j = i - 1
+            while j >= 0 and gun_no(s.ts[j]) == g:
+                j -= 1
+            dun = s.c[j] if j >= 0 else (k[2] if k else 0.0)
+            k = self._dun[sym] = [g, dun, s.c[i]]
+        k[2] = s.c[i]
+        dun = k[1]
+        if not dun or s.h[i] - s.l[i] > 1e-6 * s.h[i]:
+            return 0
+        o = s.o[i] / dun - 1
+        return 1 if 0.085 <= o < 0.13 else (-1 if -0.13 < o <= -0.085 else 0)
+
     def _adim(self, T, grup):
         a = self.ayar
         d = tarih_str(T)
@@ -544,8 +567,9 @@ class Konsey:
             s = self.veri[sym][tf]
             sk = self._skor(sym, T, s.c[i])
             atrs = sk["atrs"]
+            kilit = self._tavan_taban(sym, s, i)
             for _, p in aktif_p:
-                p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, atrs.get(p.atr_tf) or sk["atr"], s.ts[i])
+                p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, atrs.get(p.atr_tf) or sk["atr"], s.ts[i], kilit)
             skorlar[sym] = sk
 
         # 2) kararlar
