@@ -14,7 +14,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q numpy
-      - run: python araclar/veri_disari.py
+      - run: python araclar/gunluk_disari.py
+      - run: python araclar/yip_disari.py
       - name: Sonuçları 'arastirma-sonuc' dalına yaz
         run: |
           cd arastirma_cikti
