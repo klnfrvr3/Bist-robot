@@ -942,6 +942,8 @@ class Bulut:
             self.komut_uygula()
             self.adim()
             self.fiyat_guncelle()
+            if self.k.secici_mi():
+                self.secici_puanla()
             self.yayinla(zorla=True)
             self._ek_puan_t = 0                 # düşük hacimli hisselerin puanı bir sonraki döngüde arka planda
             self.log("Güncelleme tamamlandı.")
@@ -958,6 +960,11 @@ class Bulut:
                 return
             time.sleep(min(6, kalan))
             self.hata_bildirimleri()
+            if getattr(self, "_sec_is", None) is not None and self._sec_is.poll() is not None:
+                try:
+                    self.secici_egitimi()          # biten eğitimi beklemeden devreye al
+                except Exception as e:
+                    self.log("UYARI puan modeli: %s" % e)
             if self.guncelle_istegi() or getattr(self, "_guncelle_bekliyor", False):
                 self._guncelle_bekliyor = False
                 self.elle_guncelle()
