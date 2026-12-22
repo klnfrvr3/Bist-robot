@@ -85,7 +85,8 @@ pb, _ = Z.puanla(paket, bug, 700, xu=bug["XU100"]["fiyat"])
 kontrol(Z.gun_basladi(paket, bug, T0 + 12 * 3600), "bugünün fiyatlarıyla gün başlamış sayılır")
 kontrol(pb[bekleyen]["neden"] == "durgun" and abs(pb[bekleyen]["oz"]["ret"]) < 1e-6, "bugün işlem görmeyen hisse dünün hareketiyle puanlanmaz")
 
-ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60})
+ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60, "secici_adet": 5,
+                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
 p.likidite = {}
@@ -161,6 +162,49 @@ pv = panel_verisi(k, ayar, "canli")
 kontrol(pv["secici"] and len(pv["sinyaller"]) >= 80 and all(x["gerekce"]["tur"] == "secici" for x in pv["pozisyonlar"]), "panel verisi")
 k2 = Konsey.from_dict(__import__("json").loads(__import__("json").dumps(k.to_dict())), ayar)
 kontrol(k2.secici_puan == k.secici_puan and k2.portfoyler["konsey"].ozkaynak() == p.ozkaynak(), "kaydet / geri yükle")
+
+# 5 hisseden tek hisseye geçiş: en iyi aday eldeyse üstüne eklenir, değilse hepsi satılıp o alınır; paranın tamamı tek hissede
+for durum in ("eldeki en iyi", "başka hisse en iyi", "biri tabanda kilitli"):
+    kt = Konsey.from_dict(__import__("json").loads(__import__("json").dumps(k.to_dict())), A.dogrula(dict(ayar, secici_adet=1, secici_pay_orta=1.0, secici_pay_dip=1.0)))
+    q = kt.portfoyler["konsey"]
+    q.likidite = {}
+    ay1, T1 = kt.ayar, tarihler[-1] + (12 * 60 + 5) * 60
+    pu = {s: dict(x) for s, x in kt.secici_puan.items()}
+    elde = sorted(q.poz)
+    sirali = [s for s in sorted(pu, key=lambda s: pu[s]["sira"]) if pu[s]["neden"] is None and s not in elde]
+    bir = elde[0] if durum != "başka hisse en iyi" else sirali[0]
+    for s in pu:                                  # sıralamayı elle kur: bir -> 1, ötekiler 2..n
+        pu[s]["neden"] = None if s in elde or s == bir else pu[s]["neden"]
+    for i, s in enumerate([bir] + [s for s in sorted(pu, key=lambda s: pu[s]["sira"]) if s != bir and pu[s]["neden"] is None]):
+        pu[s]["sira"] = i + 1
+    oz0, kilit_s = q.ozkaynak(), elde[-1] if durum == "biri tabanda kilitli" else None
+    for tur in range(3):
+        Z.karar(q, pu, kt.secici_piyasa, T1 + 60 * tur, ay1, tarih_str, satis=False, alis=True)
+        for s in sorted(q.bekleyen, key=lambda z: q.bekleyen[z]["yon"] != "SAT"):
+            e = q.bekleyen[s]
+            if s == kilit_s and tur < 2:
+                continue
+            q.bekleyen.pop(s)
+            if e["yon"] == "AL":
+                q._al_gerceklestir(s, e, pu[s]["fiyat"], T1 + 60 * tur, None)
+            else:
+                q._sat_gerceklestir(s, pu[s]["fiyat"], T1 + 60 * tur, e["sebep"])
+    Z.karar(q, pu, kt.secici_piyasa, T1 + 300, ay1, tarih_str, satis=False, alis=True)      # kilit açıldıysa kalan para eklenir
+    for s in list(q.bekleyen):
+        e = q.bekleyen.pop(s)
+        q._al_gerceklestir(s, e, pu[s]["fiyat"], T1 + 300, None)
+    oran = q.poz[bir]["adet"] * pu[bir]["fiyat"] / q.ozkaynak() if bir in q.poz else 0
+    top = q.sermaye + sum(t.get("kz", 0) for t in q.islemler) + sum(q.acik_kz(s) + q.komisyon(x["adet"] * q.son_fiyat.get(s, x["giris"])) for s, x in q.poz.items())
+    kontrol(list(q.poz) == [bir] and oran > 0.95 and q.nakit >= 0, "tek hisseye geçiş (%s): %%%.0f yatırıldı" % (durum, oran * 100))
+    kontrol(abs(top - q.ozkaynak()) < 0.6 and q.ozkaynak() > oz0 * 0.97, "geçişte muhasebe tutuyor (%.2f -> %.2f)" % (oz0, q.ozkaynak()))
+    ps1 = q.poz[bir]
+    kontrol(abs(ps1["stop"] - ps1["giris"] * 0.85) < 1e-6 and ps1["gerekce"]["tur"] == "secici", "stop yeni ortalama maliyetten")
+    n1 = Z.karar(q, pu, kt.secici_piyasa, T1 + 600, ay1, tarih_str, satis=True, alis=True)
+    kontrol(n1 == 0, "geçişten sonra yeni emir yok")
+    for s in pu:
+        pu[s]["sira"] = 1 + (pu[s]["sira"] + 40) % 80
+    n2 = Z.karar(q, pu, kt.secici_piyasa, T1 + 86400, ay1, tarih_str, satis=True, alis=True)
+    kontrol(n2 == 2 and q.bekleyen[bir]["yon"] == "SAT" and sum(e["yon"] == "AL" for e in q.bekleyen.values()) == 1, "ertesi gün sırası düşünce satıp yenisini alır")
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
 s0 = next(iter(p.poz))

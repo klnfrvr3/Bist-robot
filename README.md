@@ -49,13 +49,12 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
-- **Alış:** sıradaki en iyi 5 hisse. İlk saat (veri saatiyle 11:00'e kadar) alış yapılmaz. Tavana / tabana yakın, günlük
+- **Alış:** sıradaki en iyi hisse, paranın tamamıyla (22 Aralık 2026 öğleden sonra kullanıcı isteğiyle; önce 5 hisseydi). İlk saat (veri saatiyle 11:00'e kadar) alış yapılmaz. Tavana / tabana yakın, günlük
   hacmi 10 milyon TL altında, 60 günden yeni, düşük oynaklıkla aralıksız tırmanan, yıllık zirvesinden
   %80'den fazla düşmüş ve olumsuz KAP bildirimi olan hisse alınmaz.
 - **Satış:** her saat bakılır; ilk 100 sıradan çıkan hisse (alındığı gün hariç) satılır. Alıştan %15 aşağıda stop, %30
   yukarıda kâr al.
-- **Sermaye:** 5 eşit parça. Hisselerin %35'inden azı 50 günlük ortalamasının üstündeyse paranın %80'i, %10'undan azı
-  üstündeyse %50'si yatırılır.
+- **Sermaye:** tamamı tek hissede. (5 hisseli ayarda 5 eşit parçaydı ve zayıf piyasada paranın %80'i, çok zayıfta %50'si yatırılırdı.)
 - **Gerçekleşme:** tavana kilitli hisse alınmış, tabana kilitli hisse satılmış sayılmaz. Komisyon binde 2, ayrıca hacme
   göre %0,07-0,55 fiyat kayması. Açığa satış yok (18 yıllık testte para kaybettirdi).
 - Eski yöntem (`strateji: "konsey"`, gösterge oylaması) kodda durur, kullanılmaz.
@@ -64,6 +63,19 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 
 Model her dönemde yalnız o tarihten önceki veriyle eğitildi; bugün Yakın İzleme Pazarı'na düşmüş paylar da testte vardır.
 Borsadan tamamen çıkmış paylar yoktur, bu sonuçları olduğundan biraz iyi gösterir.
+
+**Tek hisse ile 5 hisse (Şubat 2024 – Aralık 2026, 704 işlem günü):**
+
+| | Tek hisse, paranın tamamı (şimdiki) | 5 hisse, zayıf piyasada %80 |
+|---|---|---|
+| Toplam | +%410 | +%706 |
+| Günlük ortalama | +%0,32 | +%0,32 |
+| +%3 ve üstü günler | %22 | %8 |
+| −%3 ve altı günler | %17 | %4 |
+| En büyük düşüş | %65 | %45 |
+| Son 6 ay | −%44 | −%20 |
+
+**5 hisseli ayarın dönemleri:**
 
 | Dönem (saatlik veri, gerçekçi emir) | Robot | BIST100 | Günlük ortalama |
 |---|---|---|---|

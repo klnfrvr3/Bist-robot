@@ -436,9 +436,22 @@ def pay_orani(gen50, a):
     return 1.0
 
 
+def _adaylar(puan, K, kap=None):
+    """Alınabilir hisseler, en iyiden başlayarak: [(sıra, sembol)]."""
+    return [(x["sira"], s) for x, s in sorted(((x, s) for s, x in puan.items() if x["neden"] is None and x["sira"] <= max(K * 4, 20)),
+                                              key=lambda q: (q[0]["sira"], -q[0]["b"], q[1]))
+            if not (kap and kap.get(s, 0) <= -0.3)]
+
+
+def _gerekce(x, sira, pay, piyasa_):
+    return {"tur": "secici", "sira": sira, "n": x["n"], "p": x["p"], "b": x["b"], "oz": x["oz"], "pay": round(pay, 2),
+            "gen50": (piyasa_ or {}).get("gen50"), "toplam": round(2 * x["p"] - 1, 3)}
+
+
 def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None):
     """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner.
-    satis: puanı düşenleri sat; alis: boş yerleri sıradaki en iyi hisselerle doldur."""
+    satis: puanı düşenleri sat; alis: boş yerleri sıradaki en iyi hisselerle doldur.
+    Açık hisse sayısı ayardakinden fazlaysa (ör. 5 hisseden tek hisseye geçiş) en iyi K aday dışındakiler hemen satılır."""
     K, cik = int(a.get("secici_adet", 5)), int(a.get("secici_cikis_sira", 50))
     if len(puan) < 50:
         return 0
@@ -466,16 +479,43 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
                 n0 += 1
     for sym in [s for s, e in p.bekleyen.items() if e["yon"] == "AC"]:
         p.iptal(sym, T, "açığa satış kapatıldı")
+    acik = [s for s in p.poz if s not in p.bekleyen]
+    if alis and len(acik) > K:
+        en_iyi = [s for _, s in _adaylar(puan, K, kap)[:K]]
+        for sym in acik:
+            x = puan.get(sym)
+            if sym in en_iyi or x is None:
+                continue
+            ps = p.poz[sym]
+            if p.emir(sym, "SAT", ps["adet"], "Tek hisseye geçiş" if K == 1 else "Hisse sayısı azaltıldı", T, 2 * x["p"] - 1, x["fiyat"]):
+                satilacak += ps["adet"] * x["fiyat"]
+                n0 += 1
     kalan = sum(1 for s in p.poz if not (p.bekleyen.get(s) or {}).get("yon") == "SAT")
     bos = K - kalan - sum(1 for e in p.bekleyen.values() if e["yon"] == "AL")
-    if bos <= 0 or not alis:
+    if not alis or (bos <= 0 and K > 1):
         return n0
     oz = p.ozkaynak()
     pay = pay_orani((piyasa_ or {}).get("gen50"), a)
     dilim = oz * pay / K
     # nakit payı: zayıf piyasada kasada kalması gereken para
     para = p.nakit + satilacak * (1 - p.kom_orani()) - p.rezerv() - oz * (1 - pay)
-    adaylar = sorted((x["sira"], s) for s, x in puan.items() if x["neden"] is None and x["sira"] <= max(K * 4, 20))
+    adaylar = _adaylar(puan, K, kap)
+    if K == 1 and bos <= 0:
+        # tek hisse tutulurken parası eksik kaldıysa (geçiş günü ya da tabana kilitli hissenin geç satılması) kalanını ekle
+        elde = [s for s in p.poz if s not in p.bekleyen]
+        if len(elde) != 1 or elde[0] not in [s for _, s in adaylar]:
+            return n0
+        sym = elde[0]
+        x, ps = puan[sym], p.poz[sym]
+        birim = x["fiyat"] * (1 + p.kom_orani() + 2 * p.kayma(sym))
+        eksik = min(para, dilim - ps["adet"] * x["fiyat"])
+        if ps.get("kisa") or eksik < dilim * 0.1 or int(eksik / birim) <= 0:
+            return n0
+        if p.emir(sym, "AL", int(eksik / birim), "Ekleme: paranın tamamı tek hissede (AL %d, sıra %d/%d)" % (
+                round(max(0, 2 * x["p"] - 1) * 100), x["sira"], x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
+            p.bekleyen[sym].update(secici=True, ekle=True, gerekce=_gerekce(x, x["sira"], pay, piyasa_))
+            n0 += 1
+        return n0
     for sira, sym in adaylar:
         if bos <= 0 or para < dilim * 0.5:
             break
@@ -483,18 +523,13 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
             continue
         if any(t["sembol"] == sym and "kz" in t and gun_f(t["T"]) == bugun for t in p.islemler[-40:]):
             continue                              # bugün satılan hisse aynı gün geri alınmaz
-        if kap and kap.get(sym, 0) <= -0.3:
-            log("%s atlandı: olumsuz KAP bildirimi" % sym)
-            continue
         x = puan[sym]
         birim = x["fiyat"] * (1 + p.kom_orani() + 2 * p.kayma(sym))
         adet = int(min(dilim, para) / birim)
         if adet <= 0 or adet * x["fiyat"] < dilim * 0.55:
             continue                              # payı bu tutara sığmayacak kadar pahalı hisse
         if p.emir(sym, "AL", adet, "Puan AL %d (sıra %d/%d)" % (round(max(0, 2 * x["p"] - 1) * 100), sira, x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
-            p.bekleyen[sym]["secici"] = True
-            p.bekleyen[sym]["gerekce"] = {"tur": "secici", "sira": sira, "n": x["n"], "p": x["p"], "b": x["b"], "oz": x["oz"],
-                                          "pay": round(pay, 2), "gen50": (piyasa_ or {}).get("gen50"), "toplam": round(2 * x["p"] - 1, 3)}
+            p.bekleyen[sym].update(secici=True, gerekce=_gerekce(x, sira, pay, piyasa_))
             para -= adet * birim
             bos -= 1
             n0 += 1

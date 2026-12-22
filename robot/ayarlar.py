@@ -20,14 +20,16 @@ VARSAYILAN = {
     # Al-sat kararını veren yöntem. secici: bütün payların günlük geçmişiyle her gece yeniden eğitilen sıralama modeli
     # (robot/secici.py). konsey: eski gösterge oylaması (gerçekçi emir gerçekleşmesiyle uzun dönemde zarar ettiği için bırakıldı).
     "strateji": "secici",
-    "secici_adet": 5,                  # aynı anda en fazla hisse
+    # 22.12.2026: kullanıcı isteğiyle 5 hisseden tek hisseye ve paranın tamamına geçildi. Testte ortalama kazanç değişmiyor
+    # (günde ~+%0,32), dalgalanma büyüyor: +%3 ve üstü günler %8 -> %22, -%3 ve altı %4 -> %17, en büyük düşüş %45 -> %65.
+    "secici_adet": 1,                  # aynı anda en fazla hisse
     "secici_cikis_sira": 100,          # hisse puan sırasında bu sıranın altına düşünce satılır (ertesi günden itibaren)
     "secici_stop_yuzde": 15.0,         # felaket sigortası (%3-8 gibi sıkı stoplar 18 yıllık testte getiriyi yarıladı)
     "secici_hedef_yuzde": 30.0,        # girişten bu kadar % yukarıda kâr al (daha yakın hedefler getiriyi azalttı)
     "secici_gen_zayif": 0.35,          # hisselerin bu orandan azı 50 günlük ortalamasının üstündeyse piyasa zayıf
     "secici_gen_dip": 0.10,
-    "secici_pay_orta": 0.8,            # zayıf piyasada sermayenin yatırılan kısmı
-    "secici_pay_dip": 0.5,
+    "secici_pay_orta": 1.0,            # zayıf piyasada sermayenin yatırılan kısmı (5 hisseyken 0.8)
+    "secici_pay_dip": 1.0,             # çok zayıf piyasada (5 hisseyken 0.5)
     "baslangic_sermayesi": 5000.0,     # TL — kullanıcının tek girdisi
     "komisyon_binde": 2.0,             # her alış ve satışta işlem tutarının binde 2'si (sabit)
     "bsmv_dahil": False,

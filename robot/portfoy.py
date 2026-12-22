@@ -235,6 +235,12 @@ class Portfoy:
             return
         maliyet = adet * p + k
         self.nakit -= maliyet
+        alinan, alis_f = adet, p
+        eski = self.poz.get(sym) if e.get("ekle") else None
+        if eski and not eski.get("kisa"):
+            # açık pozisyona ekleme: adet ve maliyet toplanır, giriş fiyatı ortalanır; stop ve hedef yeni ortalamadan kurulur
+            p = (eski["giris"] * eski["adet"] + p * adet) / (eski["adet"] + adet)
+            adet, maliyet = eski["adet"] + adet, eski["maliyet"] + maliyet
         atr0 = e.get("atr") or atr or p * 0.02
         stop = 0.0 if e.get("savunma") else p - float(self.ayar["stop_atr_kat"]) * atr0
         self.poz[sym] = {"adet": adet, "giris": p, "maliyet": maliyet, "T": T, "stop": stop,
@@ -255,8 +261,8 @@ class Portfoy:
         g["islem"] += 1
         g["al"] += 1
         g["komisyon"] = _r(g["komisyon"] + k)
-        self.islemler.append({"T": T, "sembol": sym, "yon": "AL", "adet": adet, "fiyat": _r(p, 4),
-                              "tutar": _r(adet * p), "komisyon": _r(k), "sebep": e["sebep"],
+        self.islemler.append({"T": T, "sembol": sym, "yon": "AL", "adet": alinan, "fiyat": _r(alis_f, 4),
+                              "tutar": _r(alinan * alis_f), "komisyon": _r(k), "sebep": e["sebep"],
                               "skor": None if e.get("skor") is None else _r(e["skor"], 3)})
         if e.get("savunma"):
             self.islemler[-1]["savunma"] = True

@@ -1096,7 +1096,7 @@ class Bulut:
                     p.iptal(sym, T, "fiyat emirden %%%.1f %s kaçtı" % (kac * 100, "yukarı" if e["yon"] == "AL" else "aşağı"))
                     oldu.append("%s emri iptal" % sym)
                     continue
-            if e["yon"] == "AL" and sym not in p.poz:
+            if e["yon"] == "AL" and (sym not in p.poz or e.get("ekle")):
                 p.bekleyen.pop(sym)
                 p._al_gerceklestir(sym, e, f, T, e.get("atr"))
                 oldu.append("%s alındı %.2f" % (sym, f))
@@ -1108,6 +1108,8 @@ class Bulut:
                 p.bekleyen.pop(sym)
                 p._sat_gerceklestir(sym, f, T, e["sebep"])
                 oldu.append("%s kapatıldı %.2f" % (sym, f))
+        for sym in [x for x, e in p.bekleyen.items() if e.get("ekle")]:
+            p.iptal(sym, T, "ekleme gerçekleşmedi, yeniden denenecek")   # açık pozisyonun stop denetimini engellemesin
         for sym, ps in list(p.poz.items()):
             f = self.anlik_fiyat(sym)
             if not f or ps.get("savunma"):
