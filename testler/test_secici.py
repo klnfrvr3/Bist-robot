@@ -77,7 +77,7 @@ dun = {s: {"fiyat": r[-1][4], "acilis": r[-1][1], "yuksek": r[-1][2], "dusuk": r
            "degisim": round((r[-1][4] / r[-2][4] - 1) * 100, 2)} for s, r in satir.items()}
 kontrol(not Z.gun_basladi(paket, dun, T0 + 10 * 3600 + 900), "dünün fiyatlarıyla gün başlamış sayılmaz")
 
-ayar = A.dogrula({"strateji": "secici"})
+ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
 p.likidite = {}

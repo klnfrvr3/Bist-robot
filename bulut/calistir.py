@@ -241,16 +241,6 @@ class Bulut:
             self.log("UYARI puan modeli okunamadı: %s" % e)
             return False
 
-    def _beklenen_veri_gunu(self):
-        """Modelin elinde olması gereken son işlem günü (hafta içi; bayram bilinmez). Gün verisi 18:40'ta tamam sayılır."""
-        from datetime import timedelta
-        t = simdi_tr()
-        if t.hour * 60 + t.minute < 18 * 60 + 40:
-            t = t - timedelta(days=1)
-        while t.weekday() >= 5:
-            t = t - timedelta(days=1)
-        return int((t.replace(hour=12).timestamp() + 10800) // 86400)
-
     def secici_egitimi(self):
         """Gerekliyse gece işini (günlük veriyi indir, modeli eğit) ayrı süreçte başlat; bitince paketi yükle. Beklemez."""
         is_ = getattr(self, "_sec_is", None)
@@ -270,7 +260,13 @@ class Bulut:
         tr = simdi_tr()
         dk = tr.hour * 60 + tr.minute
         sabah = tr.replace(hour=6, minute=0, second=0, microsecond=0).timestamp()
-        gerek = sec is None or sec["veri_gun"] < self._beklenen_veri_gunu()
+        gerek = sec is None
+        if sec is not None:
+            from robot.secici import beklenen_gun
+            g = beklenen_gun()
+            if sec["veri_gun"] < g:
+                # o günün kapanışından önce eğitilmişse hemen; sonra eğitildiyse (veri gecikti ya da bayram) 3 saatte bir dene
+                gerek = sec["T"] < g * 86400 - 10800 + (18 * 60 + 40) * 60 or time.time() - sec["T"] > 3 * 3600
         # sabah bir kez daha: akşam indirilen kapanışlar geceleyin kesinleşir
         if not gerek and tr.weekday() < 5 and 8 * 60 + 30 <= dk < 9 * 60 + 50 and sec["T"] < sabah:
             gerek = True
@@ -420,7 +416,7 @@ class Bulut:
             self.son_bar_T = k.son_T
             self.son_bar_degisim = time.time()
         self.durum["son_guncelleme"] = simdi_tr().strftime("%d.%m.%Y %H:%M:%S")
-        self.durum["mesaj"] = "%d yeni bar adımı işlendi · son bar %s" % (n, self._t(k.son_T))
+        self.durum["mesaj"] = "Son veri %s" % self._t(k.son_T)
         return n
 
     # ------------------------------------------------------------ yayın
