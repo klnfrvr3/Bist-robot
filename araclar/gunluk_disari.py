@@ -23,7 +23,7 @@ t0 = time.time()
 def is_(s):
     try:
         _hiz_siniri()
-        rows, bol = yahoo_cek(s, "1d", "max")
+        rows, bol = yahoo_cek(s, "1d", None, 946684800, int(time.time()))
         return s, temizle(rows), bol
     except Exception as e:
         return s, None, str(e)[:80]
