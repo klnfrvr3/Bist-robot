@@ -233,7 +233,7 @@ class Bulut:
         try:
             from robot import secici
             d = secici.yukle(self.secici_dosya)
-            if d.get("surum") != secici.PAKET_SURUM:
+            if d.get("surum") != secici.PAKET_SURUM or d.get("sklearn") != secici.sklearn_surum():
                 return False
             self._sec, self._sec_m = d, m
             return True
@@ -281,6 +281,12 @@ class Bulut:
             return
         self._sec_dene = self._sec_is_t = time.time()
         self.durum["secici_dene"] = time.time()
+        try:
+            os.makedirs(os.path.dirname(self.secici_dosya), exist_ok=True)
+            with open(os.path.join(os.path.dirname(self.secici_dosya), "semboller.json"), "w") as f:
+                json.dump(sorted(self.izinli()), f)
+        except Exception as e:
+            self.log("UYARI hisse listesi yazılamadı: %s" % e)
         gunluk = open(os.path.join(self.onbellek, "secici.log"), "w")
         self._sec_is = subprocess.Popen([sys.executable, "-m", "robot.secici", os.path.dirname(self.secici_dosya)], cwd=KOK,
                                         stdout=gunluk, stderr=subprocess.STDOUT)
@@ -430,7 +436,10 @@ class Bulut:
         p = k.portfoyler["konsey"]
         izlenen = set(self.semboller()) | set(k.secici_puan or {})
         out = []
+        izin = self.izinli()
         for kod, f in self.fiyat.items():
+            if f.get("tur") == "fund" and kod not in izin:
+                continue                          # borsa yatırım fonları listede gösterilmez
             sk = k.robot_puani(kod)
             out.append({"kod": kod, "fiyat": f["fiyat"], "degisim": f["degisim"], "dusuk": f["dusuk"],
                         "yuksek": f["yuksek"], "hacim_tl": f["hacim_tl"], "ad": f["ad"],

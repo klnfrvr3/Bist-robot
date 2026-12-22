@@ -47,7 +47,7 @@ jobs:
           restore-keys: veri-
 
       - name: Puan modeli kütüphaneleri
-        run: python -m pip install --quiet numpy scikit-learn
+        run: python -m pip install --quiet numpy scikit-learn==1.10.0
 
       - name: Canlı fiyat akışı kütüphanesi (borsapy)
         run: python -m pip install --quiet borsapy || echo "borsapy kurulamadı; TradingView taramasıyla devam"

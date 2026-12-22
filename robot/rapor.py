@@ -201,7 +201,8 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
 
 
 PUAN_NEDEN = {"tavan": "Tavana yakın: alınmaz", "taban": "Tabana yakın: alınmaz", "hacim": "Hacmi düşük: alınmaz",
-              "yeni": "Yeni halka arz: geçmişi kısa, alınmaz", "durgun": "Bugün fiyatı kıpırdamadı: alınmaz",
+              "yeni": "Yeni halka arz: geçmişi kısa, alınmaz", "durgun": "Bugün işlem görmedi: alınmaz",
+              "cokmus": "Yıllık zirvesinden %80'den fazla düştü: riskli, alınmaz",
               "pompa": "Aralıksız tırmanış: ani çöküş riski, alınmaz"}
 
 

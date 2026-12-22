@@ -50,7 +50,8 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
 - **Alış:** sıradaki en iyi 5 hisse. İlk saat (veri saatiyle 11:00'e kadar) alış yapılmaz. Tavana / tabana yakın, günlük
-  hacmi 10 milyon TL altında, 60 günden yeni, düşük oynaklıkla aralıksız tırmanan ve olumsuz KAP bildirimi olan hisse alınmaz.
+  hacmi 10 milyon TL altında, 60 günden yeni, düşük oynaklıkla aralıksız tırmanan, yıllık zirvesinden
+  %80'den fazla düşmüş ve olumsuz KAP bildirimi olan hisse alınmaz.
 - **Satış:** her saat bakılır; ilk 100 sıradan çıkan hisse (alındığı gün hariç) satılır. Alıştan %15 aşağıda stop, %30
   yukarıda kâr al.
 - **Sermaye:** 5 eşit parça. Hisselerin %35'inden azı 50 günlük ortalamasının üstündeyse paranın %80'i, %10'undan azı

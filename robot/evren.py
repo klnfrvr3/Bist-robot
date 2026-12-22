@@ -72,8 +72,9 @@ def tv_hacim():
 def tv_fiyatlar():
     """Tüm BIST paylarının son fiyatı (TradingView taraması, ~15 dk gecikmeli; tek istek).
     {kod: {"fiyat", "degisim", "acilis", "yuksek", "dusuk", "hacim_tl", "ad", "gecikme"}}"""
-    kolon = ["name", "close", "change", "open", "high", "low", "Value.Traded", "description", "update_mode"]
-    istek = {"columns": kolon, "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr"]}],
+    kolon = ["name", "close", "change", "open", "high", "low", "Value.Traded", "description", "update_mode", "type"]
+    # yatırım ortaklıkları ve girişim sermayesi payları (ör. ISYAT, VERTU) TradingView'de "fund" türündedir
+    istek = {"columns": kolon, "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr", "fund"]}],
              "sort": {"sortBy": "Value.Traded", "sortOrder": "desc"}, "range": [0, 2000]}
     d = json.loads(_get(TV_URL, json.dumps(istek).encode("utf-8")))
     out = {}
@@ -86,7 +87,7 @@ def tv_fiyatlar():
             out[kod] = {"fiyat": float(x["close"]), "degisim": None if x["change"] is None else round(float(x["change"]), 2),
                         "acilis": x["open"], "yuksek": x["high"], "dusuk": x["low"],
                         "hacim_tl": None if x["Value.Traded"] is None else round(float(x["Value.Traded"])),
-                        "ad": x.get("description") or "", "gecikme": x.get("update_mode") or ""}
+                        "ad": x.get("description") or "", "gecikme": x.get("update_mode") or "", "tur": x.get("type") or ""}
         except (KeyError, IndexError, TypeError, ValueError):
             pass
     if len(out) < 100:

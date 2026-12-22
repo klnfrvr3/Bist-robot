@@ -12,6 +12,7 @@ Seans içinde bugünün değerleri TradingView taramasından gelir; ciro, günü
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import pickle
 import time
@@ -24,8 +25,9 @@ OZ_AD = ("ret", "gap", "gunici", "konum", "hi", "lo", "r1d", "r3", "r5", "r20", 
          "rv", "rv5", "ladv", "hi20", "lo20", "hi60", "hi250", "sm20", "sm50", "sm200", "maxr")
 PIYASA_AD = ("p_gen50", "p_gen1", "p_xr1", "p_xr5", "p_xr20", "p_xsm50")   # o günkü piyasa hali (bütün hisselerde aynı)
 MIN_HACIM = 1e7              # son 20 gün ortalama ciro (TL, bugünün piyasa büyüklüğüyle)
+COKME = -0.80                 # bir yıllık zirvesinden bu orandan fazla düşmüş hisse alınmaz (testte getiriyi azaltmadı)
 EPS = 1e-9
-PAKET_SURUM = 5              # gece paketinin biçimi; değişirse model yeniden eğitilir
+PAKET_SURUM = 6              # gece paketinin biçimi; değişirse model yeniden eğitilir
 
 
 # ---------------------------------------------------------------- günlük panel
@@ -80,6 +82,11 @@ class Panel:
         with np.errstate(invalid="ignore"):
             return (self.hisse[None] & (self.ADV > MIN_HACIM) & islem & ~self.olay
                     & (np.cumsum(~np.isnan(C), 0) > 60) & (np.abs(C / self.PC - 1) < self.sinir - 0.015))
+
+
+def sklearn_surum():
+    import sklearn
+    return sklearn.__version__
 
 
 def yil_(g):
@@ -345,6 +352,11 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
         if f.get("degisim") is not None:
             pc[j] = c[j] / (1 + f["degisim"] / 100.0)
     with np.errstate(invalid="ignore", divide="ignore"):
+        islem = np.isfinite(c) & np.isfinite(o) & (np.nan_to_num(tl) > 0)
+        # bugün hiç işlem görmeyen hisse: puanı son kapanışla hesaplanır (yalnız gösterilir, alınmaz)
+        var = np.array([bool(not izinli or a in izinli) for a in adlar])
+        c = np.where(np.isfinite(c) | ~var, c, z["PC"][0])
+        o, tl = np.where(np.isfinite(o), o, c), np.nan_to_num(tl)
         h, l = np.fmax(h, c), np.fmin(l, c)
         oran = pc / z["PC"][0]                     # bedelsiz / bölünme / hak kullanımı günü: geçmişi yeni fiyata ölçekle
         kat = np.where(np.isfinite(oran) & (np.abs(oran - 1) > 0.02), oran, 1.0)
@@ -352,7 +364,7 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
             if k == "PC" or (k[0] in "chl" and k[1:].isdigit()) or k.startswith("ct"):
                 z[k] = z[k] * kat
         r = c / z["PC"][0] - 1
-        acik = np.isfinite(c) & np.isfinite(o) & np.isfinite(z["PC"][0]) & (tl > 0)
+        acik = islem & np.isfinite(z["PC"][0])
         likit = np.nan_to_num(z["ADV"][0]) > MIN_HACIM
         yeni = np.asarray(sec["gecen"]) <= 60
         sinirda = np.abs(r) >= sec["sinir"] - 0.015
@@ -367,13 +379,15 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
         xu = z["PC"][0][xj]
     PY = piyasa(z, c_[None], gec[None], xj, xu)
     X = birlestir(z, o[None], h[None], l[None], c[None], (tl / max(ciro_payi(dk), 0.02))[None])[0]
-    k = np.where(acik & np.isfinite(r))[0]
+    k = np.where(np.isfinite(r) & np.isfinite(o))[0]
     if len(k) < 50 or gec.sum() < 30:
         return {}, None
     T = tahmin(sec["M"], np.concatenate([X[k], np.repeat(PY, len(k), 0)], 1).astype(np.float32))
     ad = {a: i for i, a in enumerate(OZ_AD)}
     ps = pompa_mi(X[:, ad["r60"]], X[:, ad["r120"]], X[:, ad["v20"]])
-    uy = (gec & ~ps)[k]                            # sıralamaya giren hisseler
+    with np.errstate(invalid="ignore"):
+        ck = X[:, ad["hi250"]] < COKME              # zirvesinden %80'den fazla düşmüş: tabana kilitlenme / YİP riski
+    uy = (gec & ~ps & ~ck)[k]                      # sıralamaya giren hisseler
     comb = np.zeros(len(k))
     for t in T.values():
         comb += np.searchsorted(np.sort(t[uy]), t, side="right") / uy.sum()
@@ -389,6 +403,8 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
             neden = "tavan" if r[j] > 0 else "taban"
         elif not likit[j]:
             neden = "hacim"
+        elif ck[j]:
+            neden = "cokmus"
         elif ps[j]:
             neden = "pompa"
         elif not gec[j]:
@@ -490,7 +506,7 @@ def paket_kur(satirlar, log=print, tohumlar=(0, 1)):
     z = ozet(P)
     M = egit(P, z, ufuklar=UFUKLAR_CANLI, tohumlar=tohumlar, log=log)
     gecen = np.cumsum(~np.isnan(P.C), 0)
-    d = {"surum": PAKET_SURUM, "T": time.time(), "veri_gun": int(P.G[-2]), "adlar": P.adlar,
+    d = {"surum": PAKET_SURUM, "sklearn": sklearn_surum(), "T": time.time(), "veri_gun": int(P.G[-2]), "adlar": P.adlar,
          "z": {k: v[-1].astype(np.float64) for k, v in z.items()}, "gecen": gecen[-1], "sinir": float(P.sinir[-1, 0]),
          "M": M, "gun_sayisi": int(P.D - 1)}
     # son tam günün puanları: gece ve hafta sonu panelde görünen, ertesi günün başlangıç sırası
@@ -588,7 +604,13 @@ def egit_ve_kaydet(klasor, log=print):
     from .evren import tv_endeks, tv_fiyatlar
     os.makedirs(klasor, exist_ok=True)
     tv = tv_fiyatlar()
-    semboller = sorted(k for k in tv if k.isalnum()) + ["XU100"]
+    semboller = {k for k, x in tv.items() if k.isalnum() and x.get("tur") != "fund"}
+    try:
+        with open(os.path.join(klasor, "semboller.json")) as f:
+            semboller |= set(json.load(f))        # robotun işlem listesi (Yıldız, Ana, Alt Pazar)
+    except (OSError, ValueError):
+        pass
+    semboller = sorted(semboller) + ["XU100"]
     satirlar = {s: list(r) for s, r in indir(semboller, log).items()}
     if "XU100" not in satirlar or len(satirlar) < 400:
         raise RuntimeError("günlük veri eksik (%d hisse)" % len(satirlar))
