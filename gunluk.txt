@@ -1,0 +1,8 @@
+22.12 06:01:37  Bulut robotu başladı (sürüm 3.0, çalışma süresi en fazla 15 dk).
+22.12 06:01:37  Durum yüklendi: sermaye 5000.00 TL, başlangıç 19.12.2026 14:21, son bar 21.12.2026 17:55.
+22.12 06:01:46  Önbellekten 152 hisse yüklendi, 0 eksik; Yahoo'dan güncelleniyor.
+22.12 06:02:41  (yerel deneme: yayın atlandı)
+22.12 06:02:41  Puan modeli yenileniyor: bütün hisselerin günlük geçmişi indiriliyor.
+22.12 06:04:47  Puan modeli hazır (126 sn): 623 hisse, 5627 işlem günü.
+22.12 06:10:40  Bu çalışmanın süresi doldu; bir sonraki çalışma devralacak.
+22.12 06:11:17  (yerel deneme: yayın atlandı)
