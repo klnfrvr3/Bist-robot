@@ -253,6 +253,11 @@ class Bulut:
             if is_.returncode == 0 and self.secici_yukle():
                 self.log("Puan modeli hazır (%.0f sn): %d hisse, %d işlem günü." % (time.time() - self._sec_is_t, len(self._sec["adlar"]), self._sec["gun_sayisi"]))
                 self.secici_gece_puani()
+                try:
+                    if not self.secici_puanla():
+                        self.yayinla(zorla=True)       # seans dışı: yeni sıralama panele hemen yansısın
+                except Exception as e:
+                    self.log("UYARI yayın: %s" % e)
             else:
                 self.log("UYARI puan modeli eğitilemedi (kod %s); eldeki model kullanılıyor." % is_.returncode)
         self.secici_yukle()
