@@ -78,6 +78,10 @@ def tarih_str(t):
 
 # ----------------------------------------------------------------- seri
 
+HIZA_SN = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 1800}   # mum başlangıcının uyması gereken adım
+VERI_GECIKME_SN = 900
+
+
 class Seri:
     """Bir sembol/zaman dilimi için OHLCV barları (bellek için sayı dizileri).
 
@@ -104,6 +108,11 @@ class Seri:
 
     @classmethod
     def satirlardan(cls, aralik, rows):
+        # Yahoo canlıda her çekimin sonuna o anki fiyatı (ör. 11:40:32 damgalı, O=H=L=C) ekler; bu bir mum değildir.
+        # Önbellekte birikip mumları çiftliyor, oluşmakta olan mumu da kapanmış gösteriyordu: hizasız satırlar atılır.
+        adim = HIZA_SN.get(aralik)
+        if adim and rows:
+            rows = [r for r in rows if int(r[0]) % adim == 0]
         if not rows:
             return cls(aralik, [], [], [], [], [], [])
         ts, o, h, l, c, v = (list(x) for x in zip(*rows))
@@ -160,7 +169,8 @@ def kapali_barlar(seri, simdi):
     n = len(seri)
     while n and seri.ts[n - 1] > simdi:
         n -= 1
-    if n and not gun_bitti_mi(seri.ts[n - 1], simdi):
+    # son mum: veri ~15 dk gecikmeli geldiği için ancak kapanışından 15 dk sonra tamamlanmış sayılır
+    if n and not gun_bitti_mi(seri.ts[n - 1], simdi) and seri.te[n - 1] + VERI_GECIKME_SN + 5 > simdi:
         n -= 1
     out = seri if n == len(seri) else seri.dilim(0, n)
     return out.satirlar() if satir else out
