@@ -15,6 +15,7 @@ import datetime as dt
 import os
 import pickle
 import time
+import warnings
 
 import numpy as np
 
@@ -24,6 +25,7 @@ OZ_AD = ("ret", "gap", "gunici", "konum", "hi", "lo", "r1d", "r3", "r5", "r20", 
 PIYASA_AD = ("p_gen50", "p_gen1", "p_xr1", "p_xr5", "p_xr20", "p_xsm50")   # o günkü piyasa hali (bütün hisselerde aynı)
 MIN_HACIM = 1e7              # son 20 gün ortalama ciro (TL, bugünün piyasa büyüklüğüyle)
 EPS = 1e-9
+PAKET_SURUM = 5              # gece paketinin biçimi; değişirse model yeniden eğitilir
 
 
 # ---------------------------------------------------------------- günlük panel
@@ -197,7 +199,8 @@ def _sm50_ust(z, c):
 def piyasa(z, c, gec, xu, xc=None):
     """Piyasanın o günkü hali: (..., 6). z/c/gec: (gün, hisse) dizileri; xu: endeks sütunu; xc: endeksin son değeri (seans içi)."""
     xc = c[:, xu] if xc is None else np.asarray([xc], float)
-    with np.errstate(invalid="ignore", divide="ignore"):
+    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
         g50 = np.nanmean(np.where(gec, _sm50_ust(z, c), np.nan), axis=1)
         r = c / z["PC"] - 1
         g1 = np.nanmean(np.where(gec & ~np.isnan(r), r > 0, np.nan), axis=1)
@@ -219,8 +222,11 @@ def hedefler(P, n):
     return y
 
 
-def egit(P, z=None, son_gun=None, ufuklar=UFUKLAR, bas_yil=2007.0, adim=3, tohumlar=(0,), it=150, kirp=0.15, log=lambda *a: None):
-    """son_gun: yalnız bu gün indeksine kadarki veriyle eğit (ileriye dönük sınama için). {ufuk: [model,...]} döndürür."""
+def egit(P, z=None, son_gun=None, ufuklar=UFUKLAR, bas_yil=2007.0, adim=3, tohumlar=(0,), it=150, kirp=0.15,
+         aileler=(0, 1), log=lambda *a: None):
+    """son_gun: yalnız bu gün indeksine kadarki veriyle eğit (ileriye dönük sınama için).
+    aileler: 0 = yalnız hisse özellikleri, 1 = hisse + piyasa özellikleri. İkisinin ortalaması zayıf piyasada tek başlarına
+    olduklarından dengeli çıktı. {(ufuk, aile): [model, ...]} döndürür."""
     from sklearn.ensemble import HistGradientBoostingRegressor as HG
     son_gun = P.D if son_gun is None else son_gun
     z = ozet(P) if z is None else z
@@ -239,27 +245,17 @@ def egit(P, z=None, son_gun=None, ufuklar=UFUKLAR, bas_yil=2007.0, adim=3, tohum
         d, s = np.where(m)
         X = birlestir({k: v[d, s] for k, v in z.items()}, P.O[d, s], P.H[d, s], P.L[d, s], P.C[d, s], P.TL[d, s])
         X = np.concatenate([X, PY[d]], 1)
-        M[n] = [HG(max_iter=it, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=800, l2_regularization=20,
-                   random_state=t).fit(X, rel[d, s]) for t in tohumlar]
+        for a in aileler:
+            Xa = X if a else X[:, :len(OZ_AD)]
+            M[n, a] = [HG(max_iter=it, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=800, l2_regularization=20,
+                          random_state=t).fit(Xa, rel[d, s]) for t in tohumlar]
         log("model %d gün: %d örnek, %.0f sn" % (n, len(d), time.time() - t0))
     return M
 
 
 def tahmin(M, X):
-    """X: (n, özellik). {ufuk: tahmin} (beklenen göreli getiri)."""
-    return {n: np.mean([m.predict(X) for m in ml], 0) for n, ml in M.items()}
-
-
-def sirala(x):
-    """0..1 arası yüzdelik sıra (1 = en iyi)."""
-    o = np.argsort(np.argsort(x, kind="stable"), kind="stable")
-    return (o + 0.5) / max(1, len(x))
-
-
-def birlesik(T, agirlik=None):
-    """Ufukların sıra ortalaması -> 0..1 yüzdelik."""
-    a = agirlik or {n: 1.0 for n in T}
-    return sirala(sum(a[n] * sirala(T[n]) for n in T) / sum(a[n] for n in T))
+    """X: (n, hisse + piyasa özellikleri). {(ufuk, aile): tahmin} (beklenen göreli getiri)."""
+    return {k: np.mean([m.predict(X if k[1] else X[:, :len(OZ_AD)]) for m in ml], 0) for k, ml in M.items()}
 
 
 # ---------------------------------------------------------------- veri
@@ -304,7 +300,6 @@ def yukle(yol):
 CIRO_EGRI = ((600, 0.03), (625, 0.150), (655, 0.241), (685, 0.318), (715, 0.381), (745, 0.434), (775, 0.483), (805, 0.529),
              (835, 0.574), (865, 0.618), (895, 0.666), (925, 0.716), (955, 0.767), (985, 0.816), (1015, 0.867),
              (1045, 0.919), (1075, 0.984), (1090, 1.0))
-UFUK_AGIRLIK = {2: 1.0, 3: 1.0}
 UFUKLAR_CANLI = (2, 3)
 
 
@@ -318,15 +313,31 @@ def pompa_mi(r60, r120, v20):
         return ((r120 > 1.0) & (v20 < 0.022)) | ((r60 > 0.5) & (v20 < 0.025))
 
 
-def puanla(sec, fiyat, dk, xu=None):
+def gun_basladi(sec, fiyat, T):
+    """TradingView değerleri bugüne mi ait ve modelin geçmişi düne kadar tam mı? (Önceki kapanışlar tutuyorsa evet.)
+    Tatilde, seans başlamadan ya da model eskiyse False döner; yanlış günün verisiyle puan verilmez."""
+    if (int(T) + 10800) // 86400 <= sec["veri_gun"]:
+        return False
+    n = uyan = 0
+    for a, pc in zip(sec["adlar"], sec["z"]["PC"]):
+        f = fiyat.get(a)
+        if not f or not f.get("fiyat") or f.get("degisim") is None or not pc == pc:
+            continue
+        n += 1
+        uyan += abs(f["fiyat"] / (1 + f["degisim"] / 100.0) / pc - 1) < 0.004
+    return n >= min(200, 0.5 * len(sec["adlar"])) and uyan > 0.7 * n
+
+
+def puanla(sec, fiyat, dk, xu=None, izinli=None):
     """sec: gece eğitilen model paketi; fiyat: tv_fiyatlar() çıktısı; dk: verinin ait olduğu dakika (gün başından);
-    xu: BIST100'ün son değeri. ({kod: {...}}, piyasa) döndürür. sira: alınabilir hisseler içindeki sırası (1 = en iyi)."""
+    xu: BIST100'ün son değeri; izinli: yalnız bu hisseler puanlanır (YİP dışı). ({kod: {...}}, piyasa) döndürür.
+    sira: alınabilir hisseler içindeki sırası (1 = en iyi)."""
     adlar, S = sec["adlar"], len(sec["adlar"])
     z = {k: np.array(v, dtype=np.float64)[None] for k, v in sec["z"].items()}
     o, h, l, c, tl, pc = [np.full(S, np.nan) for _ in range(6)]
     for j, a in enumerate(adlar):
         f = fiyat.get(a)
-        if not f or not f.get("fiyat"):
+        if not f or not f.get("fiyat") or (izinli and a not in izinli and a != "XU100"):
             continue
         c[j] = f["fiyat"]
         o[j], h[j], l[j] = [float(f[k]) if f.get(k) else np.nan for k in ("acilis", "yuksek", "dusuk")]
@@ -357,15 +368,15 @@ def puanla(sec, fiyat, dk, xu=None):
     PY = piyasa(z, c_[None], gec[None], xj, xu)
     X = birlestir(z, o[None], h[None], l[None], c[None], (tl / max(ciro_payi(dk), 0.02))[None])[0]
     k = np.where(acik & np.isfinite(r))[0]
-    if len(k) < 50 or gec.sum() < 50:
+    if len(k) < 50 or gec.sum() < 30:
         return {}, None
-    T = tahmin({n: sec["M"][n] for n in UFUKLAR_CANLI}, np.concatenate([X[k], np.repeat(PY, len(k), 0)], 1).astype(np.float32))
+    T = tahmin(sec["M"], np.concatenate([X[k], np.repeat(PY, len(k), 0)], 1).astype(np.float32))
     ad = {a: i for i, a in enumerate(OZ_AD)}
     ps = pompa_mi(X[:, ad["r60"]], X[:, ad["r120"]], X[:, ad["v20"]])
     uy = (gec & ~ps)[k]                            # sıralamaya giren hisseler
     comb = np.zeros(len(k))
-    for n, t in T.items():
-        comb += UFUK_AGIRLIK[n] * np.searchsorted(np.sort(t[uy]), t, side="right") / uy.sum()
+    for t in T.values():
+        comb += np.searchsorted(np.sort(t[uy]), t, side="right") / uy.sum()
     taban = np.sort(comb[uy])
     p = np.searchsorted(taban, comb, side="right") / float(uy.sum())
     n_ = int(uy.sum())
@@ -383,8 +394,8 @@ def puanla(sec, fiyat, dk, xu=None):
         elif not gec[j]:
             neden = "durgun"
         out[adlar[j]] = {"p": round(float(p[q]), 4), "sira": int(n_ - np.searchsorted(taban, comb[q], side="left")) if uy[q] else int(max(1, round((1 - p[q]) * n_))),
-                         "n": n_, "neden": neden, "fiyat": float(c[j]),
-                         "b": round(float(T[3][q]) * 100, 2),
+                         "n": n_, "neden": neden, "fiyat": float(c[j]), "adv": float(np.nan_to_num(z["adv"][0, j])) or None,
+                         "b": round(float(np.mean([t[q] for n, t in T.items() if n[0] == 3])) * 100, 2),
                          "oz": {a: (None if not np.isfinite(X[j, ad[a]]) else round(float(X[j, ad[a]]), 4))
                                 for a in ("ret", "r5", "r20", "r60", "hi250", "v20", "rv", "rv5")}}
     out.pop("XU100", None)
@@ -403,8 +414,9 @@ def pay_orani(gen50, a):
     return 1.0
 
 
-def karar(p, puan, piyasa_, T, a, gun_f, kap=None, log=lambda *x: None):
-    """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner."""
+def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None):
+    """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner.
+    satis: puanı düşenleri sat; alis: boş yerleri sıradaki en iyi hisselerle doldur."""
     K, cik = int(a.get("secici_adet", 5)), int(a.get("secici_cikis_sira", 50))
     if len(puan) < 50:
         return 0
@@ -418,12 +430,14 @@ def karar(p, puan, piyasa_, T, a, gun_f, kap=None, log=lambda *x: None):
                 satilacak += ps["adet"] * p.son_fiyat.get(sym, ps["giris"])
             continue
         x = puan.get(sym)
-        if x is None or gun_f(ps["T"]) == bugun:
-            continue                              # puanı yoksa bekle; alınan gün satma (testlerde zarar yazdırıyor)
+        if x is None:
+            continue                              # puanı yoksa bekle
         if ps.get("kisa"):
             p.emir(sym, "SAT", ps["adet"], "Geri al: açığa satış kapatıldı", T, None, x["fiyat"])
             n0 += 1
             continue
+        if not satis or gun_f(ps["T"]) == bugun:
+            continue                              # alınan gün satma (testlerde zarar yazdırıyor); stop yine çalışır
         if x["sira"] > cik and x["neden"] != "tavan":
             if p.emir(sym, "SAT", ps["adet"], "Puanı düştü (sıra %d/%d)" % (x["sira"], x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
                 satilacak += ps["adet"] * x["fiyat"]
@@ -432,7 +446,7 @@ def karar(p, puan, piyasa_, T, a, gun_f, kap=None, log=lambda *x: None):
         p.iptal(sym, T, "açığa satış kapatıldı")
     kalan = sum(1 for s in p.poz if not (p.bekleyen.get(s) or {}).get("yon") == "SAT")
     bos = K - kalan - sum(1 for e in p.bekleyen.values() if e["yon"] == "AL")
-    if bos <= 0:
+    if bos <= 0 or not alis:
         return n0
     oz = p.ozkaynak()
     pay = pay_orani((piyasa_ or {}).get("gen50"), a)
@@ -469,14 +483,31 @@ def karar(p, puan, piyasa_, T, a, gun_f, kap=None, log=lambda *x: None):
 BAS_T = 1104537600           # 01.01.2005
 
 
-def paket_kur(satirlar, log=print, tohumlar=(0, 1, 2)):
+def paket_kur(satirlar, log=print, tohumlar=(0, 1)):
     """Günlük satırlardan modeli ve bir sonraki işlem gününün geçmiş özetini hazırla."""
     bugun = max(max((int(r[0]) + 10800) // 86400 for r in satirlar[s][-3:]) for s in satirlar if satirlar[s]) + 1
     P = panel_kur(satirlar, bugun=bugun)
     z = ozet(P)
     M = egit(P, z, ufuklar=UFUKLAR_CANLI, tohumlar=tohumlar, log=log)
-    return {"surum": 2, "T": time.time(), "veri_gun": int(P.G[-2]), "adlar": P.adlar, "z": {k: v[-1].astype(np.float64) for k, v in z.items()},
-            "gecen": np.cumsum(~np.isnan(P.C), 0)[-1], "sinir": float(P.sinir[-1, 0]), "M": M, "gun_sayisi": int(P.D - 1)}
+    gecen = np.cumsum(~np.isnan(P.C), 0)
+    d = {"surum": PAKET_SURUM, "T": time.time(), "veri_gun": int(P.G[-2]), "adlar": P.adlar,
+         "z": {k: v[-1].astype(np.float64) for k, v in z.items()}, "gecen": gecen[-1], "sinir": float(P.sinir[-1, 0]),
+         "M": M, "gun_sayisi": int(P.D - 1)}
+    # son tam günün puanları: gece ve hafta sonu panelde görünen, ertesi günün başlangıç sırası
+    g = P.D - 2
+    with np.errstate(invalid="ignore", divide="ignore"):
+        dg = (P.C[g] / z["PC"][g] - 1) * 100
+    f = {a: {"fiyat": float(P.C[g, j]), "acilis": float(P.O[g, j]), "yuksek": float(P.H[g, j]), "dusuk": float(P.L[g, j]),
+             "hacim_tl": float(P.TL[g, j]), "degisim": float(dg[j]) if np.isfinite(dg[j]) else None}
+         for j, a in enumerate(P.adlar) if np.isfinite(P.C[g, j])}
+    d["gece"] = {"z": {k: v[g] for k, v in z.items()}, "gecen": gecen[g], "fiyat": f, "xu": float(P.CF[g, P.xu])}
+    return d
+
+
+def gece_puani(sec, izinli=None):
+    """Son tam işlem gününün kapanışına göre puanlar (seans dışında gösterilir)."""
+    g = sec["gece"]
+    return puanla(dict(sec, z=g["z"], gecen=g["gecen"]), g["fiyat"], 1090, xu=g["xu"], izinli=izinli)
 
 
 def indir(semboller, log=print, isci=8, bas=BAS_T):

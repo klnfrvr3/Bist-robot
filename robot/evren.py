@@ -94,6 +94,14 @@ def tv_fiyatlar():
     return out
 
 
+def tv_endeks(kod="XU100"):
+    """Endeksin son değeri ve günlük değişimi (TradingView, ~15 dk gecikmeli)."""
+    istek = {"symbols": {"tickers": ["BIST:" + kod]}, "columns": ["close", "change"]}
+    d = json.loads(_get(TV_URL, json.dumps(istek).encode("utf-8"), 20))
+    f, g = d["data"][0]["d"][:2]
+    return {"fiyat": float(f), "degisim": None if g is None else round(float(g), 2)}
+
+
 def yahoo_hacim(kodlar, log=print):
     """Yedek: Yahoo günlük barlarından 20 günlük ortalama TL hacim."""
     from concurrent.futures import ThreadPoolExecutor

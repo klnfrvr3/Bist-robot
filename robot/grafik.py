@@ -72,8 +72,8 @@ def grafik_verisi_seri(d, sym, fiyat=None, p=None, skor=None):
                            for x in p.islemler if x["sembol"] == sym][-40:]
         ps = p.poz.get(sym)
         if ps:
-            out["pozisyon"] = {"giris": _r(ps["giris"]), "stop": _r(ps["stop"]), "kisa": bool(ps.get("kisa")),
-                               "hedef": _r(ps["giris"] + (-1 if ps.get("kisa") else 1) * 2 * abs(ps["giris"] - ps.get("ilk_stop", ps["stop"])))}
+            hedef = p.hedef_fiyat(ps) if ps.get("sabit") else ps["giris"] + (-1 if ps.get("kisa") else 1) * 2 * abs(ps["giris"] - ps.get("ilk_stop", ps["stop"]))
+            out["pozisyon"] = {"giris": _r(ps["giris"]), "stop": _r(ps["stop"]), "kisa": bool(ps.get("kisa")), "hedef": _r(hedef)}
     out["skor"] = skor
     return out
 
@@ -81,15 +81,14 @@ def grafik_verisi_seri(d, sym, fiyat=None, p=None, skor=None):
 def grafik_verisi(k, sym):
     p = k.portfoyler["konsey"]
     fiyat = p.son_fiyat.get(sym)
-    sk = (k.son_skorlar or {}).get(sym) or {}
-    return grafik_verisi_seri(k.veri.get(sym) or {}, sym, fiyat, p, sk.get("konsey"))
+    return grafik_verisi_seri(k.veri.get(sym) or {}, sym, fiyat, p, k.robot_puani(sym))
 
 
 def grafik_sembolleri(k, ek=()):
     p = k.portfoyler["konsey"]
     S = list(p.poz) + list(p.bekleyen)
     S += [x["sembol"] for x in reversed(p.islemler[-80:])]
-    sk = sorted(((v.get("konsey") or 0, s) for s, v in (k.son_skorlar or {}).items()), reverse=True)
+    sk = sorted(((k.robot_puani(s) or 0, s) for s in (k.son_skorlar or {})), reverse=True)
     S += [s for _, s in sk[:25]] + [s for _, s in sk[-10:]]
     S += list(ek)
     out = []

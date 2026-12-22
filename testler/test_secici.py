@@ -1,0 +1,170 @@
+# -*- coding: utf-8 -*-
+"""Seçici strateji: model paketi, canlı puan ve kararların uçtan uca denemesi (yapay veri; ağ gerekmez).
+
+Kontroller: eğitim ve canlı özellikleri aynı; bugünün verisi gelmeden puan verilmez; en çok 5 hisse; nakit eksiye düşmez;
+alınan gün satılmaz; tavana kilitli hisse alınmaz, tabana kilitli hisse satılmaz; olumsuz KAP haberi alımı engeller."""
+import os
+import sys
+import time
+
+import numpy as np
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, KOK)
+from robot import ayarlar as A  # noqa: E402
+from robot import secici as Z  # noqa: E402
+from robot.konsey import Konsey  # noqa: E402
+from robot.rapor import panel_verisi  # noqa: E402
+from robot.veri import tarih_str  # noqa: E402
+
+rng = np.random.default_rng(3)
+N, D = 90, 700
+son_gun = 20805                       # 18 Aralık 2026 Cuma + ... (gün numarası)
+gunler = [g for g in range(son_gun - 1200, son_gun + 1) if (g + 3) % 7 < 5][-D:]
+satir = {}
+for i in range(N + 1):
+    ad = "XU100" if i == N else "H%03d" % i
+    f = 20.0 + i
+    r = []
+    vol = 0.01 if i == N else rng.uniform(0.012, 0.045)
+    for g in gunler:
+        a = f * (1 + np.clip(rng.normal(0, vol / 3), -0.03, 0.03))
+        c = f * (1 + np.clip(rng.normal(0.0004, vol), -0.095, 0.095))
+        h, l = max(a, c) * (1 + abs(rng.normal(0, vol / 4))), min(a, c) * (1 - abs(rng.normal(0, vol / 4)))
+        r.append((g * 86400 - 10800 + 34200, a, min(h, f * 1.0999), max(l, f * 0.9001), c, rng.uniform(1e6, 4e6)))
+        f = c
+    satir[ad] = r
+
+hata = []
+
+
+def kontrol(kosul, ad):
+    print(("tamam " if kosul else "HATA  ") + ad)
+    if not kosul:
+        hata.append(ad)
+
+
+t0 = time.time()
+paket = Z.paket_kur(satir, log=lambda *a: None, tohumlar=(0,))
+print("paket %.1f sn, son veri günü %d" % (time.time() - t0, paket["veri_gun"]))
+kontrol(paket["veri_gun"] == gunler[-1], "son veri günü doğru")
+gp, _ = Z.gece_puani(paket)
+kontrol(len(gp) >= 80, "gece puanı var (%d hisse)" % len(gp))
+gp2, _ = Z.gece_puani(paket, izinli=set(list(satir)[:70]))
+kontrol(set(gp2) <= set(list(satir)[:70]) and "H080" not in gp2, "izinli olmayan hisse puanlanmaz")
+
+# eğitim özellikleri = canlı özellikleri: son tam günü 'canlı' gibi ver
+P = Z.panel_kur(satir)
+z = Z.ozet(P)
+X = Z.birlestir({k: v[-1:] for k, v in z.items()}, P.O[-1:], P.H[-1:], P.L[-1:], P.C[-1:], P.TL[-1:])[0]
+P2 = Z.panel_kur({s: r[:-1] for s, r in satir.items()}, bugun=gunler[-1])
+z2 = Z.ozet(P2)
+X2 = Z.birlestir({k: v[-1:] for k, v in z2.items()}, P.O[-1:], P.H[-1:], P.L[-1:], P.C[-1:], P.TL[-1:])[0]
+kontrol(np.allclose(np.nan_to_num(X), np.nan_to_num(X2), rtol=1e-5), "eğitim ve canlı özellikleri aynı")
+
+
+def fiyatlar(g, kayit):
+    out = {}
+    for s in kayit:
+        pc, o, h, l, c, tl = kayit[s]
+        out[s] = {"fiyat": c, "acilis": o, "yuksek": h, "dusuk": l, "degisim": round((c / pc - 1) * 100, 2), "hacim_tl": tl}
+    return out
+
+
+son = {s: r[-1][4] for s, r in satir.items()}
+T0 = (gunler[-1] + 3) * 86400 - 10800          # pazartesi 00:00 (TR)
+dun = {s: {"fiyat": r[-1][4], "acilis": r[-1][1], "yuksek": r[-1][2], "dusuk": r[-1][3], "hacim_tl": 1e8,
+           "degisim": round((r[-1][4] / r[-2][4] - 1) * 100, 2)} for s, r in satir.items()}
+kontrol(not Z.gun_basladi(paket, dun, T0 + 10 * 3600 + 900), "dünün fiyatlarıyla gün başlamış sayılmaz")
+
+ayar = A.dogrula({"strateji": "secici"})
+k = Konsey(ayar)
+p = k.portfoyler["konsey"]
+p.likidite = {}
+alis_gunu, en_cok, ayni_gun, eksi = {}, 0, 0, 0
+kayit = {}
+tarihler = []
+for gun in range(12):                         # 12 işlem günü boyunca dakika dakika değil, 40 adımda oynat
+    tb = T0 + (gun + 2 * (gun // 5)) * 86400
+    tarihler.append(tb)
+    kayit = {s: [son[s], son[s] * (1 + rng.normal(0, 0.005)), 0, 0, 0, 0.0] for s in son}
+    for s, x in kayit.items():
+        x[2] = x[3] = x[4] = x[1]
+    for adim in range(40):
+        dk = 602 + adim * 12
+        T = tb + dk * 60
+        for s, x in kayit.items():
+            x[4] = float(np.clip(x[4] * (1 + rng.normal(0, 0.004)), x[0] * 0.9, x[0] * 1.1))
+            x[2], x[3], x[5] = max(x[2], x[4]), min(x[3], x[4]), x[5] + 2e6
+        f = fiyatlar(gun, kayit)
+        kilitli_tavan = "H00%d" % (gun % 10)
+        x = kayit[kilitli_tavan]
+        f[kilitli_tavan] = dict(f[kilitli_tavan], fiyat=x[0] * 1.0995, yuksek=x[0] * 1.0995, degisim=9.95)
+        kontrol(True, "") if False else None
+        if not Z.gun_basladi(paket, f, T):
+            hata.append("gün başlamadı sayıldı")
+            break
+        puan, piy = Z.puanla(paket, f, dk, xu=f["XU100"]["fiyat"])
+        if puan[kilitli_tavan]["neden"] != "tavan":
+            hata.append("tavandaki hisse işaretlenmedi")
+        k.secici_puan, k.secici_piyasa, k.secici_T = puan, piy, T
+        p.gun_kontrol(T)
+        onceki = {s: ps["T"] for s, ps in p.poz.items()}
+        Z.karar(p, puan, piy, T, ayar, tarih_str, satis=adim in (6, 32), alis=5 <= adim <= 38, kap={"H050": -1.0})
+        if kilitli_tavan in p.bekleyen and p.bekleyen[kilitli_tavan]["yon"] == "AL":
+            hata.append("tavandaki hisseye alış emri")
+        if "H050" in p.bekleyen and p.bekleyen["H050"]["yon"] == "AL":
+            hata.append("olumsuz KAP haberli hisseye alış emri")
+        for s in sorted(p.bekleyen, key=lambda q: p.bekleyen[q]["yon"] != "SAT"):
+            e = p.bekleyen.pop(s)
+            if e["yon"] == "AL":
+                p._al_gerceklestir(s, e, f[s]["fiyat"], T, None)
+            else:
+                if tarih_str(onceki.get(s, 0)) == tarih_str(T):
+                    ayni_gun += 1
+                p._sat_gerceklestir(s, f[s]["fiyat"], T, e["sebep"])
+        for s in p.poz:
+            p.son_fiyat[s] = f[s]["fiyat"]
+        en_cok = max(en_cok, len(p.poz))
+        eksi += p.nakit < -1e-6
+        p.gun_guncelle()
+        p.nokta(T)
+    # gece: bugünün barını ekle, paketi (modeli yeniden eğitmeden) tazele
+    g = int((tb + 10800) // 86400)
+    for s, x in kayit.items():
+        satir[s].append((g * 86400 - 10800 + 34200, x[1], x[2], x[3], x[4], x[5] / x[4]))
+        son[s] = x[4]
+    M = paket["M"]
+    eg = Z.egit
+    Z.egit = lambda *a, **q: M
+    paket = Z.paket_kur(satir, log=lambda *a: None, tohumlar=(0,))
+    Z.egit = eg
+
+al = [t for t in p.islemler if t["yon"] == "AL"]
+sat = [t for t in p.islemler if t["yon"] == "SAT"]
+print("alış %d, satış %d, açık %d, özkaynak %.2f, nakit %.2f, piyasa %s" % (len(al), len(sat), len(p.poz), p.ozkaynak(), p.nakit, k.secici_piyasa))
+kontrol(len(al) >= 5 and len(sat) >= 1, "alış ve satış yapıldı")
+kontrol(1 <= en_cok <= 5, "en çok 5 hisse (görülen %d)" % en_cok)
+kontrol(ayni_gun == 0, "alınan gün satış yok")
+kontrol(eksi == 0, "nakit eksiye düşmedi")
+top = p.sermaye + sum(t.get("kz", 0) for t in p.islemler) + sum(p.acik_kz(s) + p.komisyon(ps["adet"] * p.son_fiyat[s]) for s, ps in p.poz.items())
+kontrol(abs(top - p.ozkaynak()) < 0.5, "muhasebe tutuyor (%.2f / %.2f)" % (top, p.ozkaynak()))
+pv = panel_verisi(k, ayar, "canli")
+kontrol(pv["secici"] and len(pv["sinyaller"]) >= 80 and all(x["gerekce"]["tur"] == "secici" for x in pv["pozisyonlar"]), "panel verisi")
+k2 = Konsey.from_dict(__import__("json").loads(__import__("json").dumps(k.to_dict())), ayar)
+kontrol(k2.secici_puan == k.secici_puan and k2.portfoyler["konsey"].ozkaynak() == p.ozkaynak(), "kaydet / geri yükle")
+
+# stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
+s0 = next(iter(p.poz))
+ps = p.poz[s0]
+stop0, g0 = ps["stop"], ps["giris"]
+T = tarihler[-1] + 3 * 86400
+p.bar_isle(s0, g0 * 1.3, g0 * 1.31, g0 * 1.29, g0 * 1.3, T, g0 * 0.02, T - 300, 0)
+kontrol(p.poz[s0]["stop"] == stop0, "stop fiyatla yukarı kaymıyor")
+p.bar_isle(s0, g0 * 0.7, g0 * 0.7, g0 * 0.7, g0 * 0.7, T + 300, None, T, -1)
+kontrol(s0 in p.poz, "tabana kilitliyken satış yok")
+p.bar_isle(s0, g0 * 0.7, g0 * 0.72, g0 * 0.69, g0 * 0.7, T + 600, None, T + 300, 0)
+kontrol(s0 not in p.poz, "kilit açılınca stop çalıştı")
+print("HATALAR:", sorted(set(hata)) if hata else "yok")
+print("TAMAM: seçici testi geçti" if not hata else "BAŞARISIZ")
+sys.exit(1 if hata else 0)

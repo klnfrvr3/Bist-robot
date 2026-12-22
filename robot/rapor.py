@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from datetime import date
 
 from .motorlar import MOTORLAR, MOTOR_BILGI
@@ -199,11 +200,29 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
     return "BEKLE"
 
 
+PUAN_NEDEN = {"tavan": "Tavana yakın: alınmaz", "taban": "Tabana yakın: alınmaz", "hacim": "Hacmi düşük: alınmaz",
+              "yeni": "Yeni halka arz: geçmişi kısa, alınmaz", "durgun": "Bugün fiyatı kıpırdamadı: alınmaz",
+              "pompa": "Aralıksız tırmanış: ani çöküş riski, alınmaz"}
+
+
+def _karar_secici(x, p, sym, ayar):
+    K, cik = int(ayar.get("secici_adet", 5)), int(ayar.get("secici_cikis_sira", 50))
+    if sym in p.bekleyen:
+        return "EMİR: " + p.bekleyen[sym]["yon"]
+    if sym in p.poz:
+        return "TUT (sıra %d)" % x["sira"] if x["sira"] <= cik or x["neden"] == "tavan" else "SAT (sıra %d)" % x["sira"]
+    if x["neden"]:
+        return PUAN_NEDEN.get(x["neden"], "Alınmaz")
+    if x["sira"] <= max(K * 4, 20):
+        return "AL adayı (sıra %d)" % x["sira"]
+    return "Sıra %d / %d" % (x["sira"], x["n"])
+
+
 def _gerekceli(k, p):
     """Pozisyon listesi; gerekçesi kaydedilmemiş (eski) pozisyonlarda giriş anındaki puanlar yeniden hesaplanır."""
     L = p.pozisyon_listesi()
     for x in L:
-        if x.get("gerekce") or x.get("savunma"):
+        if x.get("gerekce") or x.get("savunma") or (hasattr(k, "secici_mi") and k.secici_mi()):
             continue
         ps = p.poz.get(x["sembol"])
         sebep = next((t["sebep"] for t in reversed(p.islemler) if t["sembol"] == x["sembol"] and t["yon"] in ("AL", "AÇIĞA SAT")), "")
@@ -228,6 +247,16 @@ def _ort_tutma(p):
     kaz = [t["kz_yuzde"] for t in k if t["kz"] > 0]
     return {"adet": len(k), "saat": round(sum(t["sure_saat"] for t in k) / len(k), 1),
             "kazanan_yuzde": round(sum(kaz) / len(kaz), 2) if kaz else None}
+
+
+def _secici_ozet(k, ayar):
+    from .secici import pay_orani
+    pi = getattr(k, "secici_piyasa", None) or {}
+    T = getattr(k, "secici_T", None)
+    return {"T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
+            "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": int(ayar.get("secici_cikis_sira", 50)),
+            "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),
+            "hisse": len(getattr(k, "secici_puan", None) or {})}
 
 
 def panel_verisi(k, ayar, mod, durum=None):
@@ -287,6 +316,22 @@ def panel_verisi(k, ayar, mod, durum=None):
             "kap": round(float(sk.get("kap") or 0), 2) or None,
             "zaman": yerel(sk["T"]).strftime("%d.%m %H:%M") if sk.get("T") else None, "dis": True,
         })
+    if hasattr(k, "secici_mi") and k.secici_mi():
+        # seçici: gösterilen puan, robotun gerçekten kullandığı sıralama puanıdır; gösterge skorları yalnız bilgi sütunu
+        var = {r["sembol"]: r for r in sinyaller}
+        puan = getattr(k, "secici_puan", None) or {}
+        pz = yerel(k.secici_T).strftime("%d.%m %H:%M") if getattr(k, "secici_T", None) else None
+        yeni = []
+        for sym in sorted(set(var) | set(puan)):
+            r, x = var.get(sym) or {"sembol": sym, "tf": {}, "motor": {}, "rejim": None, "kap": round(float(k._kap(sym, time.time())), 2) or None}, puan.get(sym)
+            r = dict(r, konsey=k.robot_puani(sym), dis=False)
+            if x:
+                r.update(fiyat=x["fiyat"], sira=x["sira"], n=x["n"], beklenti=x["b"], neden=x["neden"], oz=x["oz"], zaman=pz,
+                         karar=_karar_secici(x, p, sym, ayar))
+            else:
+                r["karar"] = "Puan bekleniyor"
+            yeni.append(r)
+        sinyaller = yeni
     sinyaller.sort(key=lambda r: -(r["konsey"] if r["konsey"] is not None else -9))
 
     aktif = set(ayar.get("aktif_motorlar") or MOTORLAR)
@@ -332,4 +377,5 @@ def panel_verisi(k, ayar, mod, durum=None):
             "koruma": {"engel": p.koruma_engel(k.son_T or 0) if hasattr(p, "koruma_engel") else None,
                        "kilitli": sorted(s for s, t in getattr(p, "kilit", {}).items() if t > (k.son_T or 0))},
             "savunma": k.savunma_durumu() if hasattr(k, "savunma_durumu") else None,
+            "secici": _secici_ozet(k, ayar) if hasattr(k, "secici_mi") and k.secici_mi() else None,
             "durum": durum or {}}

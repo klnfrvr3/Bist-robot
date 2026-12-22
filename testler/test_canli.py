@@ -19,7 +19,7 @@ from robot.konsey import Konsey  # noqa: E402
 from robot.veri import VeriYoneticisi, temizle, TZ  # noqa: E402
 
 SEM = ["AAA", "BBB", "CCC", "DDD", "EEE"]
-ayar = A.dogrula({"likidite_kaymasi": os.environ.get("LK", "1") == "1", "giris_esigi": 0.2,
+ayar = A.dogrula({"strateji": "konsey", "likidite_kaymasi": os.environ.get("LK", "1") == "1", "giris_esigi": 0.2,
                   "endeks_filtresi": False, "goreli_guc_filtresi": False})
 ayar["hisseler"] = SEM
 ham = {}

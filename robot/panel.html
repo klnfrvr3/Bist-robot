@@ -383,7 +383,7 @@ main{min-width:0}
         <span class="mut" id="kapBilgi"></span>
       </div>
       <div class="tw" id="kapTablo"></div>
-      <div class="note" style="margin-top:10px">Robot KAP bildirimlerini her gün 18:40'ta (gün sonu), 22:30'da ve sabah 09:00'da okur. Konu, özet ve özel durum açıklamasının metni olumlu / olumsuz ifadelere göre değerlendirilir. Olumlu bildirim hissenin puanını en fazla <b>+20</b>, olumsuz bildirim en fazla <b>−20</b> kaydırır; etki ilk iş günü tam uygulanır, 3. iş gününün sonunda sıfırlanır (hafta sonu sayılmaz). Finansal raporlar, devre kesici, genel kurul gibi bildirimler puanı etkilemez.</div>
+      <div class="note" style="margin-top:10px">Robot KAP bildirimlerini her gün 18:40'ta (gün sonu), 22:30'da ve sabah 09:00'da okur. Konu, özet ve özel durum açıklamasının metni olumlu / olumsuz ifadelere göre değerlendirilir. <b>Olumsuz</b> bildirimi olan hisseyi robot 3 iş günü boyunca almaz. Olumlu bildirim alım nedeni sayılmaz: 2024'ten bu yana 160 bin bildirimle yapılan testte, olumlu haberden sonra alınan hisse ortalamadan iyi gitmedi.</div>
     </div>
 
     <div class="pane" id="p-sinyal">
@@ -621,8 +621,24 @@ function puanHucre(sk){
   return `<span class="puan ${yon}" title="${etiket} yönlü sinyal gücü: ${p}/100">${etiket} ${p}<i><b style="width:${p}%"></b></i></span>`;
 }
 const MOTOR_KISA={trend:'Trend (EMA 20/50 + ADX)',supertrend:'Supertrend',kirilim:'Kırılım (Donchian)',momentum:'Momentum (MACD + ROC)',donus:'Ortalamaya dönüş (RSI-2)'};
+const yz1=v=>v==null?'—':(v>=0?'+':'−')+'%'+N1.format(Math.abs(v)*100);
+function seciciGerekce(g){
+  const o=g.oz||{}, C=(PANEL&&PANEL.secici)||{}, d=[];
+  if(o.r20!=null) d.push(`son 20 günde <b>${yz1(o.r20)}</b>`);
+  if(o.r60!=null) d.push(`60 günde <b>${yz1(o.r60)}</b>`);
+  if(o.hi250!=null) d.push(o.hi250>-0.05? 'bir yıllık zirvesinin hemen altında' : `bir yıllık zirvesinin %${N0.format(-o.hi250*100)} altında`);
+  if(o.v20!=null) d.push(`günde ortalama %${N1.format(o.v20*100)} oynuyor`);
+  if(o.rv5!=null) d.push(`hacmi olağanın ${N1.format(o.rv5)} katı`);
+  return `<b>Alım:</b> Alınabilir ${N0.format(g.n)} hisse içinde puanı <b>${g.sira}. sırada</b> olduğu için aldım. Puan <b>AL ${Math.round(Math.max(0,g.toplam)*100)}</b>.<br>`+
+    `<b>Baktığım grafik:</b> günlük (hissenin geçmişi ve günün anlık fiyatı, yüksek-düşüğü, hacmi).<br>`+
+    `<b>Hissenin durumu:</b> ${d.join(' · ')||'—'}.<br>`+
+    `<b>Beklenti:</b> 3 günde ortalama hisseden ${g.b>=0?'+':'−'}%${N2.format(Math.abs(g.b||0))} farklı getiri. `+
+    `<b>Satış:</b> sırası ${C.cikis||50}'nin altına düşünce${C.stop?` ya da alıştan %${N0.format(C.stop)} aşağıda`:''}.`+
+    (g.gen50!=null? `<br><span class="mut">Alış anında hisselerin %${N0.format(g.gen50*100)}'i 50 günlük ortalamasının üstündeydi; sermayenin en çok %${N0.format((g.pay||1)*100)}'i hisseye ayrıldı.</span>` : '');
+}
 function gerekceMetni(g, yon, sym){
   if(!g) return '<span class="mut">—</span>';
+  if(g.tur==='secici') return seciciGerekce(g);
   const ad={'5m':'5 dk','15m':'15 dk','1h':'1 saat','2h':'2 saat','4h':'4 saat','1d':'günlük'};
   const kisa = yon==='AC'||g.tur==='kisa'||g.tur==='gunun_kisa'||g.tur==='guclu_kisa';
   const p=v=>v==null?'—':`${v>0?'AL':v<0?'SAT':'NÖTR'} ${Math.round(Math.abs(v)*100)}`;
@@ -844,14 +860,22 @@ function savunmaMetni(){
   else simdi='Şu an BIST100 düşüş trendinde değil; savunma devrede değil.';
   return `<p style="margin:0 0 8px"><b>Düşüş piyasası savunması:</b> BIST100'ün günlük kapanışı 50 günlük üssel ortalamasının (EMA50) altına inince, hisselere ayrılmayan boştaki para ${nereye} geçer${v.kosul==='engel'?'; BIST100 süzgeci alımı engellediği sürece de aynı şekilde':''}. Bu fonlar borsada hisse gibi alınıp satıldığı için her işlemde binde 2 komisyon düşülür; stop konmaz, piyasa toparlanınca${bant} satılır ve para hisselere döner. ${simdi}</p>`;
 }
-function puanMetni(){ return `<b>Puan nasıl okunur:</b> Her hisse 100 üzerinden puanlanır. <span class="puan al">AL</span> yeşil puan, robotun 5 motor ve 4 zaman diliminden gelen oylarının <b>alım yönünde</b> ne kadar güçlü olduğunu; <span class="puan sat">SAT</span> kırmızı puan <b>satış / açığa satış yönünde</b> ne kadar güçlü olduğunu gösterir. 100, bütün oyların aynı yönde ve en güçlü olduğu anlamına gelir — fiyatın %100 yükseleceği ya da düşeceği anlamına <b>gelmez</b>. Beklenen fiyat hareketi için pozisyonlardaki <b>Hedef</b> ve <b>Hedefte K/Z</b> sütunlarına bakın. Robot alım için puanın en az ${Math.round(((AYAR||{}).giris_esigi||0.3)*100)} olmasını ister.`; }
+function seciciMetni(){
+  const c=PANEL.secici;
+  return `<b>Puan nasıl okunur:</b> Robot her gece bütün hisselerin 2007'den bu yana günlük geçmişiyle kendini yeniden eğitir ve şu soruya cevap verir: “Bu hisse önümüzdeki 2-3 günde diğerlerinden iyi mi gider?” Seans içinde puanlar her dakika yenilenir. `+
+    `<span class="puan al">AL 90</span> hissenin 100 hisseden yaklaşık 95'inden, <span class="puan sat">SAT 90</span> ise ancak 5'inden iyi beklendiğini gösterir. <b>Bu bir sıralamadır, kesin yükseliş ya da düşüş demek değildir:</b> geçmişte ilk sıradaki hisselerin de yalnız yarısı kazandırdı; kâr, kazananların kaybedenlerden büyük olmasından geldi. `+
+    `Robot ilk sıralardan en çok ${c.adet} hisse tutar, sırası ${c.cikis}'nin altına düşeni satar. Tavana ya da tabana yakın, günlük hacmi 10 milyon TL'nin altında, çok yeni ve aralıksız tırmanan hisseleri puanlar ama almaz. `+
+    `5 dk – tüm zamanlar sütunları klasik göstergelerin puanıdır; yalnız bilgi içindir, <b>karara katılmaz</b>.`;
+}
+function puanMetni(){ if(PANEL&&PANEL.secici) return seciciMetni(); return `<b>Puan nasıl okunur:</b> Her hisse 100 üzerinden puanlanır. <span class="puan al">AL</span> yeşil puan, robotun 5 motor ve 4 zaman diliminden gelen oylarının <b>alım yönünde</b> ne kadar güçlü olduğunu; <span class="puan sat">SAT</span> kırmızı puan <b>satış / açığa satış yönünde</b> ne kadar güçlü olduğunu gösterir. 100, bütün oyların aynı yönde ve en güçlü olduğu anlamına gelir — fiyatın %100 yükseleceği ya da düşeceği anlamına <b>gelmez</b>. Beklenen fiyat hareketi için pozisyonlardaki <b>Hedef</b> ve <b>Hedefte K/Z</b> sütunlarına bakın. Robot alım için puanın en az ${Math.round(((AYAR||{}).giris_esigi||0.3)*100)} olmasını ister.`; }
 function pozisyonCiz(){
   const P=PANEL.pozisyonlar;
-  $('#pozAlt').textContent=P.length? `${P.length} pozisyon` : '';
+  const C=PANEL.secici;
+  $('#pozAlt').textContent=(P.length? `${P.length} pozisyon` : '')+(C&&C.gen50!=null? `${P.length?' · ':''}hisselerin %${N0.format(C.gen50*100)}'i 50 günlük ortalamasının üstünde, sermayenin en çok %${N0.format(C.pay*100)}'i yatırılır` : '');
   $('#cPoz').textContent=P.length||'';
   const OT=PANEL.ort_tutma;
   const sureMetni=OT&&OT.adet>=5? `Robotun kapanan ${OT.adet} işleminde ortalama tutma süresi ${OT.saat<24?N1.format(OT.saat)+' saat':N1.format(OT.saat/9)+' seans günü'}${OT.kazanan_yuzde!=null?`, kazananların ortalama kârı %${N2.format(OT.kazanan_yuzde)}`:''}.` : '';
-  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Puan (şimdi)</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th>Stopta K/Z</th><th>Hedef</th><th>Hedefte K/Z</th><th class="l">En geç kapanış</th><th class="l">Giriş</th><th class="l" style="min-width:460px">Neden açıldı</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${svEtiket(x)}</td><td class="l">${puanHucre(skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td>${x.stop_kz==null?'—':kzSpan(x.stop_kz)}</td><td class="num">${x.hedef==null?'—':N2.format(x.hedef)}</td><td>${x.hedef_kz==null?'—':kzSpan(x.hedef_kz)+' '+yuzde(x.hedef_yuzde)}</td><td class="l num">${x.en_gec||'—'}</td><td class="l num">${x.giris_zamani}</td><td class="l" style="white-space:normal;min-width:460px;font-size:12.5px;line-height:1.45">${gerekceMetni(x.gerekce, x.kisa?'AC':'AL', x.sembol)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok — robot uygun sinyal bekliyor.</td></tr></tbody></table>';
+  $('#pozTablo').innerHTML = P.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Puan (şimdi)</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Piyasa değeri ₺</th><th>Net K/Z</th><th>%</th><th>Stop</th><th>Stopta K/Z</th><th>Hedef</th><th>Hedefte K/Z</th><th class="l">Ne zaman satar</th><th class="l">Giriş</th><th class="l" style="min-width:460px">Neden açıldı</th></tr></thead><tbody>${P.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${svEtiket(x)}</td><td class="l">${puanHucre(skorBul(x.sembol))}</td><td class="num">${N0.format(x.adet)}</td><td class="num">${N2.format(x.giris)}</td><td class="num">${N2.format(x.fiyat)}</td><td class="num">${TL.format(x.deger)}</td><td>${kzSpan(x.kz)}</td><td>${yuzde(x.kz_yuzde)}</td><td class="num">${x.savunma?'—':N2.format(x.stop)}</td><td>${x.stop_kz==null?'—':kzSpan(x.stop_kz)}</td><td class="num">${x.hedef==null?'—':N2.format(x.hedef)}</td><td>${x.hedef_kz==null?'—':kzSpan(x.hedef_kz)+' '+yuzde(x.hedef_yuzde)}</td><td class="l num">${x.en_gec||(PANEL.secici&&!x.savunma?`sırası ${PANEL.secici.cikis}'nin altına inince`:'—')}</td><td class="l num">${x.giris_zamani}</td><td class="l" style="white-space:normal;min-width:460px;font-size:12.5px;line-height:1.45">${gerekceMetni(x.gerekce, x.kisa?'AC':'AL', x.sembol)}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Açık pozisyon yok.</td></tr></tbody></table>';
   const B=PANEL.bekleyen;
   const acik=new Map((PANEL.pozisyonlar||[]).map(x=>[x.sembol,x]));
   const G=(PANEL.islemler||[]).filter(x=>acik.has(x.sembol)&&(x.yon==='AL'||x.yon==='AÇIĞA SAT')&&Math.abs(x.fiyat-acik.get(x.sembol).giris)<1e-3*Math.max(1,x.fiyat));
@@ -890,7 +914,7 @@ let KAP=null, KAP_T=0;
 async function kapYukle(zorla){ if(!zorla&&KAP&&Date.now()-KAP_T<10*60000) return KAP;
   try{ KAP=await (await fetch('veri/kap.json?t='+Date.now(),{cache:'no-store'})).json(); KAP_T=Date.now(); }catch(e){ KAP=KAP||{kayitlar:[]}; }
   return KAP; }
-function kapEtiket(v){ if(!v) return ''; const r=v>0?'var(--pos)':'var(--neg)'; return ` <span title="KAP bildirim etkisi" style="font-size:11px;font-weight:600;color:${r};border:1px solid ${r};border-radius:4px;padding:0 4px">KAP ${v>0?'+':'−'}${Math.round(Math.abs(v)*20)}</span>`; }
+function kapEtiket(v){ if(!v) return ''; if(PANEL&&PANEL.secici){ if(v>-0.3) return ''; return ` <span title="Olumsuz KAP bildirimi: robot bu hisseyi almaz" style="font-size:11px;font-weight:600;color:var(--neg);border:1px solid var(--neg);border-radius:4px;padding:0 4px">KAP olumsuz</span>`; } const r=v>0?'var(--pos)':'var(--neg)'; return ` <span title="KAP bildirim etkisi" style="font-size:11px;font-weight:600;color:${r};border:1px solid ${r};border-radius:4px;padding:0 4px">KAP ${v>0?'+':'−'}${Math.round(Math.abs(v)*20)}</span>`; }
 async function kapCiz(){
   const d=await kapYukle(); const q=$('#kapAra').value.trim().toUpperCase(), yon=$('#kapYon').value;
   const L=(d.kayitlar||[]).filter(r=>(!q||r.sembol.includes(q))&&(!yon||r.yon===yon));
@@ -903,7 +927,7 @@ async function kapCiz(){
     const ol=R.filter(r=>r.yon==='OLUMLU').length, os=R.filter(r=>r.yon==='OLUMSUZ').length;
     rows+=`<tr class="gunbas"><td class="l" colspan="5"><b>${gunBasligi(t)}</b> <span class="mut">· ${R.length} bildirim · ${ol} olumlu · ${os} olumsuz</span></td></tr>`;
     rows+=R.map(r=>{ const renk=r.yon==='OLUMLU'?'var(--pos)':r.yon==='OLUMSUZ'?'var(--neg)':'var(--mut,#888)';
-      const etki=r.etki? `${r.etki>0?'+':'−'}${Math.round(Math.abs(r.etki)*w*100)} puan` : 'etkisiz';
+      const etki=PANEL.secici? (r.etki<=-0.3?'3 gün alınmaz':'etkisiz') : r.etki? `${r.etki>0?'+':'−'}${Math.round(Math.abs(r.etki)*w*100)} puan` : 'etkisiz';
       return `<tr><td class="l num">${esc((r.zaman||'').slice(11,16))}</td><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(r.sembol)}">${esc(r.sembol)}</a></b></td>
         <td class="l"><b style="color:${renk}">${r.yon}</b><br><span class="mut" style="font-size:12px">${etki}</span></td>
         <td class="l" style="white-space:normal;min-width:320px;font-size:12.5px;line-height:1.45"><a href="${esc(r.url)}" target="_blank" rel="noopener"><b>${esc(r.konu||'')}</b></a>${r.ozet&&r.ozet!==r.konu?` — ${esc(r.ozet)}`:''}${r.metin?`<br><span class="mut">${esc(r.metin.slice(0,260))}${r.metin.length>260?'…':''}</span>`:''}</td>
@@ -927,6 +951,15 @@ function sinyalCiz(){
   if(!UZUN){ uzunYukle().then(()=>{ if($('#p-sinyal').classList.contains('on')) sinyalCiz(); }); }
   const U=UZUN||{};
   const bas=t=>{ if(UZUN_TF.includes(t)) return `<th class="l">${TF_AD_UZ[t]}<div class="mut" style="font-weight:400;font-size:11px">izleme</div></th>`; const z=Z[t]; const w=z&&z.agirlik>0? `<div class="mut" style="font-weight:400;font-size:11px">karara %${N0.format(z.agirlik)}</div>` : `<div class="mut" style="font-weight:400;font-size:11px">izleme</div>`; return `<th class="l">${ad[t]}${w}</th>`; };
+  if(PANEL.secici){
+    const C=PANEL.secici;
+    if(PUAN_SIRA==='al'&&!q) L=L.slice().sort((a,b)=>((a.neden?1:0)-(b.neden?1:0))||(b.konsey-a.konsey));
+    $('#puanSay').textContent=`${L.length} hisse${C.zaman?` · puanlar ${C.zaman}`:''}`;
+    const bt=t=>`<th class="l">${UZUN_TF.includes(t)?TF_AD_UZ[t]:ad[t]}<div class="mut" style="font-weight:400;font-size:11px">bilgi</div></th>`;
+    $('#sinyalTablo').innerHTML = L.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Robotun puanı</th><th>Sıra</th><th class="l">Karar</th><th>3 günlük beklenti<div class="mut" style="font-weight:400;font-size:11px">ortalama hisseye göre</div></th><th>Fiyat</th>${TFS.concat(UZUN_TF).map(bt).join('')}</tr></thead><tbody>${L.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${kapEtiket(x.kap)}</td><td class="l">${puanHucre(x.konsey)}</td><td class="num">${x.neden||x.sira==null?'—':x.sira}</td><td class="l mut">${esc(x.karar||'')}</td><td>${x.beklenti==null?'—':yuzde(x.beklenti)}</td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td>${TFS.map(t=>`<td class="l">${puanHucre(x.tf?x.tf[t]:null)}</td>`).join('')}${UZUN_TF.map(t=>`<td class="l">${puanHucre(U[x.sembol]?U[x.sembol][t]:null)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Eşleşen hisse yok</td></tr></tbody></table>';
+    $('#sinyalNot').innerHTML=puanMetni();
+    return;
+  }
   $('#sinyalTablo').innerHTML = L.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Toplam puan</th>${TFS.concat(UZUN_TF).map(bas).join('')}<th>Fiyat</th><th class="l">Karar</th></tr></thead><tbody>${L.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${kapEtiket(x.kap)}</td><td class="l">${puanHucre(x.konsey)}</td>${TFS.map(t=>`<td class="l">${puanHucre(x.tf?x.tf[t]:null)}</td>`).join('')}${UZUN_TF.map(t=>`<td class="l">${puanHucre(U[x.sembol]?U[x.sembol][t]:null)}</td>`).join('')}<td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td><td class="l mut">${esc(x.karar||'')}</td></tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Eşleşen hisse yok</td></tr></tbody></table>';
   $('#sinyalNot').innerHTML = puanMetni() + ` Zaman dilimi sütunları, o grafikte (5 dk, 15 dk, 1 saat …) motorların verdiği puandır; toplam puan bunların "karara" yazan ağırlıklarla ortalamasıdır. Haftalık ve aylık puan aynı motorlarla haftalık/aylık mumlardan; yıllık ve tüm zamanlar puanı ise dönem getirisinin oynaklığa oranından hesaplanır (günde bir güncellenir, karara katılmaz).`;
 }
@@ -1368,6 +1401,13 @@ function referansCiz(){
   const Z=PANEL&&PANEL.zaman_dilimleri||[]; const a=AYAR||{};
   const ad={'1m':'1 dk','5m':'5 dk','15m':'15 dk','1h':'1 saat','2h':'2 saat','4h':'4 saat','1d':'Günlük'};
   const taban=a.taban_tf||'5m';
+  if(PANEL&&PANEL.secici){
+    const R=[['Günlük grafik','<b>Al/sat kararı</b>: puan, hissenin günlük geçmişi ile o günün anlık fiyat, yüksek-düşük ve hacminden çıkar','%100'],
+      ['Anlık fiyat (dakikada bir)','Puanlar her dakika yenilenir; emirler o anki fiyattan gerçekleşir, stopa değen pozisyon hemen kapanır','—'],
+      ['5 dk – 4 saat, haftalık ve üstü','Yalnız bilgi: göstergelerin puanı ve destek / direnç; karara katılmaz','%0']];
+    $('#referansTablo').innerHTML=`<table><thead><tr><th class="l">Zaman dilimi</th><th class="l">Robot ne için kullanıyor</th><th>Karardaki ağırlık</th></tr></thead><tbody>${R.map(r=>`<tr><td class="l"><b>${r[0]}</b></td><td class="l" style="white-space:normal">${r[1]}</td><td class="num">${r[2]}</td></tr>`).join('')}</tbody></table>`;
+    return;
+  }
   const satir=[['Anlık fiyat (dakikada bir)','Bekleyen emirler o anki fiyattan gerçekleşir; stopa değen pozisyon hemen kapanır','—']];
   satir.push([ad[taban]+' grafik','<b>Emir ve stop</b>: emir kararları ve iz süren stop her '+ad[taban]+' mumunda güncellenir','izleme']);
   for(const z of Z){ if(z.agirlik>0) satir.push([ad[z.kod]+' grafik','<b>Al/sat kararı</b>: motorların bu grafikteki oyu toplam puana katılır', '%'+N0.format(z.agirlik)]); }
@@ -1417,14 +1457,14 @@ async function grafikCiz(){
     return {time:t,position:yukari?'belowBar':'aboveBar',color:yukari?pos:neg,shape:yukari?'arrowUp':'arrowDown',text:`${YON_AD[x.yon]||x.yon} ${N2.format(x.fiyat)}${x.kz!=null?` (${x.kz>=0?'+':''}${N2.format(x.kz)} ₺)`:''}`}; });
   mk.sort((a,b)=>a.time-b.time); seri.setMarkers(mk);
   ch.timeScale().fitContent();
-  const sk=d.skor!=null?d.skor:skorBul(GRAFIK_SYM);
+  const sk=PANEL.secici||d.skor==null?skorBul(GRAFIK_SYM):d.skor;
   $('#grafikBilgi').innerHTML=`Son fiyat <b class="num">${d.fiyat==null?'—':N2.format(d.fiyat)}</b>${d.ilk?` · veri ${esc(d.ilk)}'den beri`:''}`;
   const sg=(PANEL.sinyaller||[]).find(x=>x.sembol===GRAFIK_SYM);
   const U=(await uzunYukle())[GRAFIK_SYM]||{};
   const kisa=['5m','15m','1h','2h','4h','1d'].map(t=>[t, sg&&sg.tf?sg.tf[t]:null]);
   const uzun=UZUN_TF.map(t=>[t, U[t]]);
   const kutuP=(ad,v)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:118px"><div class="mut" style="font-size:11.5px;margin-bottom:3px">${ad}</div>${puanHucre(v)}</div>`;
-  $('#grafikPuan').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px">${kutuP('<b>Toplam puan</b>',sk)}${kisa.concat(uzun).map(([t,v])=>kutuP(TF_AD_UZ[t],v)).join('')}</div>`;
+  $('#grafikPuan').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px">${kutuP(PANEL.secici?'<b>Robotun puanı</b>':'<b>Toplam puan</b>',sk)}${kisa.concat(uzun).map(([t,v])=>kutuP(TF_AD_UZ[t],v)).join('')}</div>`;
 }
 $$('#aralikSec button').forEach(b=>b.onclick=()=>{ ARALIK=+b.dataset.g; $$('#aralikSec button').forEach(x=>x.classList.toggle('on',x===b)); egriCiz(); });
 $$('#kzTur button').forEach(b=>b.onclick=()=>{ KZ_TUR=b.dataset.t; localStorage.setItem('kzTur',KZ_TUR); kazancCiz(); });
@@ -1438,7 +1478,7 @@ let rz; addEventListener('resize',()=>{clearTimeout(rz); rz=setTimeout(hepsiniCi
 if(STATIK){
   MOD='canli'; $('#modSec').style.display='none';
 
-  $('#altBaslik').textContent='Bulutta kendi kendine çalışan sanal al-sat · 5 dk\'dan günlüğe';
+  $('#altBaslik').textContent='Bulutta kendi kendine çalışan sanal al-sat';
   $('#fiyatBaslik').textContent='Tüm BIST hisseleri';
   $('#fiyatNot').innerHTML='Takip listesi yalnız <b>bilgi ve takip</b> içindir: buraya eklediğiniz hisseler robotun portföyüne kaydedilmez ve robotun kararlarını etkilemez. Liste bu cihazda saklanır. Fiyatlar TradingView\'den ~15 dakika gecikmelidir ve robot her 5 dakikada bir yeniler.';
 }

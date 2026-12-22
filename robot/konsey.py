@@ -81,6 +81,9 @@ class Konsey:
         self.endeks_noktalar = []
         self.son_skorlar = {}
         self.son_endeks_ok = True
+        self.secici_puan = {}       # sembol -> {p, sira, neden, ...} (robot/secici.py)
+        self.secici_piyasa = {}
+        self.secici_T = None
         self.veri = {}
         self.sig = {}
         self.endeks = None
@@ -511,6 +514,15 @@ class Konsey:
     def secici_mi(self):
         return self.ayar.get("strateji") == "secici"
 
+    def robot_puani(self, sym):
+        """Robotun al-sat kararında kullandığı puan (-1..1): seçicide sıralama modelinin puanı, yoksa gösterge skoru."""
+        x = (getattr(self, "secici_puan", None) or {}).get(sym) if self.secici_mi() else None
+        if x:
+            return round(2 * x["p"] - 1, 3)
+        if self.secici_mi():
+            return None
+        return ((self.son_skorlar or {}).get(sym) or {}).get("konsey")
+
     def _endeks_nokta(self, T):
         """Karşılaştırma: BIST100 al-tut (gerçek portföyün başladığı andan itibaren)."""
         ek = self._endeks_kapanis(T)
@@ -551,8 +563,19 @@ class Konsey:
         p.gun_kontrol(T)
         self._likidite_yaz(T, grup, [p])
         for (_, sym, tf, i) in grup:
-            if sym in p.poz or sym in p.bekleyen:
-                s = self.veri[sym][tf]
+            e, ps = p.bekleyen.get(sym), p.poz.get(sym)
+            if not e and not ps:
+                continue
+            s = self.veri[sym][tf]
+            # emirden önce açılmış bar emri gerçekleştiremez; alıştan önceki bar stopu tetikleyemez
+            if e and e["T"] > s.ts[i]:
+                if not ps or ps["T"] > s.ts[i]:
+                    continue
+                p.bekleyen.pop(sym)
+                p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, None, s.ts[i], self._tavan_taban(sym, s, i))
+                if sym in p.poz:
+                    p.bekleyen[sym] = e
+            elif e or ps["T"] <= s.ts[i]:
                 p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, None, s.ts[i], self._tavan_taban(sym, s, i))
         p.gun_guncelle()
         p.nokta(T)
@@ -1009,12 +1032,13 @@ class Konsey:
 
     # ------------------------------------------------------------ kalıcılık
     ALANLAR = ("agirlik", "agirlik_gecmis", "tf_agirlik", "tf_agirlik_gecmis", "tf_ilk", "son_T", "baslangic_T",
-               "islem_bas_T", "gun", "gun_sira", "endeks_bas", "endeks_noktalar", "son_skorlar", "son_endeks_ok")
+               "islem_bas_T", "gun", "gun_sira", "endeks_bas", "endeks_noktalar", "son_skorlar", "son_endeks_ok",
+               "secici_puan", "secici_piyasa", "secici_T")
 
     def to_dict(self):
         d = {"portfoyler": {k: p.to_dict() for k, p in self.portfoyler.items()}}
         for k in self.ALANLAR:
-            d[k] = getattr(self, k)
+            d[k] = getattr(self, k, None)
         d["son_skorlar"] = {s: {x: v for x, v in sk.items() if x != "atrs"} for s, sk in self.son_skorlar.items()}
         return d
 

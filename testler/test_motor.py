@@ -66,7 +66,7 @@ def kontrol(k, ayar):
 
 
 def main():
-    ayar = A.dogrula({})
+    ayar = A.dogrula({"strateji": "konsey"})
     ayar["hisseler"] = SEMBOLLER
     ayar["evren"] = "liste"
     ayar["simulasyon_gun"] = 365

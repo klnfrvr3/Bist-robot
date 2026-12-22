@@ -21,9 +21,9 @@ VARSAYILAN = {
     # (robot/secici.py). konsey: eski gösterge oylaması (gerçekçi emir gerçekleşmesiyle uzun dönemde zarar ettiği için bırakıldı).
     "strateji": "secici",
     "secici_adet": 5,                  # aynı anda en fazla hisse
-    "secici_cikis_sira": 50,           # hisse puan sırasında bu sıranın altına düşünce satılır
-    "secici_stop_yuzde": 15.0,         # felaket sigortası (sıkı stop testlerde getiriyi azalttı)
-    "secici_hedef_yuzde": 0.0,         # >0: girişten bu kadar % yukarıda kâr al
+    "secici_cikis_sira": 100,          # hisse puan sırasında bu sıranın altına düşünce satılır (ertesi günden itibaren)
+    "secici_stop_yuzde": 15.0,         # felaket sigortası (%3-8 gibi sıkı stoplar 18 yıllık testte getiriyi yarıladı)
+    "secici_hedef_yuzde": 30.0,        # girişten bu kadar % yukarıda kâr al (daha yakın hedefler getiriyi azalttı)
     "secici_gen_zayif": 0.35,          # hisselerin bu orandan azı 50 günlük ortalamasının üstündeyse piyasa zayıf
     "secici_gen_dip": 0.10,
     "secici_pay_orta": 0.8,            # zayıf piyasada sermayenin yatırılan kısmı
