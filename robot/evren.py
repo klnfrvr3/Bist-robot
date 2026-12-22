@@ -96,10 +96,11 @@ def tv_fiyatlar():
 
 def tv_endeks(kod="XU100"):
     """Endeksin son değeri ve günlük değişimi (TradingView, ~15 dk gecikmeli)."""
-    istek = {"symbols": {"tickers": ["BIST:" + kod]}, "columns": ["close", "change"]}
+    istek = {"symbols": {"tickers": ["BIST:" + kod]}, "columns": ["close", "change", "open", "high", "low"]}
     d = json.loads(_get(TV_URL, json.dumps(istek).encode("utf-8"), 20))
-    f, g = d["data"][0]["d"][:2]
-    return {"fiyat": float(f), "degisim": None if g is None else round(float(g), 2)}
+    f, g, a, y, dsk = d["data"][0]["d"][:5]
+    return {"fiyat": float(f), "degisim": None if g is None else round(float(g), 2), "acilis": a or f, "yuksek": y or f, "dusuk": dsk or f,
+            "hacim_tl": 0.0}
 
 
 def yahoo_hacim(kodlar, log=print):

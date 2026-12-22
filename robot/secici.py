@@ -534,13 +534,72 @@ def indir(semboller, log=print, isci=8, bas=BAS_T):
     return out
 
 
+def beklenen_gun(t=None):
+    """Verisi tamamlanmış olması gereken son işlem günü (hafta içi; bayramlar bilinmez). Gün, 18:40'ta tamamlanmış sayılır."""
+    t = time.time() if t is None else t
+    g, sn = divmod(int(t) + 10800, 86400)
+    if sn < (18 * 60 + 40) * 60:
+        g -= 1
+    while (g + 3) % 7 >= 5:
+        g -= 1
+    return g
+
+
+def son_gunu_tamamla(satirlar, tv, beklenen, log=print):
+    """Yahoo son seansın günlük barını çoğu gece geç yayımlıyor. TradingView'deki açılış / yüksek / düşük / kapanış o seansa
+    aitse (önceki kapanışları Yahoo'nun son günüyle tutuyorsa) eksik günü oradan ekler. Eklediyse True."""
+    son = {}
+    for s, r in satirlar.items():
+        if r:
+            son[s] = ((int(r[-1][0]) + 10800) // 86400, r[-1][4])
+    gunler = sorted(g for g, _ in son.values())
+    if not gunler:
+        return False
+    son_g = gunler[len(gunler) // 2]              # hisselerin çoğunun son günü
+    if son_g >= beklenen:
+        return False
+    n = uyan = ayni = 0
+    for s, (g, c) in son.items():
+        f = tv.get(s)
+        if g != son_g or not f or not f.get("fiyat") or f.get("degisim") is None:
+            continue
+        n += 1
+        uyan += abs(f["fiyat"] / (1 + f["degisim"] / 100.0) / c - 1) < 0.004
+        ayni += abs(f["fiyat"] / c - 1) < 1e-4
+    log("son gün denetimi: Yahoo %s, beklenen %s; TradingView önceki kapanışı tutan %d / %d, kapanışı aynı olan %d" % (
+        dt.date(1970, 1, 1) + dt.timedelta(days=son_g), dt.date(1970, 1, 1) + dt.timedelta(days=beklenen), uyan, n, ayni))
+    if n < 200 or uyan < 0.7 * n or ayni > 0.7 * n:
+        return False
+    ts = beklenen * 86400 - 10800 + 34200
+    for s, r in satirlar.items():
+        f = tv.get(s)
+        if not f or not f.get("fiyat") or not r:
+            continue
+        while r and (int(r[-1][0]) + 10800) // 86400 >= beklenen:
+            r.pop()
+        c = float(f["fiyat"])
+        o, h, l = [float(f[k]) if f.get(k) else c for k in ("acilis", "yuksek", "dusuk")]
+        r.append((ts, o, h, l, c, float(f.get("hacim_tl") or 0) / c))
+    log("eksik gün TradingView'den eklendi")
+    return True
+
+
 def egit_ve_kaydet(klasor, log=print):
-    from .evren import tv_fiyatlar
+    from .evren import tv_endeks, tv_fiyatlar
     os.makedirs(klasor, exist_ok=True)
-    semboller = sorted(k for k in tv_fiyatlar() if k.isalnum()) + ["XU100"]
-    satirlar = indir(semboller, log)
+    tv = tv_fiyatlar()
+    semboller = sorted(k for k in tv if k.isalnum()) + ["XU100"]
+    satirlar = {s: list(r) for s, r in indir(semboller, log).items()}
     if "XU100" not in satirlar or len(satirlar) < 400:
         raise RuntimeError("günlük veri eksik (%d hisse)" % len(satirlar))
+    g, sn = divmod(int(time.time()) + 10800, 86400)
+    if (g + 3) % 7 >= 5 or not 10 * 3600 <= sn < (18 * 60 + 40) * 60:
+        # seans dışı: TradingView değerleri son tamamlanan seansa ait
+        try:
+            tv["XU100"] = tv_endeks("XU100")
+        except Exception as e:
+            log("endeks alınamadı: %s" % e)
+        son_gunu_tamamla(satirlar, tv, beklenen_gun(), log)
     d = paket_kur(satirlar, log)
     kaydet(os.path.join(klasor, "secici.pkl"), d)
     log("seçici hazır: son veri günü %s, %d hisse, %d gün" % (dt.date(1970, 1, 1) + dt.timedelta(days=d["veri_gun"]), len(d["adlar"]), d["gun_sayisi"]))
