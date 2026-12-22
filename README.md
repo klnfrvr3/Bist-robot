@@ -67,12 +67,14 @@ Borsadan tamamen çıkmış paylar yoktur, bu sonuçları olduğundan biraz iyi 
 
 | Dönem (saatlik veri, gerçekçi emir) | Robot | BIST100 | Günlük ortalama |
 |---|---|---|---|
-| Şubat 2024 – Aralık 2026 | +%534 | +%18 | +%0,28 |
-| 2025 başı – Aralık 2026 | +%224 | +%12 | +%0,26 |
-| 2026 başı – Aralık 2026 | +%32 | −%2 | +%0,14 |
-| Temmuz 2026 – Aralık 2026 | **−%31** | −%21 | −%0,28 |
+| Şubat 2024 – Aralık 2026 | +%706 | +%18 | +%0,32 |
+| 2025 başı – Aralık 2026 | +%296 | +%12 | +%0,30 |
+| 2026 başı – Aralık 2026 | +%56 | −%2 | +%0,21 |
+| Temmuz 2026 – Aralık 2026 | **−%21** | −%21 | −%0,17 |
 
-En büyük ara düşüş %50 (Eylül-Ekim 2026). Günlerin %56'sı kârlı, %17'si +%2'nin üstünde, %11'i −%2'nin altında.
+En büyük ara düşüş %45 (Eylül-Ekim 2026). Günlerin %57'si kârlı, %18'i +%2'nin üstünde, %10'u −%2'nin altında.
+"Zirvesinden %80'den fazla düşmüş hisseyi alma" kuralı bu sonuçlar görüldükten sonra eklendi; o kural olmadan aynı test
+Şubat 2024'ten beri +%534, son altı ayda −%31 veriyor. Fiyat kayması iki katına çıkarsa toplam +%253'e iniyor.
 2008-2026 günlük veri testinde yön aynı (19 yılın 18'i artıda, 2008 −%25).
 
 **Düzeltme:** bu sayfada daha önce yazan eski strateji sonuçları (ör. "+%131") yanlıştı; tavana kilitli hisse alınmış,
