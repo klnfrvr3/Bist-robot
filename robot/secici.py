@@ -353,6 +353,12 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
             pc[j] = c[j] / (1 + f["degisim"] / 100.0)
     with np.errstate(invalid="ignore", divide="ignore"):
         islem = np.isfinite(c) & np.isfinite(o) & (np.nan_to_num(tl) > 0)
+        # bugün henüz işlem görmemiş hissede tarama dünün değerlerini gösterir (fiyat = dünkü kapanış, değişim = dünkü değişim)
+        dun = (np.abs(c / z["PC"][0] - 1) < 5e-4) & (np.abs(pc / z["PC"][0] - 1) > 0.002)
+        islem &= ~dun
+        for x in (c, o, h, l):
+            x[dun] = z["PC"][0][dun]
+        pc[dun], tl[dun] = z["PC"][0][dun], 0.0
         # bugün hiç işlem görmeyen hisse: puanı son kapanışla hesaplanır (yalnız gösterilir, alınmaz)
         var = np.array([bool(not izinli or a in izinli) for a in adlar])
         c = np.where(np.isfinite(c) | ~var, c, z["PC"][0])

@@ -77,6 +77,14 @@ dun = {s: {"fiyat": r[-1][4], "acilis": r[-1][1], "yuksek": r[-1][2], "dusuk": r
            "degisim": round((r[-1][4] / r[-2][4] - 1) * 100, 2)} for s, r in satir.items()}
 kontrol(not Z.gun_basladi(paket, dun, T0 + 10 * 3600 + 900), "dünün fiyatlarıyla gün başlamış sayılmaz")
 
+# bugün henüz işlem görmemiş hisse dünün değerleriyle gelir: işlem görmüş ya da bölünmüş sayılmamalı
+bug = {s: dict(fiyat=x["fiyat"] * 1.01, acilis=x["fiyat"], yuksek=x["fiyat"] * 1.02, dusuk=x["fiyat"] * 0.99, degisim=1.0, hacim_tl=5e7) for s, x in dun.items()}
+bekleyen = next(s for s, x in dun.items() if abs(x["degisim"]) > 2.5 and s != "XU100")
+bug[bekleyen] = dun[bekleyen]
+pb, _ = Z.puanla(paket, bug, 700, xu=bug["XU100"]["fiyat"])
+kontrol(Z.gun_basladi(paket, bug, T0 + 12 * 3600), "bugünün fiyatlarıyla gün başlamış sayılır")
+kontrol(pb[bekleyen]["neden"] == "durgun" and abs(pb[bekleyen]["oz"]["ret"]) < 1e-6, "bugün işlem görmeyen hisse dünün hareketiyle puanlanmaz")
+
 ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
