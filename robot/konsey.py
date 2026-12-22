@@ -508,7 +508,59 @@ class Konsey:
         o = s.o[i] / dun - 1
         return 1 if 0.085 <= o < 0.13 else (-1 if -0.13 < o <= -0.085 else 0)
 
+    def secici_mi(self):
+        return self.ayar.get("strateji") == "secici"
+
+    def _endeks_nokta(self, T):
+        """Karşılaştırma: BIST100 al-tut (gerçek portföyün başladığı andan itibaren)."""
+        ek = self._endeks_kapanis(T)
+        if ek:
+            if self.endeks_bas is None:
+                self.endeks_bas = ek
+            deger = round(self.portfoyler["konsey"].sermaye * ek / self.endeks_bas, 2)
+            if self.endeks_noktalar and self.endeks_noktalar[-1][0] // 3600 == T // 3600:
+                self.endeks_noktalar[-1] = [T, deger]
+            else:
+                self.endeks_noktalar.append([T, deger])
+
+    def _likidite_yaz(self, T, grup, portfoyler):
+        lik = {}
+        g0 = gun_no(T)
+        for (_, sym, _tf, _i) in grup:
+            gl = self.lik_gun.get(sym)
+            if gl:
+                k = bisect_right(gl[0], g0) - 1
+                if k >= 0 and gl[1][k] > 0:
+                    lik[sym] = gl[1][k]
+        for p in portfoyler:
+            if not hasattr(p, "likidite"):
+                p.likidite = {}
+            p.likidite.update(lik)
+
+    def _adim_secici(self, T, grup):
+        """Seçici stratejide 5 dk barları yalnız emirleri gerçekleştirir, stopları izler ve varlık eğrisini yazar;
+        al-sat kararı burada değil, robot/secici.py karar() içinde puan sırasına göre verilir."""
+        d = tarih_str(T)
+        if d != self.gun:
+            self.gun = d
+            self.gun_sira += 1
+        if not self.gercek_aktif(T):
+            return
+        p = self.portfoyler["konsey"]
+        p.gun_sira = self.gun_sira
+        p.gun_kontrol(T)
+        self._likidite_yaz(T, grup, [p])
+        for (_, sym, tf, i) in grup:
+            if sym in p.poz or sym in p.bekleyen:
+                s = self.veri[sym][tf]
+                p.bar_isle(sym, s.o[i], s.h[i], s.l[i], s.c[i], T, None, s.ts[i], self._tavan_taban(sym, s, i))
+        p.gun_guncelle()
+        p.nokta(T)
+        self._endeks_nokta(T)
+
     def _adim(self, T, grup):
+        if self.secici_mi():
+            return self._adim_secici(T, grup)
         a = self.ayar
         d = tarih_str(T)
         if d != self.gun:

@@ -17,6 +17,17 @@ TUM_TF = ["1m", "5m", "15m", "1h", "2h", "4h", "1d"]
 SABIT = {"komisyon_binde": 2.0, "bsmv_dahil": False, "min_komisyon_tl": 0.0}
 
 VARSAYILAN = {
+    # Al-sat kararını veren yöntem. secici: bütün payların günlük geçmişiyle her gece yeniden eğitilen sıralama modeli
+    # (robot/secici.py). konsey: eski gösterge oylaması (gerçekçi emir gerçekleşmesiyle uzun dönemde zarar ettiği için bırakıldı).
+    "strateji": "secici",
+    "secici_adet": 5,                  # aynı anda en fazla hisse
+    "secici_cikis_sira": 50,           # hisse puan sırasında bu sıranın altına düşünce satılır
+    "secici_stop_yuzde": 15.0,         # felaket sigortası (sıkı stop testlerde getiriyi azalttı)
+    "secici_hedef_yuzde": 0.0,         # >0: girişten bu kadar % yukarıda kâr al
+    "secici_gen_zayif": 0.35,          # hisselerin bu orandan azı 50 günlük ortalamasının üstündeyse piyasa zayıf
+    "secici_gen_dip": 0.10,
+    "secici_pay_orta": 0.8,            # zayıf piyasada sermayenin yatırılan kısmı
+    "secici_pay_dip": 0.5,
     "baslangic_sermayesi": 5000.0,     # TL — kullanıcının tek girdisi
     "komisyon_binde": 2.0,             # her alış ve satışta işlem tutarının binde 2'si (sabit)
     "bsmv_dahil": False,
@@ -185,6 +196,8 @@ def dogrula(a):
             v = str(v or "").strip().upper().replace(".IS", "")
         elif k == "savunma_kosul":
             v = v if v in ("ayi", "engel") else "ayi"
+        elif k == "strateji":
+            v = v if v in ("secici", "konsey") else "secici"
         elif k == "endeks":
             v = str(v).strip().upper() or "XU100"
         out[k] = v

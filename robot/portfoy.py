@@ -243,6 +243,12 @@ class Portfoy:
         if e.get("gerekce"):
             self.poz[sym]["gerekce"] = e["gerekce"]
             self.poz[sym]["emir_T"] = e["T"]
+        if e.get("secici"):
+            # seçici pozisyonu: çıkışı puan sırası belirler; stop yalnız felaket sigortasıdır, fiyatla yukarı kaymaz
+            st = float(self.ayar.get("secici_stop_yuzde", 15) or 0) / 100.0
+            stop = p * (1 - st) if st > 0 else 0.0
+            hy = float(self.ayar.get("secici_hedef_yuzde", 0) or 0) / 100.0
+            self.poz[sym].update({"stop": stop, "ilk_stop": stop, "sabit": True, "hedef_oran": hy or None})
         if e.get("savunma"):
             self.poz[sym]["savunma"] = True       # altın / faiz fonu: stop yok, kararını savunma kuralı verir
         g = self._kayit(T)
@@ -360,6 +366,8 @@ class Portfoy:
 
     def hedef_fiyat(self, ps):
         """Kâr al hedefi: giriş ± kar_al_r × R (R = giriş ile ilk stop arası). Kapalıysa None."""
+        if ps.get("sabit"):
+            return ps["giris"] * (1 + ps["hedef_oran"]) if ps.get("hedef_oran") else None
         kr = float(self.ayar.get("kar_al_r", 0) or 0)
         if kr <= 0 or ps.get("savunma"):
             return None
@@ -427,7 +435,7 @@ class Portfoy:
             else:
                 ps["en_yuksek"] = max(ps["en_yuksek"], c)
                 a = self.ayar
-                if atr and atr > 0:
+                if atr and atr > 0 and not ps.get("sabit"):
                     yeni = ps["en_yuksek"] - float(a["iz_suren_atr_kat"]) * atr
                     if c >= ps["giris"] + float(a["basabas_atr_kat"]) * ps["atr_giris"]:
                         basabas = ps["giris"] * (1 + 2 * self.kom_orani() + 2 * self.kayma(sym))
@@ -488,18 +496,20 @@ class Portfoy:
             yon = -1 if ps.get("kisa") else 1
             kr = float(self.ayar.get("kar_al_r", 0) or 0) or 2.0
             hedef = ps["giris"] + yon * kr * R if R > 0 else None
+            if ps.get("sabit"):
+                hedef = self.hedef_fiyat(ps)
             kom = ps["maliyet"] - ps["adet"] * ps["giris"] if not ps.get("kisa") else ps["maliyet"] - ps["adet"] * ps["giris"]
-            hedef_kz = (ps["adet"] * kr * R - kom - self.komisyon(ps["adet"] * hedef)) if hedef else None
+            hedef_kz = (ps["adet"] * abs(hedef - ps["giris"]) - kom - self.komisyon(ps["adet"] * hedef)) if hedef else None
             stop_kz = yon * ps["adet"] * (ps["stop"] - ps["giris"]) - kom - self.komisyon(ps["adet"] * ps["stop"]) if R > 0 else None
             gun, en_gec = int(self.ayar.get("durgun_gun", 0) or 0), None
-            if gun > 0 and R > 0:
+            if gun > 0 and R > 0 and not ps.get("sabit"):
                 t = yerel(ps["T"])
                 while gun > 0:
                     t = t + timedelta(days=1)
                     if t.weekday() < 5:
                         gun -= 1
                 en_gec = t.strftime("%d.%m.%Y") + " 18:00"
-            if self.ayar.get("gun_ici") and R > 0:
+            if self.ayar.get("gun_ici") and R > 0 and not ps.get("sabit"):
                 kd = int(self.ayar.get("gun_ici_kapat", 1065))
                 en_gec = yerel(max(ps["T"], time.time())).strftime("%d.%m.%Y") + " %02d:%02d" % (kd // 60, kd % 60)
                 if self.ayar.get("gun_ici_kosul") == "kar":
