@@ -1,0 +1,33 @@
+name: Deneme (yayınlamadan çalıştır)
+on:
+  push:
+    branches: [deneme]
+permissions:
+  contents: write
+jobs:
+  deneme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Panel dalını al
+        run: git clone -q --depth 1 -b gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" site
+      - name: Önbellek
+        uses: actions/cache/restore@v4
+        with:
+          path: onbellek
+          key: veri-deneme-${{ github.run_id }}
+          restore-keys: veri-
+      - run: python -m pip install --quiet numpy scikit-learn && python -m pip install --quiet borsapy
+      - name: Robot (yayınlamadan)
+        run: timeout 1500 python bulut/calistir.py --site site --onbellek onbellek --sure 16 > gunluk.txt 2>&1 || true
+      - name: Sonuç
+        if: always()
+        run: |
+          mkdir sonuc && cp gunluk.txt sonuc/ && cp site/veri/*.json site/veri/durum_tam.json.gz sonuc/ || true
+          cp onbellek/secici.log sonuc/ || true; cp onbellek/secici/secici.pkl sonuc/ || true
+          cd sonuc && git init -q -b deneme-sonuc && git config user.name "github-actions" && git config user.email "actions@github.com" && git add -A && git commit -qm "Deneme #${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" deneme-sonuc
