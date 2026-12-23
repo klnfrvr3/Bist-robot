@@ -257,7 +257,8 @@ def _secici_ozet(k, ayar):
     return {"T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
             "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": int(ayar.get("secici_cikis_sira", 50)),
             "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),
-            "hisse": len(getattr(k, "secici_puan", None) or {})}
+            "ayni_gun": int(ayar.get("secici_cikis_ayni_gun", 0) or 0), "sabir": int(ayar.get("secici_sabir_dk", 0) or 0),
+            "sabah": bool(pi.get("sabah")), "hisse": len(getattr(k, "secici_puan", None) or {})}
 
 
 def panel_verisi(k, ayar, mod, durum=None):

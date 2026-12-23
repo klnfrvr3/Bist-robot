@@ -86,7 +86,7 @@ kontrol(Z.gun_basladi(paket, bug, T0 + 12 * 3600), "bugünün fiyatlarıyla gün
 kontrol(pb[bekleyen]["neden"] == "durgun" and abs(pb[bekleyen]["oz"]["ret"]) < 1e-6, "bugün işlem görmeyen hisse dünün hareketiyle puanlanmaz")
 
 ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60, "secici_adet": 5,
-                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5})
+                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5, "secici_cikis_ayni_gun": 0, "secici_sabir_dk": 10})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
 p.likidite = {}
@@ -119,7 +119,7 @@ for gun in range(12):                         # 12 işlem günü boyunca dakika 
         k.secici_puan, k.secici_piyasa, k.secici_T = puan, piy, T
         p.gun_kontrol(T)
         onceki = {s: ps["T"] for s, ps in p.poz.items()}
-        Z.karar(p, puan, piy, T, ayar, tarih_str, satis=adim in (6, 32), alis=5 <= adim <= 38, kap={"H050": -1.0})
+        Z.karar(p, puan, piy, T, ayar, tarih_str, satis=adim >= 5, alis=5 <= adim <= 38, kap={"H050": -1.0})
         if kilitli_tavan in p.bekleyen and p.bekleyen[kilitli_tavan]["yon"] == "AL":
             hata.append("tavandaki hisseye alış emri")
         if "H050" in p.bekleyen and p.bekleyen["H050"]["yon"] == "AL":
@@ -203,8 +203,51 @@ for durum in ("eldeki en iyi", "başka hisse en iyi", "biri tabanda kilitli"):
     kontrol(n1 == 0, "geçişten sonra yeni emir yok")
     for s in pu:
         pu[s]["sira"] = 1 + (pu[s]["sira"] + 40) % 80
-    n2 = Z.karar(q, pu, kt.secici_piyasa, T1 + 86400, ay1, tarih_str, satis=True, alis=True)
+    n2 = Z.karar(q, pu, kt.secici_piyasa, T1 + 86400, ay1, tarih_str)
+    kontrol(n2 == 0, "sırası yeni düşen hisse hemen satılmaz")
+    n2 = sum(Z.karar(q, pu, kt.secici_piyasa, T1 + 86400 + 60 * d, ay1, tarih_str) for d in range(1, 11))
     kontrol(n2 == 2 and q.bekleyen[bir]["yon"] == "SAT" and sum(e["yon"] == "AL" for e in q.bekleyen.values()) == 1, "ertesi gün sırası düşünce satıp yenisini alır")
+
+# sürekli satış denetimi (dusuk_mu)
+aS = A.dogrula(dict(ayar, secici_cikis_sira=30, secici_cikis_ayni_gun=60, secici_sabir_dk=10))
+T1 = tarihler[-1] + 11 * 3600
+X = lambda sira, neden=None: {"sira": sira, "neden": neden}
+bak = lambda ps, sirala, dk0=0, **q: [Z.dusuk_mu(ps, X(r), T1 + 60 * (dk0 + i), aS, tarih_str, **q) for i, r in enumerate(sirala)]
+eski_ = {"T": T1 - 3 * 86400}
+kontrol(bak(dict(eski_), [31] * 12) == [False] * 10 + [True] * 2, "sıra 10 dakika eşiğin altında kalınca satılır")
+kontrol(not any(bak(dict(eski_), [31, 40, 35, 50, 29] * 6)), "eşiğin üstüne dönen hisse satılmaz (süre baştan)")
+kontrol(bak(dict(eski_), [31], sabah=True) == [True] and bak(dict(eski_), [30], sabah=True) == [False], "sabah akşam puanıyla beklemeden")
+ps_ = dict(eski_)
+bak(ps_, [31] * 5)
+kontrol(not any(bak(ps_, [31] * 9, dk0=40)), "denetim kesilirse süre yeniden başlar")
+kontrol(not any(Z.dusuk_mu(dict(eski_, dusuk_T=T1 - 9e4, dusuk_son=T1 - 60), X(99, n), T1, aS, tarih_str) for n in ("tavan", "durgun")), "tavandaki ve işlem görmeyen hisse satılmaz")
+yeni_ = {"T": T1 - 1800}
+kontrol(not any(bak(dict(yeni_), [99] * 30)) and any(bak(dict(yeni_), [99] * 45)), "alındığı gün ilk bir saat satılmaz")
+kontrol(not any(bak(dict(yeni_), [59] * 90)) and not any(bak(dict(yeni_), [99] * 90, sabah=True)), "alındığı gün eşik daha gevşek")
+# sabah puanı: akşamın sırası + bugünün fiyatı ve engeli
+ge = {"A": dict(p=0.9, sira=3, n=50, neden=None, b=1.0, oz={}, fiyat=10.0, adv=1e8), "B": dict(p=0.5, sira=25, n=50, neden="tavan", b=0.1, oz={}, fiyat=5.0, adv=1e8)}
+ca = {"A": dict(ge["A"], sira=40, p=0.2, fiyat=10.9, neden="tavan"), "B": dict(ge["B"], sira=1, p=1.0, neden=None, fiyat=5.2), "C": dict(ge["A"], sira=2)}
+sp = Z.sabah_puani(ge, ca)
+kontrol(sp["A"]["sira"] == 3 and sp["A"]["fiyat"] == 10.9 and sp["A"]["neden"] == "tavan", "sabah: akşam sırası, bugünün fiyatı ve engeli")
+kontrol(sp["B"]["neden"] == "tavan" and sp["B"]["fiyat"] == 5.2 and sp["C"]["neden"] == "durgun", "sabah: akşam tavanda olan ya da akşam puanı olmayan alınmaz")
+
+# tek hisse tabana kilitlenirse: satış emri bekler, parası gelmeden yerine hisse alınmaz; kilit açılınca aynı dakikada döner
+kt = Konsey.from_dict(__import__("json").loads(__import__("json").dumps(k.to_dict())), A.dogrula(dict(aS, secici_adet=1, secici_pay_orta=1.0, secici_pay_dip=1.0)))
+q = kt.portfoyler["konsey"]
+q.likidite = {}
+pu = {s: dict(x) for s, x in kt.secici_puan.items()}
+tek = sorted(q.poz)[0]
+for s in list(q.poz):
+    if s != tek:
+        q._sat_gerceklestir(s, pu[s]["fiyat"], T1, "deneme")
+pu[tek].update(sira=80, neden="taban")
+T2 = T1 + 86400
+for d in range(12):
+    Z.karar(q, pu, kt.secici_piyasa, T2 + 60 * d, kt.ayar, tarih_str)
+kontrol(q.bekleyen.get(tek, {}).get("yon") == "SAT" and len(q.bekleyen) == 1, "taban kilidinde yalnız satış emri bekler")
+pu[tek]["neden"] = None
+Z.karar(q, pu, kt.secici_piyasa, T2 + 780, kt.ayar, tarih_str)
+kontrol(sorted(e["yon"] for e in q.bekleyen.values()) == ["AL", "SAT"], "kilit açılınca yenisi için alış emri verilir")
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
 s0 = next(iter(p.poz))

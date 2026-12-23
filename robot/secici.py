@@ -424,6 +424,20 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
     return out, {"gen50": round(float(PY[0, 0]), 3), "gen1": round(float(PY[0, 1]), 3), "xsm50": round(float(PY[0, 5]), 4)}
 
 
+def sabah_puani(gece, canli):
+    """Seansın ilk saatinde kullanılan puan: dün akşamın sıralaması + bugünün fiyatı ve engelleri (tavan, taban, işlem yok...).
+    İlk dakikaların fiyat ve hacmi puanı bozuyor: testte ilk saati kendi puanıyla yönetmek getiriyi düşürdü, akşam puanıyla düşmedi."""
+    out = {}
+    for s, y in canli.items():
+        x = gece.get(s)
+        if x is None:
+            out[s] = dict(y, neden=y["neden"] or "durgun")
+            continue
+        oz = dict(x.get("oz") or {}, **{k: v for k, v in (y.get("oz") or {}).items() if k in ("ret", "rv")})      # bugünün değişimi ve hacmi
+        out[s] = dict(x, fiyat=y["fiyat"], adv=y.get("adv") or x.get("adv"), neden=y["neden"] or x["neden"], oz=oz)
+    return out
+
+
 # ---------------------------------------------------------------- karar
 def pay_orani(gen50, a):
     """Yatırılacak pay: hisselerin ne kadarı 50 günlük ortalamasının üstünde? Zayıf piyasada küçül."""
@@ -448,20 +462,47 @@ def _gerekce(x, sira, pay, piyasa_):
             "gen50": (piyasa_ or {}).get("gen50"), "toplam": round(2 * x["p"] - 1, 3)}
 
 
-def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None):
+def dusuk_mu(ps, x, T, a, gun_f, sabah=False):
+    """Elde tutulan hisse satılmalı mı? Sırası eşiğin altında kesintisiz `secici_sabir_dk` dakika kalırsa evet.
+    Alındığı gün eşik daha gevşektir ve ilk bir saat satılmaz. sabah: puan akşamdan geldiği için gün içinde oynamaz, bekleme gerekmez."""
+    bugun = gun_f(T)
+    ayni = gun_f(ps["T"]) == bugun
+    cik, cik0 = int(a.get("secici_cikis_sira", 50)), int(a.get("secici_cikis_ayni_gun", 0) or 0)
+    if ayni and (sabah or not cik0 or T - ps["T"] < 3600):
+        return False
+    if x["neden"] == "durgun":
+        return False                              # bugün henüz işlem görmedi: satılacak fiyat yok
+    if x["sira"] <= (max(cik, cik0) if ayni else cik) or x["neden"] == "tavan":
+        ps.pop("dusuk_T", None)
+        ps.pop("dusuk_son", None)
+        return False
+    sabir = float(a.get("secici_sabir_dk", 0) or 0) * 60
+    if sabah or sabir <= 0:
+        return True
+    d = ps.get("dusuk_T")
+    if d is None or gun_f(d) != bugun or not 0 <= T - ps.get("dusuk_son", 0) <= 900:
+        ps["dusuk_T"] = d = T                     # süre yeniden başlar (ilk kez düştü, gün değişti ya da denetim kesildi)
+    ps["dusuk_son"] = T
+    return T - d >= sabir
+
+
+def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None, sabah=False):
     """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner.
-    satis: puanı düşenleri sat; alis: boş yerleri sıradaki en iyi hisselerle doldur.
-    Açık hisse sayısı ayardakinden fazlaysa (ör. 5 hisseden tek hisseye geçiş) en iyi K aday dışındakiler hemen satılır."""
-    K, cik = int(a.get("secici_adet", 5)), int(a.get("secici_cikis_sira", 50))
+    satis: puanı düşenleri sat (her çağrıda denetlenir, bkz. dusuk_mu); alis: boş yerleri sıradaki en iyi hisselerle doldur.
+    sabah: puanlar akşamdan (sabah_puani). Açık hisse sayısı ayardakinden fazlaysa (ör. 5 hisseden tek hisseye geçiş)
+    en iyi K aday dışındakiler hemen satılır."""
+    K = int(a.get("secici_adet", 5))
     if len(puan) < 50:
         return 0
     n0 = 0
     bugun = gun_f(T)
     satilacak = 0.0
+    # tabandaki hisse satılamayabilir: parası gelene kadar yerine hisse alınmaz
+    kilitli = {s for s in p.poz if (puan.get(s) or {}).get("neden") == "taban"}
     for sym, ps in list(p.poz.items()):
         e = p.bekleyen.get(sym)
         if e:
-            if e["yon"] == "SAT":
+            if e["yon"] == "SAT" and sym not in kilitli:
                 satilacak += ps["adet"] * p.son_fiyat.get(sym, ps["giris"])
             continue
         x = puan.get(sym)
@@ -471,11 +512,9 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
             p.emir(sym, "SAT", ps["adet"], "Geri al: açığa satış kapatıldı", T, None, x["fiyat"])
             n0 += 1
             continue
-        if not satis or gun_f(ps["T"]) == bugun:
-            continue                              # alınan gün satma (testlerde zarar yazdırıyor); stop yine çalışır
-        if x["sira"] > cik and x["neden"] != "tavan":
-            if p.emir(sym, "SAT", ps["adet"], "Puanı düştü (sıra %d/%d)" % (x["sira"], x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
-                satilacak += ps["adet"] * x["fiyat"]
+        if satis and dusuk_mu(ps, x, T, a, gun_f, sabah):
+            if p.emir(sym, "SAT", ps["adet"], "%s (sıra %d/%d)" % ("Akşam puanı düştü" if sabah else "Puanı düştü", x["sira"], x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
+                satilacak += 0.0 if sym in kilitli else ps["adet"] * x["fiyat"]
                 n0 += 1
     for sym in [s for s, e in p.bekleyen.items() if e["yon"] == "AC"]:
         p.iptal(sym, T, "açığa satış kapatıldı")
@@ -488,9 +527,9 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
                 continue
             ps = p.poz[sym]
             if p.emir(sym, "SAT", ps["adet"], "Tek hisseye geçiş" if K == 1 else "Hisse sayısı azaltıldı", T, 2 * x["p"] - 1, x["fiyat"]):
-                satilacak += ps["adet"] * x["fiyat"]
+                satilacak += 0.0 if sym in kilitli else ps["adet"] * x["fiyat"]
                 n0 += 1
-    kalan = sum(1 for s in p.poz if not (p.bekleyen.get(s) or {}).get("yon") == "SAT")
+    kalan = sum(1 for s in p.poz if s in kilitli or not (p.bekleyen.get(s) or {}).get("yon") == "SAT")
     bos = K - kalan - sum(1 for e in p.bekleyen.values() if e["yon"] == "AL")
     if not alis or (bos <= 0 and K > 1):
         return n0

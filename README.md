@@ -49,11 +49,15 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
-- **Alış:** sıradaki en iyi hisse, paranın tamamıyla (22 Aralık 2026 öğleden sonra kullanıcı isteğiyle; önce 5 hisseydi). İlk saat (veri saatiyle 11:00'e kadar) alış yapılmaz. Tavana / tabana yakın, günlük
+- **Alış:** sıradaki en iyi hisse, paranın tamamıyla (22 Aralık 2026 öğleden sonra kullanıcı isteğiyle; önce 5 hisseydi). Yer boşaldığı
+  anda, 10:15-17:55 arası her dakika alınabilir. Tavana / tabana yakın, günlük
   hacmi 10 milyon TL altında, 60 günden yeni, düşük oynaklıkla aralıksız tırmanan, yıllık zirvesinden
   %80'den fazla düşmüş ve olumsuz KAP bildirimi olan hisse alınmaz.
-- **Satış:** her saat bakılır; ilk 100 sıradan çıkan hisse (alındığı gün hariç) satılır. Alıştan %15 aşağıda stop, %30
-  yukarıda kâr al.
+- **Satış:** 24 Aralık 2026'dan beri seans boyunca her dakika bakılır (önce saatte birdi). Sırası 20 dakika boyunca ilk
+  150'nin dışında kalan hisse satılır; alındığı gün sınır 200'dür ve ilk bir saat satılmaz. Alıştan %15 aşağıda stop,
+  %30 yukarıda kâr al.
+- **Sabah:** 10:15-11:15 arası kararlar dün akşamın puanıyla verilir. İlk dakikaların fiyat ve hacmi puanı bozuyor: ilk
+  saati kendi puanıyla yönetmek testte günlük ortalamayı %0,29'dan %0,24'e indirdi, akşam puanıyla düşüş olmadı.
 - **Sermaye:** tamamı tek hissede. (5 hisseli ayarda 5 eşit parçaydı ve zayıf piyasada paranın %80'i, çok zayıfta %50'si yatırılırdı.)
 - **Gerçekleşme:** tavana kilitli hisse alınmış, tabana kilitli hisse satılmış sayılmaz. Komisyon binde 2, ayrıca hacme
   göre %0,07-0,55 fiyat kayması. Açığa satış yok (18 yıllık testte para kaybettirdi).
@@ -66,14 +70,31 @@ Borsadan tamamen çıkmış paylar yoktur, bu sonuçları olduğundan biraz iyi 
 
 **Tek hisse ile 5 hisse (Şubat 2024 – Aralık 2026, 704 işlem günü):**
 
-| | Tek hisse, paranın tamamı (şimdiki) | 5 hisse, zayıf piyasada %80 |
+| | Tek hisse, sürekli denetim (şimdiki) | Tek hisse, saatlik denetim (22-23 Aralık) | 5 hisse, zayıf piyasada %80 |
+|---|---|---|---|
+| Toplam | +%1.991 | +%410 | +%706 |
+| Günlük ortalama | +%0,52 | +%0,32 | +%0,32 |
+| +%3 ve üstü günler | %23 | %22 | %8 |
+| −%3 ve altı günler | %15 | %17 | %4 |
+| En büyük düşüş | %65 | %65 | %45 |
+| Son 6 ay | −%42 | −%44 | −%20 |
+
+Tek hissede sonuç birkaç işleme bağlıdır. Aynı sürekli denetim 2-8 hisseyle denenince saatlik denetimle aynı çıkıyor
+(1, 2, 3, 4, 5, 6 ve 8 hissenin ortalaması günde %0,29'a karşı %0,29). Yani yukarıdaki +%1.991 büyük ölçüde şanstır,
+beklenti olarak alınmamalı. Test saatlik adımlıdır; 20 dakikalık bekleme ayrıca son 59 günün 10 dakikalık verisinde denendi.
+
+**Hacmi artan hisseler (2019 – 2026, her gün 1 alış, 3 gün tutma, maliyet dahil):**
+
+| Seçim | İşlem başına ortalama | Kazanan |
 |---|---|---|
-| Toplam | +%410 | +%706 |
-| Günlük ortalama | +%0,32 | +%0,32 |
-| +%3 ve üstü günler | %22 | %8 |
-| −%3 ve altı günler | %17 | %4 |
-| En büyük düşüş | %65 | %45 |
-| Son 6 ay | −%44 | −%20 |
+| Robotun ilk sıradaki hissesi | +%1,52 | %55 |
+| Rastgele hisse | −%0,21 | %43 |
+| Hacmi olağanın en az 2 katı olanların en iyi puanlısı | −%0,37 | %45 |
+| Hacmi olağanına göre en çok artan hisse | −%1,89 | %35 |
+
+En çok artanı almak sekiz yılın sekizinde de kaybettirdi; ilk 5-30 dakikada girmek, gün içinde satmak ya da yalnız bu
+hisselerle ayrı model eğitmek sonucu değiştirmedi. Bu yüzden robot hacim patlamasını alış nedeni saymaz (panelde
+"Hacmi artan" sıralamasıyla izlenebilir).
 
 **5 hisseli ayarın dönemleri:**
 

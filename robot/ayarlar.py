@@ -23,7 +23,9 @@ VARSAYILAN = {
     # 22.12.2026: kullanıcı isteğiyle 5 hisseden tek hisseye ve paranın tamamına geçildi. Testte ortalama kazanç değişmiyor
     # (günde ~+%0,32), dalgalanma büyüyor: +%3 ve üstü günler %8 -> %22, -%3 ve altı %4 -> %17, en büyük düşüş %45 -> %65.
     "secici_adet": 1,                  # aynı anda en fazla hisse
-    "secici_cikis_sira": 100,          # hisse puan sırasında bu sıranın altına düşünce satılır (ertesi günden itibaren)
+    "secici_cikis_sira": 150,          # hisse puan sırasında bu sıranın altına düşünce satılır (denetim seans boyunca, her dakika)
+    "secici_cikis_ayni_gun": 200,      # alındığı gün satmak için sıra bunun altına düşmeli (0: alındığı gün satılmaz)
+    "secici_sabir_dk": 20,             # sıra eşiğin altında bu kadar dakika kalırsa satılır (anlık oynama satış yaptırmasın)
     "secici_stop_yuzde": 15.0,         # felaket sigortası (%3-8 gibi sıkı stoplar 18 yıllık testte getiriyi yarıladı)
     "secici_hedef_yuzde": 30.0,        # girişten bu kadar % yukarıda kâr al (daha yakın hedefler getiriyi azalttı)
     "secici_gen_zayif": 0.35,          # hisselerin bu orandan azı 50 günlük ortalamasının üstündeyse piyasa zayıf

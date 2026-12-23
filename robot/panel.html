@@ -389,7 +389,7 @@ main{min-width:0}
     <div class="pane" id="p-sinyal">
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
         <input type="text" id="puanAra" placeholder="Hisse ara (ör. THYAO)" autocomplete="off" style="text-transform:uppercase;width:190px">
-        <div class="seg" id="puanSira"><button data-s="al" class="on">AL puanı ↓</button><button data-s="sat">SAT puanı ↓</button><button data-s="guc">En güçlü (ikisi)</button></div>
+        <div class="seg" id="puanSira"><button data-s="al" class="on">AL puanı ↓</button><button data-s="sat">SAT puanı ↓</button><button data-s="guc">En güçlü (ikisi)</button><button data-s="hacim">Hacmi artan ↓</button></div>
         <span class="mut" id="puanSay"></span>
       </div>
       <div class="tw" id="sinyalTablo" style="max-height:72vh"></div>
@@ -861,7 +861,7 @@ function seciciMetni(){
   const c=PANEL.secici;
   return `<b>Puan nasıl okunur:</b> Robot her gece bütün hisselerin 2007'den bu yana günlük geçmişiyle kendini yeniden eğitir ve şu soruya cevap verir: “Bu hisse önümüzdeki 2-3 günde diğerlerinden iyi mi gider?” Seans içinde puanları her dakika yeniler; bu sayfaya yaklaşık 10 dakikada bir yansır. `+
     `<span class="puan al">AL 90</span> hissenin 100 hisseden yaklaşık 95'inden, <span class="puan sat">SAT 90</span> ise ancak 5'inden iyi beklendiğini gösterir. <b>Bu bir sıralamadır, kesin yükseliş ya da düşüş demek değildir:</b> geçmişte ilk sıradaki hisselerin de ancak yarısı kazandırdı. `+
-    `Robot ${c.adet===1?'ilk sıradaki tek hisseyi paranın tamamıyla alır':`ilk sıralardan en çok ${c.adet} hisse tutar`}, ilk ${c.cikis} sıradan çıkanı ertesi günden itibaren satar. Tavana ya da tabana yakın, günlük hacmi 10 milyon TL'nin altında, çok yeni, aralıksız tırmanan ve yıllık zirvesinden %80'den fazla düşmüş hisseleri puanlar ama almaz. `+
+    `Robot ${c.adet===1?'ilk sıradaki tek hisseyi paranın tamamıyla alır':`ilk sıralardan en çok ${c.adet} hisse tutar`}, elindekini sabah 10:15'ten kapanışa kadar her dakika denetler: sırası ${c.sabir||0} dakika boyunca ilk ${c.cikis}'nin dışında kalırsa satar${c.ayni_gun?` (aldığı gün sınır ${c.ayni_gun})`:''} ve aynı anda sıradaki en iyi hisseye geçer. İlk saatte (11:15'e kadar) dün akşamın puanını kullanır, çünkü ilk dakikaların fiyatı puanı yanıltıyor. Hacmi olağanın 2 katını aşan hisseleri özellikle seçmez: geçmişte bunlar sonraki günlerde ortalama kaybettirdi. Tavana ya da tabana yakın, günlük hacmi 10 milyon TL'nin altında, çok yeni, aralıksız tırmanan ve yıllık zirvesinden %80'den fazla düşmüş hisseleri puanlar ama almaz. `+
     `5 dk – tüm zamanlar sütunları klasik göstergelerin puanıdır; yalnız bilgi içindir, <b>karara katılmaz</b>.`;
 }
 function puanMetni(){ if(PANEL&&PANEL.secici) return seciciMetni(); return `<b>Puan nasıl okunur:</b> Her hisse 100 üzerinden puanlanır. <span class="puan al">AL</span> yeşil puan, robotun 5 motor ve 4 zaman diliminden gelen oylarının <b>alım yönünde</b> ne kadar güçlü olduğunu; <span class="puan sat">SAT</span> kırmızı puan <b>satış / açığa satış yönünde</b> ne kadar güçlü olduğunu gösterir. 100, bütün oyların aynı yönde ve en güçlü olduğu anlamına gelir — fiyatın %100 yükseleceği ya da düşeceği anlamına <b>gelmez</b>. Beklenen fiyat hareketi için pozisyonlardaki <b>Hedef</b> ve <b>Hedefte K/Z</b> sütunlarına bakın. Robot alım için puanın en az ${Math.round(((AYAR||{}).giris_esigi||0.3)*100)} olmasını ister.`; }
@@ -934,6 +934,7 @@ async function kapCiz(){
 }
 $('#kapAra').oninput=kapCiz; $('#kapYon').onchange=kapCiz;
 
+const hacimKat=x=>x.oz&&x.oz.rv!=null&&x.oz.rv<500? x.oz.rv : null;      // günün bu saatine göre hacim / son 20 günün olağanı
 function sinyalCiz(){
   const S=PANEL.sinyaller||[];
   const TFS=['5m','15m','1h','2h','4h','1d'];
@@ -943,6 +944,7 @@ function sinyalCiz(){
   let L=S.filter(x=>!q||x.sembol.includes(q));
   if(PUAN_SIRA==='al') L=L.filter(x=>(x.konsey||0)>0).sort((a,b)=>b.konsey-a.konsey);
   else if(PUAN_SIRA==='sat') L=L.filter(x=>(x.konsey||0)<0).sort((a,b)=>a.konsey-b.konsey);
+  else if(PUAN_SIRA==='hacim') L=L.filter(x=>hacimKat(x)!=null).sort((a,b)=>hacimKat(b)-hacimKat(a));
   else L=L.sort((a,b)=>Math.abs(b.konsey||0)-Math.abs(a.konsey||0));
   $('#puanSay').textContent=`${L.length} hisse`;
   if(!UZUN){ uzunYukle().then(()=>{ if($('#p-sinyal').classList.contains('on')) sinyalCiz(); }); }
@@ -951,9 +953,9 @@ function sinyalCiz(){
   if(PANEL.secici){
     const C=PANEL.secici;
     if(PUAN_SIRA==='al'&&!q) L=L.slice().sort((a,b)=>((a.neden?1:0)-(b.neden?1:0))||(b.konsey-a.konsey));
-    $('#puanSay').textContent=`${L.length} hisse${C.zaman?` · puanlar ${C.zaman}`:''}`;
+    $('#puanSay').textContent=`${L.length} hisse${C.zaman?` · puanlar ${C.zaman}`:''}${C.sabah?' · ilk saatte akşamın puanı geçerli':''}`;
     const bt=t=>`<th class="l">${UZUN_TF.includes(t)?TF_AD_UZ[t]:ad[t]}<div class="mut" style="font-weight:400;font-size:11px">bilgi</div></th>`;
-    $('#sinyalTablo').innerHTML = L.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Robotun puanı</th><th>Sıra</th><th class="l">Karar</th><th>3 günlük beklenti<div class="mut" style="font-weight:400;font-size:11px">ortalama hisseye göre</div></th><th>Fiyat</th>${TFS.concat(UZUN_TF).map(bt).join('')}</tr></thead><tbody>${L.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${kapEtiket(x.kap)}</td><td class="l">${puanHucre(x.konsey)}</td><td class="num">${x.neden||x.sira==null?'—':x.sira}</td><td class="l mut">${esc(x.karar||'')}</td><td>${x.beklenti==null?'—':yuzde(x.beklenti)}</td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td>${TFS.map(t=>`<td class="l">${puanHucre(x.tf?x.tf[t]:null)}</td>`).join('')}${UZUN_TF.map(t=>`<td class="l">${puanHucre(U[x.sembol]?U[x.sembol][t]:null)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Eşleşen hisse yok</td></tr></tbody></table>';
+    $('#sinyalTablo').innerHTML = L.length? `<table><thead><tr><th class="l">Hisse</th><th class="l">Robotun puanı</th><th>Sıra</th><th>Hacim<div class="mut" style="font-weight:400;font-size:11px">olağana göre</div></th><th class="l">Karar</th><th>3 günlük beklenti<div class="mut" style="font-weight:400;font-size:11px">ortalama hisseye göre</div></th><th>Fiyat</th>${TFS.concat(UZUN_TF).map(bt).join('')}</tr></thead><tbody>${L.map(x=>`<tr><td class="l"><b><a href="#" class="grafikLink" data-s="${esc(x.sembol)}">${esc(x.sembol)}</a></b>${kapEtiket(x.kap)}</td><td class="l">${puanHucre(x.konsey)}</td><td class="num">${x.neden||x.sira==null?'—':x.sira}</td><td class="num">${hacimKat(x)==null?'—':N1.format(hacimKat(x))+' kat'}</td><td class="l mut">${esc(x.karar||'')}</td><td>${x.beklenti==null?'—':yuzde(x.beklenti)}</td><td class="num">${x.fiyat==null?'—':N2.format(x.fiyat)}</td>${TFS.map(t=>`<td class="l">${puanHucre(x.tf?x.tf[t]:null)}</td>`).join('')}${UZUN_TF.map(t=>`<td class="l">${puanHucre(U[x.sembol]?U[x.sembol][t]:null)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<table><tbody><tr class="empty"><td>Eşleşen hisse yok</td></tr></tbody></table>';
     $('#sinyalNot').innerHTML=puanMetni();
     return;
   }

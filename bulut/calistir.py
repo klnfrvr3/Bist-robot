@@ -44,10 +44,10 @@ BULUT_AYAR = {"evren": "liste", "dinamik_evren": DINAMIK}
 ISINMA_GUN = 45              # gölge portföyler başlangıçtan bu kadar gün önceden ısınır
 YAYIN_ARALIK = 540           # sn: GitHub Pages saatte ~10 yayın sınırı için
 DONGU = 300                  # sn: 5 dk
-# Seçici: elde tutulanlar her saat gözden geçirilir (veri 15 dk gecikmeli); boş yer varsa alış her dakika yapılabilir.
-# İlk saat bilerek atlanır: testlerde 10:30'dan önce verilen kararlar belirgin daha kötüydü.
-KARAR_SAATLERI = ((11, 15), (12, 15), (13, 15), (14, 15), (15, 15), (16, 15), (17, 40))
-ALIS_ARALIK = (11 * 60 + 15, 17 * 60 + 55)
+# Seçici: seansın ilk dakikasından kapanışa kadar her dakika hem satış hem alış denetlenir (veri 15 dk gecikmeli: 10:15'te 10:00 fiyatı).
+SEANS_ARALIK = (10 * 60 + 15, 17 * 60 + 55)
+# Bu saate kadar akşamın puanı kullanılır: ilk dakikaların fiyat ve hacmi puanı bozuyor (testte getiriyi düşürdü).
+AKSAM_PUANI = 11 * 60 + 15
 
 
 def simdi_tr():
@@ -306,6 +306,7 @@ class Bulut:
         from robot import secici
         puan, piyasa = secici.gece_puani(sec, self.izinli())
         if len(puan) >= 100:
+            self._gece = (sec["veri_gun"], puan)
             self.k.secici_puan, self.k.secici_piyasa = puan, piyasa
             self.k.secici_T = (sec["veri_gun"] * 86400 - 10800) + 18 * 3600 + 600
 
@@ -328,7 +329,12 @@ class Bulut:
         if len(puan) < 100:
             return False
         k = self.k
-        k.secici_puan, k.secici_piyasa, k.secici_T = puan, piyasa, T
+        tr = simdi_tr()
+        g = getattr(self, "_gece", None)
+        sabah = tr.hour * 60 + tr.minute < AKSAM_PUANI and g is not None and g[0] == sec["veri_gun"]
+        if sabah:
+            puan = secici.sabah_puani(g[1], puan)
+        k.secici_puan, k.secici_piyasa, k.secici_T = puan, dict(piyasa or {}, sabah=sabah), T
         return True
 
     def likidite_tazele(self):
@@ -340,30 +346,19 @@ class Bulut:
             if x.get("adv"):
                 p.likidite[sym] = x["adv"]
 
-    def secici_karar(self, zorla=False):
-        """Karar saatlerinde puanı düşeni sat; boş yer varsa (ilk 45 dk ve kapanış hariç) sıradaki en iyi hisseyi al."""
+    def secici_karar(self):
+        """Seans boyunca her dakika: puanı düşeni sat, boş yer varsa sıradaki en iyi hisseyi al. İlk saatte akşamın puanıyla."""
         from robot import secici
         k = self.k
         p = k.portfoyler["konsey"]
         tr = simdi_tr()
         dk = tr.hour * 60 + tr.minute
         T = k.secici_T
-        if T < (k.islem_bas_T or 0) - 900:
+        if T < (k.islem_bas_T or 0) - 900 or not SEANS_ARALIK[0] <= dk <= SEANS_ARALIK[1]:
             return 0
-        gun = tr.strftime("%Y-%m-%d")
-        d = self.durum.get("secici_gun") or {}
-        if d.get("gun") != gun:
-            d = {"gun": gun, "yapilan": []}
-        satis = False
-        for h, m in KARAR_SAATLERI:
-            ad = "%02d:%02d" % (h, m)
-            if dk >= h * 60 + m and ad not in d["yapilan"]:
-                satis = dk < h * 60 + m + 90            # robot geç açıldıysa kaçan saati atla
-                d["yapilan"].append(ad)
-        self.durum["secici_gun"] = d
-        alis = ALIS_ARALIK[0] <= dk <= ALIS_ARALIK[1]
-        if not (satis or alis or zorla):
-            return 0
+        sabah = bool((k.secici_piyasa or {}).get("sabah"))
+        if dk < AKSAM_PUANI and not sabah:
+            return 0                              # akşam puanı yoksa (model yeni kuruldu) ilk saatte karar verilmez
         kap = {}
         try:
             from robot.kap import etkiler
@@ -373,7 +368,7 @@ class Bulut:
             pass
         p.gun_kontrol(T)
         self.likidite_tazele()
-        return secici.karar(p, k.secici_puan, k.secici_piyasa, T, self.ayar, tarih_str, satis=satis, alis=alis, kap=kap, log=self.log)
+        return secici.karar(p, k.secici_puan, k.secici_piyasa, T, self.ayar, tarih_str, kap=kap, log=self.log, sabah=sabah)
 
     # ------------------------------------------------------------ robot
     def sifirla(self, sermaye, bas_T):
@@ -392,7 +387,6 @@ class Bulut:
             if getattr(eski, ad, None) is not None:
                 setattr(k, ad, getattr(eski, ad))
         k.ek_skorlar = getattr(k, "ek_skorlar", None) or {}
-        self.durum.pop("secici_gun", None)
         self.k = k
         p = k.portfoyler["konsey"]
         self.log("Robot hazır (%.0f sn): başlangıçtan beri %d işlem, varlık %.2f TL." % (time.time() - t0, len(p.islemler), p.ozkaynak()))
@@ -1027,16 +1021,17 @@ class Bulut:
             return None
 
     def anlik_fiyat(self, sym):
+        x = (self.fiyat or {}).get(sym)
+        f = float(x["fiyat"]) if x and x.get("fiyat") else None
         st = getattr(self, "_akis", None)
         if st is not None:
             try:
                 q = st.get_quote(sym)
-                if q and q.get("last"):
-                    return float(q["last"])
+                if q and q.get("last") and (f is None or abs(float(q["last"]) / f - 1) < 0.02):
+                    return float(q["last"])       # akış taramadan kopuksa (ör. sabah dünün fiyatı kalmışsa) tarama geçerli
             except Exception:
                 pass
-        x = (self.fiyat or {}).get(sym)
-        return float(x["fiyat"]) if x and x.get("fiyat") else None
+        return f
 
     def kilit(self, sym, f=None):
         """Hisse şu an tavana (+1) / tabana (-1) kilitli mi? Fiyat günün en yükseğinde (en düşüğünde) ve sınırdaysa kilitli say."""
@@ -1097,9 +1092,11 @@ class Bulut:
                     oldu.append("%s emri iptal" % sym)
                     continue
             if e["yon"] == "AL" and (sym not in p.poz or e.get("ekle")):
+                n = (p.poz.get(sym) or {}).get("adet", 0)
                 p.bekleyen.pop(sym)
                 p._al_gerceklestir(sym, e, f, T, e.get("atr"))
-                oldu.append("%s alındı %.2f" % (sym, f))
+                if (p.poz.get(sym) or {}).get("adet", 0) > n:      # para yetmediyse alış gerçekleşmez
+                    oldu.append("%s alındı %.2f" % (sym, f))
             elif e["yon"] == "AC" and sym not in p.poz:
                 p.bekleyen.pop(sym)
                 p._ac_gerceklestir(sym, e, f, T, e.get("atr"))
