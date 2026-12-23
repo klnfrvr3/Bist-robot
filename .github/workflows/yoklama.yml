@@ -1,8 +1,6 @@
 name: Veri kaynağı yoklaması
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "5 9 * * 1-5"
 jobs:
   yokla:
     runs-on: ubuntu-latest

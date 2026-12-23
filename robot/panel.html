@@ -1320,9 +1320,10 @@ function stripCiz(){
   if(MOD==='canli' && d.canli_var && !d.is){ m=(d.canli_aktif?'● Robot çalışıyor. ':'❚❚ Duraklatıldı. ')+(d.mesaj||'') + (d.son_guncelleme?` · son güncelleme ${d.son_guncelleme}`:''); }
   if(STATIK){
     const dk=d.zaman? Math.round((Date.now()/1000-d.zaman)/60) : null;
-    m=(d.calisiyor?'● Robot bulutta çalışıyor. ':'◐ Robot seans dışında bekliyor. ')+(d.mesaj||'')+(dk!=null?` · sayfa verisi ${dk<1?'şimdi':dk+' dk önce'} yazıldı`:'');
-    if(d.seans && dk!=null && dk>25) m='⚠ Robot '+dk+' dakikadır güncelleme yazmadı (GitHub zamanlayıcısı gecikmiş olabilir; kaldığı yerden devam eder). '+m;
-    if(!d.calisiyor && d.sonraki) m+=' · '+d.sonraki;
+    m='● Robot açık. '+(d.mesaj||'')+(dk!=null?` · sayfa verisi ${dk<1?'şimdi':dk+' dk önce'} yazıldı`:'');
+    if(d.seans && dk!=null && dk>25) m='⚠ Robot '+dk+' dakikadır güncelleme yazmadı; yedeği devralıyor, kaldığı yerden devam eder. '+m;
+    if(d.sonraki) m+=' · '+d.sonraki;
+    if(d.denetim) m+=` · bugün ${N0.format(d.denetim.sayi)} kez denetledi`;
   }
   if(PANEL&&PANEL.secici&&PANEL.secici.hisse) m+=` · ${PANEL.secici.hisse} hisse puanlandı (YİP hariç)`; else if(d.evren && d.evren.mod==='tum' && d.evren.izinli) m+=` · ${d.evren.sayi} hisse (YİP hariç)`;
   if(d.basarisiz && d.basarisiz.length) m+=` · veri alınamayan: ${d.basarisiz.length > 8 ? d.basarisiz.length+' hisse' : d.basarisiz.join(', ')}`;

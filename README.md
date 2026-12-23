@@ -19,8 +19,15 @@ fiyatlar ve kişisel takip listesi (yalnız bilgi amaçlı; robotun portföyüne
 
 ## Robot ne zaman çalışır
 
-Her iş günü 09:40–18:40 arası, kendiliğinden. Her 5 dakikada bir tüm hisselerin yeni barlarını indirir,
-kararlarını verir ve paneli günceller. Veri ücretsiz kaynaklardan (Yahoo, TradingView) ~15 dakika
+Gece gündüz açıktır; kimsenin başlatması ya da kontrol etmesi gerekmez.
+
+- **Seansta (10:15–18:10):** her dakika bütün hisseleri yeniden puanlar, elindekini denetler, gerekirse satıp yenisini alır.
+- **Akşam ve gece:** KAP bildirimlerini okur, grafikleri yeniler, modelini günün kapanışıyla yeniden eğitir.
+- **Kendi kendine onarım:** GitHub bir çalışmayı en çok 6 saat yaşatır; sırada hep bir yedek bekler ve çalışma bittiği ya da
+  çöktüğü an devralır (~2 dakika). Seansta puanlar 12 dakika yenilenemezse robot modelini yeniden kurar, düzelmezse kendini
+  yeniden başlatır; ana döngü donarsa ayrı bir nöbetçi kapatıp yedeğe devreder. Panelde o gün kaç kez denetlediği yazar.
+
+Veri ücretsiz kaynaklardan (Yahoo, TradingView) ~15 dakika
 gecikmeli gelir; robot her barı sırayla işlediği için gecikme kararları değiştirmez, yalnız panel
 gerçek saatin ~15–25 dakika gerisindedir.
 

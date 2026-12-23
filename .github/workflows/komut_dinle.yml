@@ -121,3 +121,11 @@ jobs:
           git add -A && git commit -qm "Sıfırla: $SERMAYE TL (uygulamadan)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" komut
           gh workflow run robot.yml -R "$REPO" || true
+      - name: Robot kapalıysa aç
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          n=$(gh run list -w robot.yml -R "$REPO" -L 10 --json status -q '[.[]|select(.status!="completed")]|length' || echo 1)
+          if [ "$n" = "0" ]; then echo "Robot kapalı; açılıyor."; gh workflow run robot.yml -R "$REPO"; else echo "Robot açık ($n)."; fi

@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from collections import deque
@@ -50,6 +51,21 @@ SEANS_ARALIK = (10 * 60 + 15, 17 * 60 + 55)
 AKSAM_PUANI = 11 * 60 + 15
 
 
+class YenidenBaslat(BaseException):
+    """Robot kendinde giderilemeyen bir takılma gördü: çalışmayı kapatır, sırada bekleyen yedek hemen devralır."""
+
+
+def bitis_ayarla(bitis, simdi=None):
+    """GitHub bir çalışmayı en çok 6 saat yaşatır; devir ~2 dakika sürer. Devri seansın açılışına ve kapanışına denk getirme."""
+    t = datetime.fromtimestamp(bitis, TZ)
+    dk = t.hour * 60 + t.minute
+    for a, b in ((9 * 60 + 45, 11 * 60 + 25), (17 * 60 + 15, 18 * 60 + 20)):
+        if t.weekday() < 5 and a <= dk <= b:
+            yeni = bitis - (dk - a + 5) * 60
+            return yeni if yeni - (simdi or time.time()) > 1800 else bitis
+    return bitis
+
+
 def simdi_tr():
     return datetime.now(TZ)
 
@@ -61,7 +77,7 @@ class Bulut:
         os.makedirs(self.veri_dir, exist_ok=True)
         self.onbellek = onbellek
         os.makedirs(onbellek, exist_ok=True)
-        self.bitis = time.time() + sure_sn
+        self.bitis = bitis_ayarla(time.time() + sure_sn)
         self.basla = time.time()
         self.loglar = deque(maxlen=400)
         self.k = None
@@ -78,9 +94,12 @@ class Bulut:
         self.son_bar_T = None
         self.son_bar_degisim = time.time()
         self.hata_say = 0
+        self._nabiz = time.time()
+        self._icerde = False
 
     # ------------------------------------------------------------ yardımcılar
     def log(self, m):
+        self._nabiz = time.time()
         satir = "%s  %s" % (simdi_tr().strftime("%d.%m %H:%M:%S"), m)
         self.loglar.append(satir)
         print(satir, flush=True)
@@ -168,8 +187,8 @@ class Bulut:
     def semboller(self):
         if self.evren is None or self.evren.get("tarih") != simdi_tr().strftime("%Y-%m-%d"):
             try:
-                self.evren = evren_olustur(self.onbellek, EVREN_HISSE, float(self.ayar["min_gunluk_hacim_tl"]),
-                                           log=self.log)
+                self.evren = self.arka_planda(evren_olustur, self.onbellek, EVREN_HISSE,
+                                              float(self.ayar["min_gunluk_hacim_tl"]), log=self.log)
             except Exception as e:
                 self.log("UYARI hisse evreni: %s" % e)
         liste = list((self.evren or {}).get("hisseler") or self.ayar["hisseler"])
@@ -183,6 +202,27 @@ class Bulut:
                         liste.append(s)
         return liste
 
+    def arka_planda(self, is_, *a, **kw):
+        """Ağdan indirme gibi uzun işi ayrı iş parçacığında yap; bu arada dakikalık fiyat ve satış denetimi sürsün."""
+        kutu = {}
+
+        def calis():
+            try:
+                kutu["sonuc"] = is_(*a, **kw)
+            except Exception as e:
+                kutu["hata"] = e
+        th = threading.Thread(target=calis, daemon=True)
+        th.start()
+        bas = time.monotonic()
+        while th.is_alive():
+            th.join(2)
+            self.dakikalik()
+            if time.monotonic() - bas > 1200:
+                raise TimeoutError("%s 20 dakikada bitmedi" % getattr(is_, "__name__", "indirme"))
+        if "hata" in kutu:
+            raise kutu["hata"]
+        return kutu.get("sonuc")
+
     def veri_guncelle(self, tam_araliklar=False):
         syms = self.semboller()
         hepsi = syms + [self.ayar["endeks"]]
@@ -191,13 +231,13 @@ class Bulut:
         if self.ilk_guncelleme:
             eksik = self.vy.onbellek_yukle(hepsi)
             self.log("Önbellekten %d hisse yüklendi, %d eksik; Yahoo'dan güncelleniyor." % (len(hepsi) - len(eksik), len(eksik)))
-            basarisiz = self.vy.guncelle(hepsi, araliklar=("5m", "1h"))
+            basarisiz = self.arka_planda(self.vy.guncelle, hepsi, araliklar=("5m", "1h"))
             self.ilk_guncelleme = False
         else:
-            basarisiz = self.vy.guncelle(hepsi, araliklar=("5m",))
+            basarisiz = self.arka_planda(self.vy.guncelle, hepsi, araliklar=("5m",))
             yeni = [s for s in hepsi if "1h" not in (self.vy.ham.get(s) or {})]      # listeye yeni giren hisse (ör. az önce alınan)
             if yeni:
-                self.vy.guncelle(yeni, araliklar=("5m", "1h"))
+                self.arka_planda(self.vy.guncelle, yeni, araliklar=("5m", "1h"))
         self.durum["basarisiz"] = basarisiz
         self.durum["veri_sure_sn"] = round(time.time() - t0, 1)
         simdi = time.time()
@@ -265,8 +305,9 @@ class Bulut:
         tr = simdi_tr()
         dk = tr.hour * 60 + tr.minute
         sabah = tr.replace(hour=6, minute=0, second=0, microsecond=0).timestamp()
-        gerek = sec is None
-        if sec is not None:
+        zorla, self._egit_zorla = getattr(self, "_egit_zorla", False), False
+        gerek = sec is None or zorla
+        if sec is not None and not zorla:
             from robot.secici import beklenen_gun
             g = beklenen_gun()
             if sec["veri_gun"] < g:
@@ -275,9 +316,9 @@ class Bulut:
         # sabah bir kez daha: akşam indirilen kapanışlar geceleyin kesinleşir
         if not gerek and tr.weekday() < 5 and 8 * 60 + 30 <= dk < 9 * 60 + 50 and sec["T"] < sabah:
             gerek = True
-        if not gerek or time.time() - getattr(self, "_sec_dene", 0) < (1800 if sec is not None else 300):
+        if not gerek or not zorla and time.time() - getattr(self, "_sec_dene", 0) < (1800 if sec is not None else 300):
             return
-        if sec is not None and time.time() - float(self.durum.get("secici_dene") or 0) < 1800:
+        if sec is not None and not zorla and time.time() - float(self.durum.get("secici_dene") or 0) < 1800:
             return
         self._sec_dene = self._sec_is_t = time.time()
         self.durum["secici_dene"] = time.time()
@@ -372,6 +413,13 @@ class Bulut:
 
     # ------------------------------------------------------------ robot
     def sifirla(self, sermaye, bas_T):
+        onceki, self._icerde = self._icerde, True         # sıfırlama bitene kadar dakikalık denetim eski portföyle işlem yapmasın
+        try:
+            self._sifirla(sermaye, bas_T)
+        finally:
+            self._icerde = onceki
+
+    def _sifirla(self, sermaye, bas_T):
         self.ayar = A.dogrula(dict(A.VARSAYILAN, baslangic_sermayesi=sermaye, **BULUT_AYAR))
         seriler, endeks = self.veri_guncelle()
         k = Konsey(self.ayar)
@@ -487,9 +535,10 @@ class Bulut:
         self._yaz("durum.json", {
             "surum": sur, "saat": tr.strftime("%d.%m.%Y %H:%M:%S"), "zaman": time.time(),
             "son_guncelleme": self.durum.get("son_guncelleme"), "mesaj": self.durum.get("mesaj"),
-            "seans": seans, "calisiyor": not son, "basarisiz": self.durum.get("basarisiz") or [],
+            "seans": seans, "calisiyor": True, "basarisiz": self.durum.get("basarisiz") or [],
             "baslangic": self.durum.get("baslangic"), "program_surum": SURUM, "bulut": True,
-            "sonraki": None if not son else "Sonraki seansta 09:30'da otomatik başlar",
+            "sonraki": None if seans else "borsa kapalı, ilk seansta 10:15'te işleme başlar",
+            "denetim": self._denetim(tr) if (self.durum.get("denetim") or {}).get("sayi") else None,
             "evren": {"mod": "tum", "sayi": len(e.get("hisseler") or []), "dinamik": DINAMIK, "izinli": e.get("izinli_sayi"),
                       "yip": e.get("yip_sayi"), "uygun": e.get("uygun_sayi"), "tarih": e.get("tarih"),
                       "kaynak": e.get("kaynak")},
@@ -570,7 +619,7 @@ class Bulut:
         from robot.kap import analiz_et
         semboller = set(self.k.veri) | set((self.evren or {}).get("izinli") or [])
         onceki = getattr(self.k, "kap_kayit", None) or []
-        kayit = analiz_et(semboller, onceki, gun_geri=1 if onceki else 3, log=self.log)
+        kayit = self.arka_planda(analiz_et, semboller, onceki, gun_geri=1 if onceki else 3, log=self.log)
         self._kap_son = time.time()
         w = float(self.ayar.get("kap_agirlik", 0.2))
         self.k.kap_kayit = kayit
@@ -744,10 +793,13 @@ class Bulut:
             self.secici_gece_puani()
             self.secici_puanla()
         self.yayinla(zorla=True)
+        self.yedek_hazirla()
         tatil_gunu = None
         dinlenme_log = None
         while True:
+            self._nabiz = time.time()
             self.dinleyiciyi_tetikle()
+            self.yedek_hazirla()
             if self.k.secici_mi():
                 try:
                     self.secici_egitimi()
@@ -757,16 +809,16 @@ class Bulut:
             dk = tr.hour * 60 + tr.minute
             kalan = self.bitis - time.time()
             if kalan < DONGU + 120:
-                # GitHub'ın zamanlanmış çalıştırmaları gecikip atlanabildiği için robot kendini hiç bırakmaz:
-                # her çalışma süresi dolmadan bir sonrakini başlatır (seans dışında da).
+                # GitHub bir çalışmayı en çok 6 saat yaşatır; sırada bekleyen yedek hemen devralır (gece gündüz kesintisiz).
                 self.log("Bu çalışmanın süresi doldu; bir sonraki çalışma devralacak.")
-                self.sonrakini_baslat()
+                if not self.sirada_var():
+                    self.sonrakini_baslat()
                 break
             seans_disi = tr.weekday() >= 5 or dk >= 18 * 60 + 35 or dk < SEANS_BAS or tatil_gunu == tr.date()
             if seans_disi:
                 if dinlenme_log != tr.date() and (dk >= 18 * 60 + 35 or tr.weekday() >= 5 or tatil_gunu == tr.date()):
                     dinlenme_log = tr.date()
-                    self.log("Seans dışı: son durum yayımlandı, robot bir sonraki seansı bekliyor.")
+                    self.log("Seans kapandı: son durum yayımlandı; robot açık, akşam çalışmasını yapıyor.")
                     self.yayinla(son=True)
                 try:
                     self.ek_grafik()
@@ -785,7 +837,7 @@ class Bulut:
                     self.log("HATA komut: %s" % e)
                 continue
             # günün ilk barı yoksa ve öğleden sonra olduysa (bayram/tatil): bugünü seans dışı say
-            if dk >= 12 * 60 and time.time() - self.son_bar_degisim > 150 * 60:
+            if dk >= 12 * 60 and time.time() - self.son_bar_degisim > 150 * 60 and not self._denetim(tr)["sayi"]:
                 self.log("Uzun süredir yeni bar yok (tatil olabilir); robot yarını bekliyor.")
                 tatil_gunu = tr.date()
                 continue
@@ -860,7 +912,8 @@ class Bulut:
                 continue
 
     def _istek_bak(self):
-        """Uzun süren işlerin arasında ~6 sn'de bir uygulamadan gelen sıfırlama isteğine bak (Güncelle sonra işlenir)."""
+        """Uzun süren işlerin arasında: dakikalık denetim ve ~6 sn'de bir uygulamadan gelen sıfırlama isteği (Güncelle sonra işlenir)."""
+        self.dakikalik()
         if time.time() - getattr(self, "_istek_bak_t", 0) < 6:
             return
         self._istek_bak_t = time.time()
@@ -976,12 +1029,7 @@ class Bulut:
             if self.guncelle_istegi() or getattr(self, "_guncelle_bekliyor", False):
                 self._guncelle_bekliyor = False
                 self.elle_guncelle()
-            if time.time() - getattr(self, "_son_anlik", 0) >= 60:
-                self._son_anlik = time.time()
-                try:
-                    self.anlik_kontrol()
-                except Exception as e:
-                    self.log("UYARI anlık kontrol: %s" % e)
+            self.dakikalik()
 
     def akis(self):
         """borsapy (Borsa MCP'nin kullandığı kütüphane) ile TradingView canlı fiyat akışı (websocket).
@@ -1045,6 +1093,73 @@ class Bulut:
             return -1
         return 0
 
+    # ------------------------------------------------------------ kendi kendine yeten robot
+    def dakikalik(self):
+        """Dakikalık denetim. Uzun süren her işin arasından da çağrılır: robot seans içinde gözünü fiyatlardan ayırmaz."""
+        self._nabiz = time.time()
+        if self._icerde or time.time() - getattr(self, "_son_anlik", 0) < 60:
+            return
+        self._icerde = True
+        try:
+            self._son_anlik = time.time()
+            try:
+                self.anlik_kontrol()
+            except Exception as e:
+                self.log("UYARI anlık kontrol: %s" % e)
+            self.oz_denetim()
+        finally:
+            self._icerde = False
+
+    def _denetim(self, tr=None):
+        """Bugünün denetim sayacı: kaç kez bakıldı, en son ne zaman, iki bakış arasındaki en uzun süre."""
+        gun = (tr or simdi_tr()).strftime("%Y-%m-%d")
+        d = self.durum.get("denetim") or {}
+        return d if d.get("gun") == gun else {"gun": gun, "sayi": 0, "son": None, "en_uzun_sn": 0}
+
+    def denetim_say(self, tr=None):
+        d, simdi = dict(self._denetim(tr)), time.time()
+        if d["son"]:
+            d["en_uzun_sn"] = max(d["en_uzun_sn"], int(simdi - d["son"]))
+        d["sayi"], d["son"] = d["sayi"] + 1, simdi
+        self.durum["denetim"] = d
+
+    def oz_denetim(self):
+        """Robot kendini denetler: seans içinde puanlar 12 dakika yenilenemezse önce puan modelini yeniden kurar,
+        12 dakika sonra hâlâ düzelmediyse kendini yeniden başlatır (saatte en çok bir kez)."""
+        tr, simdi = simdi_tr(), time.time()
+        dk = tr.hour * 60 + tr.minute
+        if self.k is None or not self.k.secici_mi() or tr.weekday() >= 5 or not 10 * 60 + 40 <= dk <= 17 * 60 + 50:
+            return
+        d = self._denetim(tr)
+        if d["son"]:
+            sorun = simdi - max(d["son"], self.basla) > 720 and "puanlar %d dakikadır yenilenemiyor" % ((simdi - d["son"]) / 60)
+        else:                                     # bugün hiç puan verilemedi: borsa açıksa (yeni bar geliyorsa) sorun bizde
+            sorun = simdi - self.basla > 720 and tarih_str(self.k.son_T or 0) == tarih_str(simdi) and "bugün puan verilemedi"
+        if not sorun:
+            self._onarim_t = None
+            return
+        if getattr(self, "_onarim_t", None) is None:
+            self._onarim_t = simdi
+            self._egit_zorla = True
+            self.log("UYARI %s; robot kendini onarıyor (puan modeli yeniden kuruluyor)." % sorun)
+        elif simdi - self._onarim_t > 720 and simdi - float(self.durum.get("yeniden_T") or 0) > 3600:
+            self.durum["yeniden_T"] = simdi
+            raise YenidenBaslat(sorun)
+
+    def bekci_baslat(self, seans_sn=600, disi_sn=1800, adim=20):
+        """Ayrı nöbetçi: ana döngü donarsa (seansta 10, seans dışında 30 dakika hareketsizlik) çalışmayı kapatır, yedek devralır."""
+        def nobet():
+            while True:
+                time.sleep(adim)
+                tr = simdi_tr()
+                seans = tr.weekday() < 5 and 10 * 60 <= tr.hour * 60 + tr.minute <= 18 * 60 + 20
+                if time.time() - self._nabiz > (seans_sn if seans else disi_sn):
+                    print("HATA robot dondu; nöbetçi kapatıyor, yedek devralacak.", flush=True)
+                    if not self.sirada_var():
+                        self.sonrakini_baslat()
+                    os._exit(3)
+        threading.Thread(target=nobet, daemon=True).start()
+
     def anlik_kontrol(self):
         """Dakikada bir anlık fiyat: bekleyen emirleri hemen o fiyattan gerçekleştir, stopa değen
         pozisyonu 5 dk barını beklemeden kapat. Fiyat zamanı = şimdi - 15 dk (kaynağın gecikmesi)."""
@@ -1063,6 +1178,7 @@ class Bulut:
         if k.secici_mi():
             try:
                 if self.secici_puanla():
+                    self.denetim_say(tr)
                     onceki = set(p.bekleyen)
                     if self.secici_karar():
                         self.log("Karar: " + "; ".join("%s %s (%s)" % (e["yon"], x, e["sebep"]) for x, e in p.bekleyen.items() if x not in onceki))
@@ -1141,15 +1257,52 @@ class Bulut:
         except Exception:
             pass
 
+    def sirada_var(self):
+        """Bu çalışma biterse (ya da çökerse) hemen devralacak bir çalışma GitHub sırasında bekliyor mu?"""
+        if os.environ.get("BULUT_YAYIN") != "1":
+            return True
+        try:
+            out = subprocess.run(["gh", "run", "list", "-w", "robot.yml", "-R", REPO, "-L", "10", "--json", "databaseId,status"],
+                                 check=True, timeout=60, capture_output=True).stdout
+            return any(x["status"] != "completed" and str(x["databaseId"]) != os.environ.get("GITHUB_RUN_ID")
+                       for x in json.loads(out))
+        except Exception:
+            return False
+
+    def yedek_hazirla(self):
+        """Sırada hep bir yedek beklesin: aynı anda tek robot çalışır, bu çalışma durduğu an yedek devralır."""
+        if time.time() - getattr(self, "_yedek_bak", 0) < 900:
+            return
+        self._yedek_bak = time.time()
+        if not self.sirada_var():
+            self.sonrakini_baslat()
+
     def sonrakini_baslat(self):
         if os.environ.get("BULUT_YAYIN") != "1":
             return
         try:
             subprocess.run(["gh", "workflow", "run", "robot.yml", "-R", REPO], check=True, timeout=60,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            self.log("Devam çalışması sıraya alındı.")
+            self.log("Yedek çalışma sıraya alındı.")
         except Exception as e:
-            self.log("UYARI devam çalışması başlatılamadı: %s" % e)
+            self.log("UYARI yedek çalışma başlatılamadı: %s" % e)
+
+
+def cokme_bekle(onbellek):
+    """Art arda çökmede bekleme süresi (sn): 30, 60, 120 ... en çok 15 dakika."""
+    yol = os.path.join(onbellek, "cokme.json")
+    try:
+        with open(yol) as f:
+            d = json.load(f)
+    except Exception:
+        d = {}
+    n = int(d.get("n", 0)) + 1 if time.time() - float(d.get("T", 0)) < 3600 else 1
+    try:
+        with open(yol, "w") as f:
+            json.dump({"n": n, "T": time.time()}, f)
+    except OSError:
+        pass
+    return min(30 * 2 ** (n - 1), 900)
 
 
 def main():
@@ -1159,8 +1312,26 @@ def main():
     ap.add_argument("--sure", type=float, default=340, help="dakika")
     a = ap.parse_args()
     b = Bulut(a.site, a.onbellek, a.sure * 60)
-    b.calistir()
+    b.bekci_baslat()
+    try:
+        b.calistir()
+        return 0
+    except YenidenBaslat as e:
+        b.log("Robot kendini yeniden başlatıyor: %s." % e)
+        bekle, kod = 0, 0
+    except Exception as e:
+        b.log("HATA robot durdu, kendini yeniden başlatacak: %s\n%s" % (e, traceback.format_exc()[-800:]))
+        bekle, kod = cokme_bekle(a.onbellek), 1
+    try:
+        if b.k is not None:
+            b.yayinla(zorla=True)
+    except Exception as e:
+        b.log("UYARI yayın: %s" % e)
+    time.sleep(bekle)
+    if not b.sirada_var():
+        b.sonrakini_baslat()
+    return kod
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
