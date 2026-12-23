@@ -23,8 +23,10 @@ VARSAYILAN = {
     # 22.12.2026: kullanıcı isteğiyle 5 hisseden tek hisseye ve paranın tamamına geçildi. Testte ortalama kazanç değişmiyor
     # (günde ~+%0,32), dalgalanma büyüyor: +%3 ve üstü günler %8 -> %22, -%3 ve altı %4 -> %17, en büyük düşüş %45 -> %65.
     "secici_adet": 1,                  # aynı anda en fazla hisse
-    "secici_cikis_sira": 150,          # hisse puan sırasında bu sıranın altına düşünce satılır (denetim seans boyunca, her dakika)
-    "secici_cikis_ayni_gun": 200,      # alındığı gün satmak için sıra bunun altına düşmeli (0: alındığı gün satılmaz)
+    "secici_hareket": 0.25,            # puana eklenen hareketlilik ağırlığı (20 günlük oynaklık sırası; 0 = kapalı)
+    "secici_hacim": 0.25,              # puana eklenen hacim ağırlığı (TL ciro sırası; 0 = kapalı)
+    "secici_cikis_sira": 300,          # hisse puan sırasında bu sıranın altına düşünce satılır (denetim seans boyunca, her dakika)
+    "secici_cikis_ayni_gun": 300,      # alındığı gün satmak için sıra bunun altına düşmeli (0: alındığı gün satılmaz)
     "secici_sabir_dk": 20,             # sıra eşiğin altında bu kadar dakika kalırsa satılır (anlık oynama satış yaptırmasın)
     "secici_stop_yuzde": 15.0,         # felaket sigortası (%3-8 gibi sıkı stoplar 18 yıllık testte getiriyi yarıladı)
     "secici_hedef_yuzde": 30.0,        # girişten bu kadar % yukarıda kâr al (daha yakın hedefler getiriyi azalttı)
@@ -215,6 +217,8 @@ def dogrula(a):
     out["islem_basina_risk_yuzde"] = min(max(0.1, out["islem_basina_risk_yuzde"]), 10.0)
     out["simulasyon_gun"] = min(max(5, out["simulasyon_gun"]), 1100)
     out["yenileme_sn"] = min(max(60, out["yenileme_sn"]), 3600)
+    for k in ("secici_hareket", "secici_hacim"):        # yüksek ağırlık modeli ezer; testte zarar ettirdi
+        out[k] = min(max(0.0, out[k]), 1.0)
     out["evren_max_hisse"] = min(max(5, out["evren_max_hisse"]), 600)
     out["min_gunluk_hacim_tl"] = max(0.0, out["min_gunluk_hacim_tl"])
     out["giris_esigi"] = min(max(0.0, out["giris_esigi"]), 1.0)

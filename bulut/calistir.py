@@ -339,13 +339,17 @@ class Bulut:
             self.semboller()
         return set((self.evren or {}).get("izinli") or [])
 
+    def tercih(self):
+        """Puana eklenen hareketlilik ve hacim ağırlığı (ayarlar)."""
+        return {"hareket": float(self.ayar.get("secici_hareket", 0) or 0), "hacim": float(self.ayar.get("secici_hacim", 0) or 0)}
+
     def secici_gece_puani(self):
         """Seans dışında: modelin son tam güne göre verdiği puanlar (yarın için sıralama)."""
         sec = getattr(self, "_sec", None)
         if self.k is None or sec is None:
             return
         from robot import secici
-        puan, piyasa = secici.gece_puani(sec, self.izinli())
+        puan, piyasa = secici.gece_puani(sec, self.izinli(), **self.tercih())
         if len(puan) >= 100:
             self._gece = (sec["veri_gun"], puan)
             self.k.secici_puan, self.k.secici_piyasa = puan, piyasa
@@ -366,7 +370,7 @@ class Bulut:
         except Exception:
             e = getattr(self, "endeks_anlik", None) or {}
         t = yerel(T)
-        puan, piyasa = secici.puanla(sec, self.fiyat, t.hour * 60 + t.minute, xu=e.get("fiyat"), izinli=self.izinli())
+        puan, piyasa = secici.puanla(sec, self.fiyat, t.hour * 60 + t.minute, xu=e.get("fiyat"), izinli=self.izinli(), **self.tercih())
         if len(puan) < 100:
             return False
         k = self.k

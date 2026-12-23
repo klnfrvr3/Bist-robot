@@ -320,6 +320,17 @@ def pompa_mi(r60, r120, v20):
         return ((r120 > 1.0) & (v20 < 0.022)) | ((r60 > 0.5) & (v20 < 0.025))
 
 
+def yuzde_sira(x, uy):
+    """x'in, uy hisseleri içindeki sırası (0-1; 1 = en yüksek)."""
+    return np.searchsorted(np.sort(x[uy]), x, side="right") / max(int(uy.sum()), 1)
+
+
+def egim(v20, ladv, uy, hareket=0.0, hacim=0.0):
+    """Model puanına (0-1) eklenen tercih: son 20 günde çok oynayan (hareket) ve çok işlem gören (hacim, TL ciro) hisse öne geçer.
+    Yalnız modelin beğendikleri arasında tercih yapar; tek başına hacim / hareket sıralaması testte kaybettirdi (testler/secici_gecmis.py)."""
+    return hareket * yuzde_sira(np.nan_to_num(v20), uy) + hacim * yuzde_sira(np.nan_to_num(ladv), uy)
+
+
 def gun_basladi(sec, fiyat, T):
     """TradingView değerleri bugüne mi ait ve modelin geçmişi düne kadar tam mı? (Önceki kapanışlar tutuyorsa evet.)
     Tatilde, seans başlamadan ya da model eskiyse False döner; yanlış günün verisiyle puan verilmez."""
@@ -335,9 +346,10 @@ def gun_basladi(sec, fiyat, T):
     return n >= min(200, 0.5 * len(sec["adlar"])) and uyan > 0.7 * n
 
 
-def puanla(sec, fiyat, dk, xu=None, izinli=None):
+def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0):
     """sec: gece eğitilen model paketi; fiyat: tv_fiyatlar() çıktısı; dk: verinin ait olduğu dakika (gün başından);
     xu: BIST100'ün son değeri; izinli: yalnız bu hisseler puanlanır (YİP dışı). ({kod: {...}}, piyasa) döndürür.
+    hareket, hacim: hareketli / çok işlem gören hisseye verilen ek ağırlık (bkz. egim).
     sira: alınabilir hisseler içindeki sırası (1 = en iyi)."""
     adlar, S = sec["adlar"], len(sec["adlar"])
     z = {k: np.array(v, dtype=np.float64)[None] for k, v in sec["z"].items()}
@@ -396,7 +408,8 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None):
     uy = (gec & ~ps & ~ck)[k]                      # sıralamaya giren hisseler
     comb = np.zeros(len(k))
     for t in T.values():
-        comb += np.searchsorted(np.sort(t[uy]), t, side="right") / uy.sum()
+        comb += yuzde_sira(t, uy) / len(T)
+    comb += egim(X[k, ad["v20"]], X[k, ad["ladv"]], uy, hareket, hacim)
     taban = np.sort(comb[uy])
     p = np.searchsorted(taban, comb, side="right") / float(uy.sum())
     n_ = int(uy.sum())
@@ -600,10 +613,10 @@ def paket_kur(satirlar, log=print, tohumlar=(0, 1)):
     return d
 
 
-def gece_puani(sec, izinli=None):
+def gece_puani(sec, izinli=None, **egim_):
     """Son tam işlem gününün kapanışına göre puanlar (seans dışında gösterilir)."""
     g = sec["gece"]
-    return puanla(dict(sec, z=g["z"], gecen=g["gecen"]), g["fiyat"], 1090, xu=g["xu"], izinli=izinli)
+    return puanla(dict(sec, z=g["z"], gecen=g["gecen"]), g["fiyat"], 1090, xu=g["xu"], izinli=izinli, **egim_)
 
 
 def indir(semboller, log=print, isci=8, bas=BAS_T):

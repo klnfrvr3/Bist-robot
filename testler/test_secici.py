@@ -53,6 +53,15 @@ kontrol(len(gp) >= 80, "gece puanı var (%d hisse)" % len(gp))
 gp2, _ = Z.gece_puani(paket, izinli=set(list(satir)[:70]))
 kontrol(set(gp2) <= set(list(satir)[:70]) and "H080" not in gp2, "izinli olmayan hisse puanlanmaz")
 
+# hacim / hareket tercihi: ağırlık 0 iken sıralama aynı; verilince ilk sıradakiler daha hareketli ve daha hacimli
+ort = lambda g, a: np.mean([x["oz"][a] if a in x["oz"] else x[a] for x in g.values() if x["neden"] is None and x["sira"] <= 15])
+gh, _ = Z.gece_puani(paket, hareket=1.0)
+gv, _ = Z.gece_puani(paket, hacim=1.0)
+kontrol(ort(gh, "v20") > ort(gp, "v20"), "hareket ağırlığı oynak hisseleri öne alır")
+kontrol(ort(gv, "adv") > ort(gp, "adv"), "hacim ağırlığı çok işlem gören hisseleri öne alır")
+kontrol(Z.gece_puani(paket, hareket=0.0, hacim=0.0)[0] == gp, "ağırlık 0 iken puan değişmez")
+kontrol(sorted(x["sira"] for x in gh.values() if x["neden"] is None)[0] == 1, "tercihli sıralama 1'den başlar")
+
 # eğitim özellikleri = canlı özellikleri: son tam günü 'canlı' gibi ver
 P = Z.panel_kur(satir)
 z = Z.ozet(P)

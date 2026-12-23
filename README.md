@@ -56,12 +56,14 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
+- **Hacim ve hareket tercihi:** model puanına, son 20 günün TL cirosuna ve oynaklığına göre sıralamadan 0,25'er ağırlık
+  eklenir (`secici_hacim`, `secici_hareket`; 0 = kapalı). Modelin beğendikleri arasında tercih yapar, modelin yerine geçmez.
 - **Alış:** sıradaki en iyi hisse, paranın tamamıyla (22 Aralık 2026 öğleden sonra kullanıcı isteğiyle; önce 5 hisseydi). Yer boşaldığı
   anda, 10:15-17:55 arası her dakika alınabilir. Tavana / tabana yakın, günlük
   hacmi 10 milyon TL altında, 60 günden yeni, düşük oynaklıkla aralıksız tırmanan, yıllık zirvesinden
   %80'den fazla düşmüş ve olumsuz KAP bildirimi olan hisse alınmaz.
 - **Satış:** 24 Aralık 2026'dan beri seans boyunca her dakika bakılır (önce saatte birdi). Sırası 20 dakika boyunca ilk
-  150'nin dışında kalan hisse satılır; alındığı gün sınır 200'dür ve ilk bir saat satılmaz. Alıştan %15 aşağıda stop,
+  300'ün dışında kalan hisse satılır (önce 150'ydi; "al ve bekle" isteğiyle gevşetildi); alındığı gün ilk bir saat satılmaz. Alıştan %15 aşağıda stop,
   %30 yukarıda kâr al.
 - **Sabah:** 10:15-11:15 arası kararlar dün akşamın puanıyla verilir. İlk dakikaların fiyat ve hacmi puanı bozuyor: ilk
   saati kendi puanıyla yönetmek testte günlük ortalamayı %0,29'dan %0,24'e indirdi, akşam puanıyla düşüş olmadı.
@@ -89,6 +91,20 @@ Borsadan tamamen çıkmış paylar yoktur, bu sonuçları olduğundan biraz iyi 
 Tek hissede sonuç birkaç işleme bağlıdır. Aynı sürekli denetim 2-8 hisseyle denenince saatlik denetimle aynı çıkıyor
 (1, 2, 3, 4, 5, 6 ve 8 hissenin ortalaması günde %0,29'a karşı %0,29). Yani yukarıdaki +%1.991 büyük ölçüde şanstır,
 beklenti olarak alınmamalı. Test saatlik adımlıdır; 20 dakikalık bekleme ayrıca son 59 günün 10 dakikalık verisinde denendi.
+
+**Hacim / hareket tercihi ve bekleme (`testler/secici_gecmis.py`, 2019 – Aralık 2026, günlük veri):**
+Yukarıdaki tablodan ayrı ve daha temkinli bir testtir: emir ertesi gün açılışta gerçekleşir. Şansın payını azaltmak için
+1.-12. sıradaki adayla kurulan 12 ayrı tek hisselik portföyün ortalamasıdır (günlük bileşik getiri).
+
+| Ayar | İşlem | 2019-2023 | 2024-2026 | Son 6 ay | Ort. en büyük düşüş 2024-26 |
+|---|---|---|---|---|---|
+| Önceki: yalnız model, çıkış 150 | 368 | +%0,40 | +%0,08 | −%0,55 | %67 |
+| Yalnız model, çıkış 300 | 203 | +%0,36 | +%0,17 | −%0,44 | %64 |
+| **Şimdiki: hacim + hareket 0,25, çıkış 300** | 203 | +%0,23 | +%0,13 | −%0,90 | %73 |
+
+Hacim ve hareket tercihi kullanıcı isteğidir; getiriyi artırmadı, dalgalanmayı büyüttü. Yalnız hacim ve harekete bakmak
+(modelsiz) iki dönemde de kaybettirdi. 12 portföyden biri son 6 ayda üst üste tabana kilitlenen hisselerde **−%99** yaptı:
+kilitli hisse satılamadığı için %15 stop buna karşı korumaz.
 
 **Hacmi artan hisseler (2019 – 2026, her gün 1 alış, 3 gün tutma, maliyet dahil):**
 
