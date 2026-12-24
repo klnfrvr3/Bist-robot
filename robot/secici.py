@@ -27,7 +27,7 @@ PIYASA_AD = ("p_gen50", "p_gen1", "p_xr1", "p_xr5", "p_xr20", "p_xsm50")   # o g
 MIN_HACIM = 1e7              # son 20 gün ortalama ciro (TL, bugünün piyasa büyüklüğüyle)
 COKME = -0.80                 # bir yıllık zirvesinden bu orandan fazla düşmüş hisse alınmaz (testte getiriyi azaltmadı)
 EPS = 1e-9
-PAKET_SURUM = 6              # gece paketinin biçimi; değişirse model yeniden eğitilir
+PAKET_SURUM = 7              # gece paketinin biçimi; değişirse model yeniden eğitilir
 
 
 # ---------------------------------------------------------------- günlük panel
@@ -585,8 +585,17 @@ def is_gunu_farki(T0, T1):
 def yon_sec(piyasa_, a, kisa_serbest=True, zorunlu=False):
     """BIST100'ün bugünkü değişimine göre: +1 alım, -1 açığa satış, 0 bekle (yön belirsiz ya da endeks okunamadı).
     zorunlu: dün hiç işlem yapılmadıysa belirsiz yönde de işlem seçilir (2 günde en az bir işlem)."""
-    x = (piyasa_ or {}).get("xr1")
-    if x is None or x == 0:
+    x, e = (piyasa_ or {}).get("xr1"), (piyasa_ or {}).get("yon2")
+    if x is None:
+        return 0
+    if a.get("secici_yon_tahmin") and e is not None and e == e:      # BIST100'ün 2 günlük tahmini (robot/yon.py)
+        kisa = a.get("secici_kisa") and kisa_serbest
+        if e > 0:
+            return 1 if x > 0 or zorunlu else 0   # tahmin yukarı: BIST şu an da artıdaysa al
+        if kisa:
+            return -1 if zorunlu or e < -float(a.get("secici_yon_esik", 0.5) or 0) else 0
+        return 1 if zorunlu else 0
+    if x == 0:
         return 0
     if x > 0:
         return 1
@@ -594,6 +603,18 @@ def yon_sec(piyasa_, a, kisa_serbest=True, zorunlu=False):
     if kisa and (zorunlu or x * 100 <= -float(a.get("secici_kisa_yon", 0.5) or 0)):
         return -1
     return 1 if zorunlu and not kisa else 0
+
+
+def yon_tahmini(sec, acilis=None):
+    """BIST100'ün 2 günlük yön tahmini. acilis: endeksin bugünkü açılışı (yoksa boşluk 0 sayılır: akşamdan ön tahmin)."""
+    y = sec.get("yon")
+    if not y:
+        return None
+    from . import yon
+    pc = float(sec["z"]["PC"][sec["adlar"].index("XU100")])
+    b = acilis / pc - 1 if acilis and pc > 0 else 0.0
+    t = float(yon.tahmin(y, y["x"], b)[0])
+    return round(t, 3) if t == t and abs(b) < 0.08 else None
 
 
 def kisa_vade_yonet(p, puan, T, a, gun_f, sabah=False):
@@ -752,6 +773,12 @@ def paket_kur(satirlar, log=print, tohumlar=(0, 1)):
     f = {a: {"fiyat": float(P.C[g, j]), "acilis": float(P.O[g, j]), "yuksek": float(P.H[g, j]), "dusuk": float(P.L[g, j]),
              "hacim_tl": float(P.TL[g, j]), "degisim": float(dg[j]) if np.isfinite(dg[j]) else None}
          for j, a in enumerate(P.adlar) if np.isfinite(P.C[g, j])}
+    try:
+        from . import yon
+        xy = yon.ozellik(P, z)
+        d["yon"] = dict(yon.egit(P, xy), x=xy[g])     # BIST100'ün 2 günlük yön tahmini
+    except Exception as e:
+        log("yön modeli kurulamadı: %s" % e)
     d["gece"] = {"z": {k: v[g] for k, v in z.items()}, "gecen": gecen[g], "fiyat": f, "xu": float(P.CF[g, P.xu])}
     return d
 

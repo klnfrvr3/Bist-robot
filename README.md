@@ -56,9 +56,11 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
-- **Önce BIST100'ün yönü (25 Aralık 2026'dan beri):** BIST100 o gün artıdaysa en iyi puanlı hisse alınır; %0,5 ve daha çok
-  ekside ise BIST 30'dan modelin en zayıf bulduğu hisse açığa satılır; arada ya da endeks okunamazsa beklenir, her dakika
-  yeniden bakılır. Bir işlem günü boş geçtiyse ertesi gün 11:15'ten sonra yön zayıf da olsa işlem yapılır.
+- **Önce BIST100'ün 2 günlük yön tahmini (`robot/yon.py`, 25 Aralık 2026'dan beri):** endeksin ve bütün hisselerin geçmişiyle her
+  gece eğitilen üç küçük model, bugünkü açılışla birlikte önümüzdeki 2 günü tahmin eder. Tahmin yukarı ve BIST o an artıdaysa en
+  iyi puanlı hisse alınır; tahmin belirgin aşağıysa BIST 30'dan modelin en zayıf bulduğu hisse açığa satılır; arada beklenir.
+  Bir işlem günü boş geçtiyse ertesi gün 11:15'ten sonra tahminin yönünde mutlaka işlem yapılır. Tahmin kurulamazsa BIST'in o
+  anki değişimine bakılır (artıda al, %0,5 ve daha çok ekside açığa sat).
 - **En çok 2 işlem günü:** her işlem giriş günü + ertesi gün 17:30'da kapatılır (`secici_max_gun`). Kilitli hisse açılınca kapatılır.
 - **Hacim ve hareket tercihi:** model puanına, son 20 günün TL cirosuna ve oynaklığına göre sıralamadan 0,25'er ağırlık
   eklenir (`secici_hacim`, `secici_hareket`; 0 = kapalı). Modelin beğendikleri arasında tercih yapar, modelin yerine geçmez.
@@ -125,10 +127,15 @@ yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da or
 
 | Ayar | 2019-2023 | 2024-2026 | Son 6 ay |
 |---|---|---|---|
-| **Şimdiki: BIST artıda al, %0,5+ ekside açığa sat, en çok 2 gün** | +%0,01 | −%0,06 | −%0,16 |
-| Aynısı, açığa satış yok | +%0,03 | +%0,01 | −%0,14 |
+| **Şimdiki: 2 günlük tahmin yukarı + BIST artıda al, tahmin aşağı açığa sat** | +%0,05 | +%0,04 | −%0,06 |
+| Aynısı, açığa satış yok | +%0,07 | +%0,02 | −%0,12 |
+| Tahminsiz: BIST artıda al, %0,5+ ekside açığa sat | +%0,01 | −%0,06 | −%0,16 |
+| Tahminsiz, açığa satış yok | +%0,03 | +%0,01 | −%0,14 |
 
-Alım başına ortalama +%0,24 (%49 kazanan), açığa satış başına −%0,87 (%43 kazanan). 2 günde bir al-sat maliyeti kazancın
+Tahminle alım başına ortalama +%0,34, açığa satış başına −%0,03; tahminsiz +%0,24 ve −%0,87. Yön tahmini ileriye dönük testte
+"yukarı" dediği günlerin %57'sinde (2019-23) ve %50'sinde (2024-26), "belirgin aşağı" dediklerinin %52 ve %59'unda tuttu (yalnız
+120 ve 44 gün). Kural yaklaşık 18 seçenek arasından bu test üzerinde seçildi: gerçek sonuç daha düşük çıkabilir. Testte "bir gün
+boşsa mutlaka işlem" kuralı yoktur. 2 günde bir al-sat maliyeti kazancın
 çoğunu alıyor. 1-2 günlük ufukla ayrı eğitilen model daha iyi çıkmadı; 27 tekil fiyat / hacim davranışının hiçbiri BIST 30'da
 açığa satışı kârlı yapmadı. (Bugünkü BIST 30 listesinin geçmişe uygulanması açığa satışı biraz kötü gösterir.)
 

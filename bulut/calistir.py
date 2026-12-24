@@ -353,7 +353,7 @@ class Bulut:
         puan, piyasa = secici.gece_puani(sec, self.izinli(), **self.tercih())
         if len(puan) >= 100:
             self._gece, self._gece_dusus = (sec["veri_gun"], puan), piyasa.get("dusus")
-            self.k.secici_puan, self.k.secici_piyasa = puan, piyasa
+            self.k.secici_puan, self.k.secici_piyasa = puan, dict(piyasa, yon2=secici.yon_tahmini(sec))
             self.k.secici_T = (sec["veri_gun"] * 86400 - 10800) + 18 * 3600 + 600
 
     def secici_puanla(self):
@@ -380,9 +380,14 @@ class Bulut:
         sabah = tr.hour * 60 + tr.minute < AKSAM_PUANI and g is not None and g[0] == sec["veri_gun"]
         if sabah:
             puan = secici.sabah_puani(g[1], puan)
+        try:                                      # endeksin bugünkü açılışı bilinmeden tahmin kullanılmaz
+            yon2 = secici.yon_tahmini(sec, e.get("acilis")) if e.get("acilis") else None
+        except Exception as h:
+            yon2 = None
+            self.log("UYARI yön tahmini: %s" % h)
         # alım mı açığa satış mı: dün akşamın kapanışına göre, gün boyu değişmez (gün içinde ileri geri dönmesin)
         dusus = getattr(self, "_gece_dusus", None) if g is not None and g[0] == sec["veri_gun"] else None
-        k.secici_puan, k.secici_piyasa, k.secici_T = puan, dict(piyasa or {}, sabah=sabah, dusus=dusus), T
+        k.secici_puan, k.secici_piyasa, k.secici_T = puan, dict(piyasa or {}, sabah=sabah, dusus=dusus, yon2=yon2), T
         return True
 
     def likidite_tazele(self):

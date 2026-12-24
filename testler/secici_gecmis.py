@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from robot import secici as Z  # noqa: E402
+from robot import yon as Y  # noqa: E402
 
 KOM = 0.002
 
@@ -201,6 +202,16 @@ class Sinama:
         e = np.array([1.0] + eq)
         return e[1:] / e[:-1] - 1, kz
 
+    def yon2(self):
+        """BIST100'ün 2 günlük yön tahmini, ileriye dönük: her yılın modeli yalnız önceki yıllarla eğitilir (S.g günleri için)."""
+        P, xu = self.P, self.P.xu
+        X, out = Y.ozellik(P), np.full(len(self.g), np.nan)
+        bos = np.r_[P.O[1:, xu] / P.CF[:-1, xu] - 1, 0.0]
+        for yil in np.unique(self.yil):
+            m = self.yil == yil
+            out[m] = Y.tahmin(Y.egit(P, X, son_gun=int(self.g[m][0])), X[self.g[m]], bos[self.g[m]])
+        return out
+
     def kisa_vade(self, puan_, kpuan, yon, gun=2, stop=0.07, hedef=0.0, iz_bas=0.0, iz=0.0, kac=1, kkac=1, odunc=0.06, kapanis=True):
         """En çok `gun` işlem günü tutulan tek pozisyon. yon[q]: ertesi açılışta +1 alım, -1 açığa satış, 0 işlem yok.
         Süre dolunca son günün kapanışında (kapanis=False: izleyen açılışta) kapanır. İz: bir önceki güne kadarki en iyi fiyattan.
@@ -354,7 +365,16 @@ def sina(yol, klasor):
     k30 = np.where([a in BIST30 for a in S.P.adlar], -S.comb, np.nan)
     ac = np.array([S.O[d + 1, xu] / S.P.CF[d, xu] - 1 if d + 1 < S.P.D else 0 for d in S.g])
     print("\nEn çok 2 gün tutma (stop %7, iz 5/4); 12 portföyün ortalaması, günlük bileşik %")
-    for ad, yn in (("BIST + al, <= -0.5 açığa sat (şimdiki)", np.where(ac > 0, 1, np.where(ac < -.005, -1, 0))), ("yalnız al", np.where(ac > 0, 1, 0))):
+    e = S.yon2()
+    c2 = np.array([S.P.CF[d + 2, xu] / S.P.O[d + 1, xu] - 1 if d + 2 < S.P.D else np.nan for d in S.g])
+    for et, m in (("2019-23", S.yil <= 2023), ("2024-26", S.yil > 2023)):
+        m = m & ~np.isnan(c2)
+        print("yön tahmini %s: yukarı %d gün, %%%.0f tuttu, ort %+.2f%% | belirgin aşağı %d gün, %%%.0f tuttu, ort %+.2f%%" % (
+            et, (m & (e > 0)).sum(), (c2[m & (e > 0)] > 0).mean() * 100, c2[m & (e > 0)].mean() * 100,
+            (m & (e < -.5)).sum(), (c2[m & (e < -.5)] < 0).mean() * 100, c2[m & (e < -.5)].mean() * 100))
+    for ad, yn in (("tahmin + BIST artı al, tahmin aşağı aç.sat", np.where((e > 0) & (ac > 0), 1, np.where(e < -.5, -1, 0))),
+                   ("aynısı, açığa satış yok", np.where((e > 0) & (ac > 0), 1, 0)),
+                   ("BIST + al, <= -0.5 açığa sat (tahminsiz)", np.where(ac > 0, 1, np.where(ac < -.005, -1, 0))), ("yalnız al", np.where(ac > 0, 1, 0))):
         R = [S.kisa_vade(V["hareket+hacim 0.25"], k30, yn, iz_bas=.05, iz=.04, kac=k, kkac=(k - 1) % 6 + 1) for k in range(1, 13)]
         s = "%-42s" % ad
         for m, et in ((y <= 2023, "2019-23"), (y > 2023, "2024-26"), (np.arange(len(y)) >= len(y) - 125, "son 6 ay")):

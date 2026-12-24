@@ -341,6 +341,11 @@ kontrol(Z.is_gunu_farki(cuma, cuma + 3600) == 0 and Z.is_gunu_farki(cuma, cuma +
 ay = dict(kt.ayar, secici_max_gun=2, secici_kisa=True, secici_kisa_yon=0.5, secici_stop_yuzde=7.0, secici_kisa_stop_yuzde=7.0, secici_iz_yuzde=4.0, secici_iz_bas_yuzde=5.0, secici_cikis_sira=300, secici_cikis_ayni_gun=300)
 kontrol([Z.yon_sec({"xr1": x}, ay) for x in (0.003, -0.002, -0.006, None)] == [1, 0, -1, 0], "yön: artı alım, az eksi bekle, çok eksi açığa sat")
 kontrol(Z.yon_sec({"xr1": -0.002}, ay, zorunlu=True) == -1 and Z.yon_sec({"xr1": -0.02}, ay, kisa_serbest=False) == 0, "zorunlu işlem ve açığa satış yasağı")
+ay2 = dict(ay, secici_yon_tahmin=True, secici_yon_esik=0.5)
+kontrol([Z.yon_sec({"xr1": x, "yon2": e}, ay2) for x, e in ((0.003, 0.8), (-0.003, 0.8), (0.003, -0.9), (-0.02, -0.2), (None, 0.8))] == [1, 0, -1, 0, 0], "2 günlük tahmin + BIST'in şu anı yönü belirler")
+kontrol([Z.yon_sec({"xr1": -0.003, "yon2": e}, ay2, zorunlu=True) for e in (0.8, -0.2)] == [1, -1], "zorunlu işlem tahminin yönünde")
+t0_, t1_ = Z.yon_tahmini(paket), Z.yon_tahmini(paket, paket["z"]["PC"][paket["adlar"].index("XU100")] * 1.01)
+kontrol(t0_ is not None and t1_ is not None and Z.yon_tahmini(dict(paket, yon=None)) is None, "yön modeli pakette (%s / %s)" % (t0_, t1_))
 pzt = next(g for g in range(int(T1 // 86400) + 3, int(T1 // 86400) + 12) if (g + 3) % 7 == 0) * 86400 - 10800
 an = lambda gun, s, d=0: pzt + gun * 86400 + s * 3600 + d * 60
 
