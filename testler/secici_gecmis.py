@@ -378,7 +378,8 @@ def sina(yol, klasor):
             (m & (e < -.5)).sum(), (c2[m & (e < -.5)] < 0).mean() * 100, c2[m & (e < -.5)].mean() * 100))
     for ad, yn in (("tahmin + BIST artı al, tahmin aşağı aç.sat", np.where((e > 0) & (ac > 0), 1, np.where(e < -.5, -1, 0))),
                    ("her gün işlemde, geçişsiz", np.where(e > 0, 1, -1)),
-                   ("ŞİMDİKİ: her gün işlemde + geçiş 100/10", np.where(e > 0, 1, -1)),
+                   ("aynısı + geçiş 100/10", np.where(e > 0, 1, -1)),
+                   ("ŞİMDİKİ: BIST ya da tahmin eksi açığa + geçiş 100/10", np.where((e > 0) & (ac >= 0), 1, -1)),
                    ("boş gün olur, açığa satış yok", np.where((e > 0) & (ac > 0), 1, 0)),
                    ("BIST + al, <= -0.5 açığa sat (tahminsiz)", np.where(ac > 0, 1, np.where(ac < -.005, -1, 0))), ("yalnız al", np.where(ac > 0, 1, 0))):
         R = [S.kisa_vade(V["hareket+hacim 0.25"], k30, yn, iz_bas=.05, iz=.04, kac=k, kkac=(k - 1) % 6 + 1,

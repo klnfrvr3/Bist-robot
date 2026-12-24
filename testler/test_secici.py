@@ -342,8 +342,9 @@ ay = dict(kt.ayar, secici_max_gun=2, secici_kisa=True, secici_kisa_yon=0.5, seci
 kontrol([Z.yon_sec({"xr1": x}, ay) for x in (0.003, -0.002, -0.006, None)] == [1, 0, -1, 0], "yön: artı alım, az eksi bekle, çok eksi açığa sat")
 kontrol(Z.yon_sec({"xr1": -0.002}, ay, zorunlu=True) == -1 and Z.yon_sec({"xr1": -0.02}, ay, kisa_serbest=False) == 0, "zorunlu işlem ve açığa satış yasağı")
 ay2 = dict(ay, secici_yon_tahmin=True, secici_yon_esik=0.5)
-kontrol([Z.yon_sec({"xr1": x, "yon2": e}, ay2) for x, e in ((0.003, 0.8), (-0.003, 0.8), (0.003, -0.9), (-0.02, -0.2), (None, 0.8))] == [1, 0, -1, 0, 0], "2 günlük tahmin + BIST'in şu anı yönü belirler")
-kontrol([Z.yon_sec({"xr1": -0.003, "yon2": e}, ay2, zorunlu=True) for e in (0.8, -0.2)] == [1, -1], "zorunlu işlem tahminin yönünde")
+kontrol([Z.yon_sec({"xr1": x, "yon2": e}, ay2) for x, e in ((0.003, 0.8), (-0.003, 0.8), (0.003, -0.9), (-0.02, 0.8), (-0.002, -0.2), (None, 0.8))] == [1, 0, -1, -1, 0, 0], "2 günlük tahmin + BIST'in şu anı yönü belirler")
+kontrol([Z.yon_sec({"xr1": x, "yon2": e}, ay2, zorunlu=True) for x, e in ((-0.003, 0.8), (0.003, -0.2), (0.0, 0.8))] == [-1, -1, 1], "zorunlu işlem: BIST ya da tahmin kötüyse açığa satış")
+kontrol([Z.yon_sec({"xr1": x, "yon2": 0.8}, ay2, kisa_serbest=False, zorunlu=True) for x in (-0.01, 0.01)] == [0, 1], "açığa satış yasakken BIST eksideyse alım da yok")
 t0_, t1_ = Z.yon_tahmini(paket), Z.yon_tahmini(paket, paket["z"]["PC"][paket["adlar"].index("XU100")] * 1.01)
 kontrol(t0_ is not None and t1_ is not None and Z.yon_tahmini(dict(paket, yon=None)) is None, "yön modeli pakette (%s / %s)" % (t0_, t1_))
 pzt = next(g for g in range(int(T1 // 86400) + 3, int(T1 // 86400) + 12) if (g + 3) % 7 == 0) * 86400 - 10800
@@ -382,12 +383,12 @@ kontrol(Z.karar(q, pu, hafif, an(-3, 13), ay, tarih_str) == 0 and Z.karar(q, pu,
 
 # boş gün yok + daha iyi hisseye geçiş (alımda ilk 100, açığa satışta en zayıf 10 dışı; 20 dakika kesintisiz)
 ay3 = dict(ay2, secici_her_gun=True, secici_gecis_sira=100, secici_kisa_gecis_sira=10)
-for e_, yon_, alan, kotu in ((0.8, "AL", "sira", 150), (-0.2, "AC", "ksira", 20)):
+for x_, e_, yon_, alan, kotu in ((0.0, 0.8, "AL", "sira", 150), (-0.002, 0.8, "AC", "ksira", 20)):
     q, pu = bos_kur()
     q.ayar = ay3
-    pi_ = {"xr1": -0.002, "yon2": e_}
+    pi_ = {"xr1": x_, "yon2": e_}
     kontrol(Z.karar(q, pu, pi_, an(0, 10, 30), ay3, tarih_str) == 0 and Z.karar(q, pu, pi_, an(0, 11, 1), ay3, tarih_str) == 1
-            and [e["yon"] for e in q.bekleyen.values()] == [yon_], "boş gün yok: 11:15'te tahminin yönünde girer (%s)" % yon_)
+            and [e["yon"] for e in q.bekleyen.values()] == [yon_], "boş gün yok: 11:15'te girer (%s)" % yon_)
     doldur_(q, pu, an(0, 11, 1))
     eski = next(iter(q.poz))
     pu[eski] = dict(pu[eski], neden=None, **{alan: kotu})

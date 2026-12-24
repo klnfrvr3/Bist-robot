@@ -28,14 +28,14 @@ VARSAYILAN = {
     # Kısa vade (25.12.2026, kullanıcı isteği): önce BIST100'ün o günkü yönü; artıdaysa alım, belirgin ekside ise açığa satış.
     # Her işlem en çok 2 işlem günü tutulur (giriş günü + ertesi gün 17:30). Testte 2 gün sınırı ve açığa satış getiriyi düşürdü.
     "secici_max_gun": 2,               # 0 = süre sınırı yok (yön kuralı yalnız alım için, bkz. secici_yon_kapisi)
-    "secici_her_gun": True,            # boş gün yok: 11:15'e kadar uygun yön gelmezse tahminin yönünde yine de girilir
+    "secici_her_gun": True,            # boş gün yok: 11:15'te BIST ya da tahmin eksideyse açığa satılır, ikisi de değilse alınır
     # ertesi gün eldeki hisse (20 dk kesintisiz) bu sıranın dışındaysa hemen en iyi hisseye geçilir ve 2 gün yeniden başlar.
     # Daha sık geçiş testte masraf yüzünden zarar ettirdi (3: -0,18, 30: -0,06, 100: -0,02, geçişsiz: -0,03 %/gün). 0 = kapalı
     "secici_gecis_sira": 100,
     "secici_kisa_gecis_sira": 10,      # açığa satışta aynısı: hisse en zayıf 10'un dışındaysa en zayıfa geç
     "secici_yon_tahmin": True,         # yön: BIST100'ün 2 günlük tahmini (robot/yon.py); yukarı + BIST artıda -> al
     "secici_yon_esik": 0.5,            # tahmin bunun altına (eksi) inerse açığa sat (1 = olağan güçte tahmin)
-    "secici_kisa_yon": 0.5,            # BIST100 bu kadar % ve daha çok eksideyken açığa sat (yalnız tahmin yoksa)
+    "secici_kisa_yon": 0.5,            # BIST100 bu kadar % ve daha çok eksideyken hemen açığa sat (tahmin yukarı olsa da); daha az eksideyse 11:15'te
     # BIST 30 hisselerinden modelin en zayıf bulduğu açığa satılır (hacme göre ilk 50 yeni halka arzları da içeriyordu)
     "secici_kisa": True,
     "secici_kisa_evren": 50,           # BIST30 listesi içinden en likit en çok bu kadar hisse

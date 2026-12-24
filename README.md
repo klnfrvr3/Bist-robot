@@ -57,10 +57,12 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
 - **Önce BIST100'ün 2 günlük yön tahmini (`robot/yon.py`, 25 Aralık 2026'dan beri):** endeksin ve bütün hisselerin geçmişiyle her
-  gece eğitilen üç küçük model, bugünkü açılışla birlikte önümüzdeki 2 günü tahmin eder. Tahmin yukarı ve BIST o an artıdaysa en
-  iyi puanlı hisse alınır; tahmin belirgin aşağıysa BIST 30'dan modelin en zayıf bulduğu hisse açığa satılır; arada beklenir.
+  gece eğitilen üç küçük model, bugünkü açılışla birlikte önümüzdeki 2 günü tahmin eder. Tahmin yukarı ve BIST artıdaysa en
+  iyi puanlı hisse alınır. **BIST kötüyse açığa satılır:** BIST %0,5 ve daha çok eksideyse (tahmin yukarı olsa da) ya da tahmin
+  belirgin aşağıysa hemen, hafif eksideyse 11:15'te; hisse, BIST 30'dan modelin en zayıf bulduğudur. Açığa satış yasaksa ve
+  BIST eksideyse beklenir. Açık işlem BIST dönünce ters çevrilmez; stop, kâr koruma, geçiş ve süre kurallarıyla kapanır.
   Tahmin kurulamazsa BIST'in o anki değişimine bakılır (artıda al, %0,5 ve daha çok ekside açığa sat).
-- **Boş gün yok (`secici_her_gun`):** 11:15'e kadar uygun an gelmezse tahminin yönünde (hafif aşağı dahil) yine de girilir.
+- **Boş gün yok (`secici_her_gun`):** 11:15'te BIST ya da tahmin eksideyse açığa satılır, değilse alınır.
   Stop / kâr koruma çalışan gün yeniden girilmez; yeni işlem ertesi sabah.
 - **Daha iyi hisseye geçiş:** eldeki hisse 20 dakika boyunca ilk 100'ün (açığa satışta en zayıf 10'un) dışında kalırsa satılır,
   hemen en iyisine geçilir ve 2 gün yeniden başlar. Alındığı gün sınır 300, 17:00'den sonra geçiş yok.
@@ -130,7 +132,8 @@ yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da or
 
 | Ayar | 2019-2023 | 2024-2026 | Son 6 ay |
 |---|---|---|---|
-| **Şimdiki: her gün işlemde (yön tahminden) + daha iyi hisseye geçiş** | −%0,02 | −%0,01 | −%0,58 |
+| **Şimdiki: her gün işlemde, BIST ya da tahmin eksideyse açığa satış + geçiş** | −%0,10 | −%0,08 | −%0,17 |
+| Her gün işlemde, yön yalnız tahminden + geçiş | −%0,02 | −%0,01 | −%0,58 |
 | Her gün işlemde, geçiş yok | −%0,01 | −%0,01 | −%0,69 |
 | Boş gün olabilir: tahmin yukarı + BIST artıda al, tahmin belirgin aşağı açığa sat | +%0,05 | +%0,04 | −%0,06 |
 | Boş gün olabilir, açığa satış yok | +%0,07 | +%0,02 | −%0,12 |

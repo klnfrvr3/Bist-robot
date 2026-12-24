@@ -590,11 +590,12 @@ def yon_sec(piyasa_, a, kisa_serbest=True, zorunlu=False):
         return 0
     if a.get("secici_yon_tahmin") and e is not None and e == e:      # BIST100'ün 2 günlük tahmini (robot/yon.py)
         kisa = a.get("secici_kisa") and kisa_serbest
-        if e > 0:
-            return 1 if x > 0 or zorunlu else 0   # tahmin yukarı: BIST şu an da artıdaysa al
-        if kisa:
-            return -1 if zorunlu or e < -float(a.get("secici_yon_esik", 0.5) or 0) else 0
-        return 1 if zorunlu else 0
+        if e > 0 and x >= 0:
+            return 1 if x > 0 or zorunlu else 0   # tahmin yukarı ve BIST ekside değil: al
+        if not kisa:                              # açığa satış yasak: BIST eksideyken alım da yok
+            return 1 if zorunlu and x > 0 else 0
+        kotu = x * 100 <= -float(a.get("secici_kisa_yon", 0.5) or 0)
+        return -1 if zorunlu or kotu or e < -float(a.get("secici_yon_esik", 0.5) or 0) else 0      # BIST ya da tahmin kötü: açığa sat
     if x == 0:
         return 0
     if x > 0:
