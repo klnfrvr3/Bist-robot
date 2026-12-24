@@ -629,8 +629,18 @@ def kisa_vade_yonet(p, puan, T, a, gun_f, sabah=False):
         sebep = None
         if gecen >= N or (gecen == N - 1 and dk >= KAPAT_DK):
             sebep = "Süre doldu (en çok %d gün)" % N
-        elif x and not ps.get("kisa") and dusuk_mu(ps, x, T, a, gun_f, sabah):
-            sebep = "Puanı düştü (sıra %d/%d)" % (x["sira"], x["n"])
+        elif x and dk <= SON_GIRIS_DK:            # geç saatte geçiş yok: yerine yenisi alınamaz
+            if ps.get("kisa"):
+                ks, sinir = x.get("ksira"), int(a.get("secici_kisa_gecis_sira", 0) or 0)
+                b = dict(a, secici_cikis_sira=sinir, secici_cikis_ayni_gun=0)
+                y = dict(x, sira=ks or 9999, neden="tavan" if x["neden"] == "taban" else None if x["neden"] == "tavan" else x["neden"])
+                if sinir and dusuk_mu(ps, y, T, b, gun_f, sabah):
+                    sebep = "Daha zayıf hisseye geçiş"
+            else:
+                sinir = int(a.get("secici_gecis_sira", 0) or 0)
+                b = dict(a, secici_cikis_sira=sinir) if sinir else a
+                if dusuk_mu(ps, x, T, b, gun_f, sabah):
+                    sebep = "Daha iyi hisseye geçiş (sıra %d/%d)" % (x["sira"], x["n"])
         if sebep and p.emir(sym, "SAT", ps["adet"], sebep, T, None, fiyat):
             n0 += 1
     bugun = gun_f(T)
@@ -658,7 +668,9 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
         n0, serbest = kisa_vade_yonet(p, puan, T, a, gun_f, sabah)
         if not serbest or not alis:
             return n0
-        zor = dun_islemsiz(p, T) and ((int(T) + 10800) % 86400) // 60 >= ZORUNLU_DK
+        # boş gün yok: belli saatten sonra yön zayıf olsa da girilir; bugün geçiş için satıldıysa hemen
+        gecis = any("kz" in t and gun_f(t["T"]) == gun_f(T) for t in p.islemler[-5:])
+        zor = (a.get("secici_her_gun") or dun_islemsiz(p, T)) and (gecis or ((int(T) + 10800) % 86400) // 60 >= ZORUNLU_DK)
         yon = yon_sec(piyasa_, a, kisa_serbest, zor)
         if yon < 0:
             return n0 + kisa_karar(p, puan, T, a, gun_f, True, kap)

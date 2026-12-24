@@ -206,8 +206,14 @@ PUAN_NEDEN = {"tavan": "Tavana yakın: alınmaz", "taban": "Tabana yakın: alın
               "pompa": "Aralıksız tırmanış: ani çöküş riski, alınmaz"}
 
 
+def _cikis(ayar):
+    """Eldeki hissenin satılacağı sıra: kısa vadede geçiş sırası, değilse çıkış sırası."""
+    g = int(ayar.get("secici_gecis_sira", 0) or 0) if int(ayar.get("secici_max_gun", 0) or 0) else 0
+    return g or int(ayar.get("secici_cikis_sira", 50))
+
+
 def _karar_secici(x, p, sym, ayar, dusus=False, yon=True):
-    K, cik = int(ayar.get("secici_adet", 5)), int(ayar.get("secici_cikis_sira", 50))
+    K, cik = int(ayar.get("secici_adet", 5)), _cikis(ayar)
     if sym in p.bekleyen:
         return "EMİR: " + {"AC": "AÇIĞA SAT"}.get(p.bekleyen[sym]["yon"], p.bekleyen[sym]["yon"])
     if sym in p.poz and p.poz[sym].get("kisa"):
@@ -266,7 +272,8 @@ def _secici_ozet(k, ayar):
     else:
         yon = yon_acik(pi, ayar)
     return {"max_gun": mg, "kisa_yon": float(ayar.get("secici_kisa_yon", 0.5) or 0), "T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
-            "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": int(ayar.get("secici_cikis_sira", 50)),
+            "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": _cikis(ayar), "her_gun": bool(ayar.get("secici_her_gun")),
+            "kisa_gecis": int(ayar.get("secici_kisa_gecis_sira", 0) or 0),
             "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),
             "ayni_gun": int(ayar.get("secici_cikis_ayni_gun", 0) or 0), "sabir": int(ayar.get("secici_sabir_dk", 0) or 0),
             "dusus": bool(ayar.get("secici_kisa") and pi.get("dusus") and k.kisa_serbest(time.time())), "kisa": bool(ayar.get("secici_kisa")),

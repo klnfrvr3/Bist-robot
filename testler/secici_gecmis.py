@@ -212,13 +212,16 @@ class Sinama:
             out[m] = Y.tahmin(Y.egit(P, X, son_gun=int(self.g[m][0])), X[self.g[m]], bos[self.g[m]])
         return out
 
-    def kisa_vade(self, puan_, kpuan, yon, gun=2, stop=0.07, hedef=0.0, iz_bas=0.0, iz=0.0, kac=1, kkac=1, odunc=0.06, kapanis=True):
+    def kisa_vade(self, puan_, kpuan, yon, gun=2, stop=0.07, hedef=0.0, iz_bas=0.0, iz=0.0, kac=1, kkac=1, odunc=0.06, kapanis=True, gecis=0, kgecis=0):
         """En çok `gun` işlem günü tutulan tek pozisyon. yon[q]: ertesi açılışta +1 alım, -1 açığa satış, 0 işlem yok.
         Süre dolunca son günün kapanışında (kapanis=False: izleyen açılışta) kapanır. İz: bir önceki güne kadarki en iyi fiyattan.
+        gecis / kgecis: eldeki hissenin sırası (açığa satışta en zayıflık sırası) bundan kötüyse ertesi açılışta en iyiye geçilir.
         Günlük getiri, [(gün, yön, net K/Z)] döndürür."""
         P, O = self.P, self.O
         nak, ps, kz, eq = 1.0, None, [], []
         T = {1: (puan_, np.argsort(-np.nan_to_num(puan_, nan=-9), 1), kac), -1: (kpuan, np.argsort(-np.nan_to_num(kpuan, nan=-9), 1), kkac)}
+
+        S = {y: np.argsort(T[y][1], 1) for y in T}
 
         def kapat(f, g):
             nonlocal nak, ps
@@ -231,7 +234,8 @@ class Sinama:
             ps = None
         for q, g in enumerate(self.g[:-1]):
             d = g + 1
-            if ps and d - ps["d"] >= gun and (self.satilir if ps["y"] > 0 else self.alinir)[d, ps["j"]]:
+            gc = ps and (gecis if ps["y"] > 0 else kgecis)
+            if ps and (d - ps["d"] >= gun or (gc and S[ps["y"]][q, ps["j"]] >= gc)) and (self.satilir if ps["y"] > 0 else self.alinir)[d, ps["j"]]:
                 kapat(O[d, ps["j"]], g)
             if ps is None and yon[q]:
                 y = int(yon[q])
@@ -373,9 +377,12 @@ def sina(yol, klasor):
             et, (m & (e > 0)).sum(), (c2[m & (e > 0)] > 0).mean() * 100, c2[m & (e > 0)].mean() * 100,
             (m & (e < -.5)).sum(), (c2[m & (e < -.5)] < 0).mean() * 100, c2[m & (e < -.5)].mean() * 100))
     for ad, yn in (("tahmin + BIST artı al, tahmin aşağı aç.sat", np.where((e > 0) & (ac > 0), 1, np.where(e < -.5, -1, 0))),
-                   ("aynısı, açığa satış yok", np.where((e > 0) & (ac > 0), 1, 0)),
+                   ("her gün işlemde, geçişsiz", np.where(e > 0, 1, -1)),
+                   ("ŞİMDİKİ: her gün işlemde + geçiş 100/10", np.where(e > 0, 1, -1)),
+                   ("boş gün olur, açığa satış yok", np.where((e > 0) & (ac > 0), 1, 0)),
                    ("BIST + al, <= -0.5 açığa sat (tahminsiz)", np.where(ac > 0, 1, np.where(ac < -.005, -1, 0))), ("yalnız al", np.where(ac > 0, 1, 0))):
-        R = [S.kisa_vade(V["hareket+hacim 0.25"], k30, yn, iz_bas=.05, iz=.04, kac=k, kkac=(k - 1) % 6 + 1) for k in range(1, 13)]
+        R = [S.kisa_vade(V["hareket+hacim 0.25"], k30, yn, iz_bas=.05, iz=.04, kac=k, kkac=(k - 1) % 6 + 1,
+                         **(dict(gecis=100, kgecis=10) if "geçiş 100" in ad else {})) for k in range(1, 13)]
         s = "%-42s" % ad
         for m, et in ((y <= 2023, "2019-23"), (y > 2023, "2024-26"), (np.arange(len(y)) >= len(y) - 125, "son 6 ay")):
             s += " | %s %+.2f" % (et, np.mean([ozetle(r[m])["gun"] for r, _ in R]))

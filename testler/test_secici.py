@@ -338,7 +338,7 @@ kontrol(Z.karar(q, pu, {"xr1": 0.01}, T4 + 86400, ay, tarih_str) == 1, "ertesi g
 # kısa vade: BIST artıda -> alım, belirgin ekside -> açığa satış; en çok 2 işlem günü; 2 günde en az bir işlem
 cuma = next(g for g in range(20800, 20808) if (g + 3) % 7 == 4) * 86400
 kontrol(Z.is_gunu_farki(cuma, cuma + 3600) == 0 and Z.is_gunu_farki(cuma, cuma + 3 * 86400) == 1, "cuma -> pazartesi 1 işlem günü")
-ay = dict(kt.ayar, secici_max_gun=2, secici_kisa=True, secici_kisa_yon=0.5, secici_stop_yuzde=7.0, secici_kisa_stop_yuzde=7.0, secici_iz_yuzde=4.0, secici_iz_bas_yuzde=5.0, secici_cikis_sira=300, secici_cikis_ayni_gun=300)
+ay = dict(kt.ayar, secici_max_gun=2, secici_kisa=True, secici_kisa_yon=0.5, secici_stop_yuzde=7.0, secici_kisa_stop_yuzde=7.0, secici_iz_yuzde=4.0, secici_iz_bas_yuzde=5.0, secici_cikis_sira=300, secici_cikis_ayni_gun=300, secici_her_gun=False, secici_gecis_sira=0, secici_kisa_gecis_sira=0, secici_sabir_dk=20)
 kontrol([Z.yon_sec({"xr1": x}, ay) for x in (0.003, -0.002, -0.006, None)] == [1, 0, -1, 0], "yön: artı alım, az eksi bekle, çok eksi açığa sat")
 kontrol(Z.yon_sec({"xr1": -0.002}, ay, zorunlu=True) == -1 and Z.yon_sec({"xr1": -0.02}, ay, kisa_serbest=False) == 0, "zorunlu işlem ve açığa satış yasağı")
 ay2 = dict(ay, secici_yon_tahmin=True, secici_yon_esik=0.5)
@@ -379,6 +379,26 @@ for x1_, yon_ in ((0.004, "AL"), (-0.01, "AC")):
 q, pu = bos_kur()
 hafif = {"xr1": -0.002}
 kontrol(Z.karar(q, pu, hafif, an(-3, 13), ay, tarih_str) == 0 and Z.karar(q, pu, hafif, an(1, 10, 30), ay, tarih_str) == 0 and Z.karar(q, pu, hafif, an(1, 11, 5), ay, tarih_str) == 1, "bir gün boş geçtiyse ertesi gün mutlaka işlem")
+
+# boş gün yok + daha iyi hisseye geçiş (alımda ilk 100, açığa satışta en zayıf 10 dışı; 20 dakika kesintisiz)
+ay3 = dict(ay2, secici_her_gun=True, secici_gecis_sira=100, secici_kisa_gecis_sira=10)
+for e_, yon_, alan, kotu in ((0.8, "AL", "sira", 150), (-0.2, "AC", "ksira", 20)):
+    q, pu = bos_kur()
+    q.ayar = ay3
+    pi_ = {"xr1": -0.002, "yon2": e_}
+    kontrol(Z.karar(q, pu, pi_, an(0, 10, 30), ay3, tarih_str) == 0 and Z.karar(q, pu, pi_, an(0, 11, 1), ay3, tarih_str) == 1
+            and [e["yon"] for e in q.bekleyen.values()] == [yon_], "boş gün yok: 11:15'te tahminin yönünde girer (%s)" % yon_)
+    doldur_(q, pu, an(0, 11, 1))
+    eski = next(iter(q.poz))
+    pu[eski] = dict(pu[eski], neden=None, **{alan: kotu})
+    kontrol(all(Z.karar(q, pu, pi_, an(1, 10, m), ay3, tarih_str) == 0 for m in (1, 10)), "geçiş için 20 dakika beklenir")
+    kontrol(Z.karar(q, pu, pi_, an(1, 10, 22), ay3, tarih_str) == 1 and "geçiş" in q.bekleyen[eski]["sebep"], "sırası düşen hisse satılır")
+    doldur_(q, pu, an(1, 10, 22))
+    kontrol(Z.karar(q, pu, pi_, an(1, 10, 23), ay3, tarih_str) == 1, "beklemeden yenisine geçilir")
+    doldur_(q, pu, an(1, 10, 23))
+    yeni = next(iter(q.poz))
+    kontrol(yeni != eski and bool(q.poz[yeni].get("kisa")) == (yon_ == "AC"), "yeni hisse elde: %s -> %s" % (eski, yeni))
+    kontrol(Z.karar(q, pu, pi_, an(1, 17, 16), ay3, tarih_str) == 0 and Z.karar(q, pu, pi_, an(2, 17, 16), ay3, tarih_str) == 1, "2 günlük süre yeni hisseyle yeniden başlar")
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
 s0 = next(iter(p.poz))
