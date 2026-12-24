@@ -95,7 +95,8 @@ kontrol(Z.gun_basladi(paket, bug, T0 + 12 * 3600), "bugünün fiyatlarıyla gün
 kontrol(pb[bekleyen]["neden"] == "durgun" and abs(pb[bekleyen]["oz"]["ret"]) < 1e-6, "bugün işlem görmeyen hisse dünün hareketiyle puanlanmaz")
 
 ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60, "secici_adet": 5,
-                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5, "secici_cikis_ayni_gun": 0, "secici_sabir_dk": 10, "secici_kisa": False})
+                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5, "secici_cikis_ayni_gun": 0, "secici_sabir_dk": 10, "secici_kisa": False,
+                  "secici_stop_yuzde": 15, "secici_iz_yuzde": 0, "secici_yon_kapisi": False})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
 p.likidite = {}
@@ -310,6 +311,29 @@ kz_top = q.sermaye + sum(t.get("kz", 0) for t in q.islemler) + sum(q.acik_kz(s) 
 kontrol(abs(kz_top - q.ozkaynak()) < 0.6, "açığa satışta muhasebe tutuyor (%.2f / %.2f)" % (kz_top, q.ozkaynak()))
 kt.secici_piyasa = dict(dp, sabah=False)
 kontrol(any("AÇIĞA SATIŞ adayı" in x["karar"] for x in panel_verisi(kt, kt.ayar, "canli")["sinyaller"]) == kt.kisa_serbest(time.time()), "panelde açığa satış adayları")
+
+# önce BIST'in yönü, sonra alım; stop olan gün yeniden alım yok; kâr koruma
+kt, q, pu = kisa_kur()
+ay = dict(kt.ayar, secici_kisa=False, secici_yon_kapisi=True, secici_stop_yuzde=7.0, secici_iz_yuzde=10.0, secici_iz_bas_yuzde=15.0, secici_hedef_yuzde=0.0)
+q.ayar = ay
+for s in list(q.poz):
+    q._sat_gerceklestir(s, pu[s]["fiyat"], T1, "deneme")
+T4 = T1 + 86400
+kontrol(Z.karar(q, pu, {"xr1": -0.004}, T4, ay, tarih_str) == 0 and Z.karar(q, pu, {}, T4, ay, tarih_str) == 0, "BIST ekside ya da okunamıyorsa alım yok")
+kontrol(Z.karar(q, pu, {"xr1": 0.004}, T4 + 60, ay, tarih_str) == 1, "BIST artıdayken tek hisse alınır")
+doldur_(q, pu, T4 + 60)
+al_, pa = next(iter(q.poz.items()))
+g_ = pa["giris"]
+kontrol(abs(pa["stop"] / g_ - 0.93) < 1e-9 and q.hedef_fiyat(pa) is None, "stop %7, sabit hedef yok")
+q.iz_guncelle(pa, g_ * 1.14)
+kontrol(abs(pa["stop"] / g_ - 0.93) < 1e-9, "kâr %15'i geçmeden stop kaymaz")
+q.iz_guncelle(pa, g_ * 1.30)
+q.iz_guncelle(pa, g_ * 1.20)
+kontrol(abs(pa["stop"] / g_ - 1.17) < 1e-9, "zirveden %10 aşağıda kâr koruma, geri inmez")
+q.bar_isle(al_, g_ * 1.18, g_ * 1.18, g_ * 1.15, g_ * 1.16, T4 + 900, None, T4 + 600, 0)
+kontrol(al_ not in q.poz and q.islemler[-1]["sebep"].startswith("İz") and q.islemler[-1]["kz"] > 0, "yükseliş dönünce kârla satılır")
+kontrol(Z.karar(q, pu, {"xr1": 0.01}, T4 + 1000, ay, tarih_str) == 0, "stop / kâr koruma çalışan gün yeniden alım yok")
+kontrol(Z.karar(q, pu, {"xr1": 0.01}, T4 + 86400, ay, tarih_str) == 1, "ertesi gün yeniden alınır")
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
 s0 = next(iter(p.poz))

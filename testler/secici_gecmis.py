@@ -161,6 +161,46 @@ class Sinama:
         e = np.array([1.0] + eq)
         return e[1:] / e[:-1] - 1, kk
 
+    def yol3(self, puan_, kapi=None, cikis=300, stop=0.15, hedef=0.30, iz_bas=0.0, iz=0.0, karda_sira=0, kac=1):
+        """Tek hisse, yalnız alım. kapi[q]: q günü kapanışındaki bilgiyle ertesi açılışta alım serbest mi. iz_bas / iz: kâr iz_bas'ı
+        geçtikten sonra zirveden iz kadar düşünce sat (zirve bir önceki güne kadarki en yüksek). karda_sira: kârdayken sıra bunun
+        altına düşerse sat. Günlük getiri, işlem K/Z listesi."""
+        P, O = self.P, self.O
+        nak, ps, kz, eq = 1.0, None, [], []
+        sira = np.argsort(np.argsort(-np.nan_to_num(puan_, nan=-9), 1), 1)
+
+        def kapat(f, g):
+            nonlocal nak, ps
+            nak = ps["n"] * f * (1 - self.kayma[g, ps["j"]]) * (1 - KOM)
+            kz.append((g, nak / ps["m"] - 1))
+            ps = None
+        for q, g in enumerate(self.g[:-1]):
+            d = g + 1
+            if ps and ps["sat"] and self.satilir[d, ps["j"]]:
+                kapat(O[d, ps["j"]], g)
+            if ps is None and (kapi is None or kapi[q]):
+                s = np.where(sira[q] == kac - 1)[0][0]
+                if puan_[q, s] == puan_[q, s] and self.alinir[d, s]:
+                    f = O[d, s] * (1 + self.kayma[g, s])
+                    ps, nak = {"j": s, "f": f, "n": nak / (f * (1 + KOM)), "m": nak, "sat": False, "z": f}, 0.0
+            if ps:
+                j, f, o, lo, hi = ps["j"], ps["f"], O[d, ps["j"]], P.L[d, ps["j"]], P.H[d, ps["j"]]
+                st = f * (1 - stop) if stop else 0.0
+                if iz and ps["z"] >= f * (1 + iz_bas):
+                    st = max(st, ps["z"] * (1 - iz))
+                if lo <= st and hi - lo > 1e-6 * o:
+                    kapat(min(o, st), g)
+                elif hedef and hi >= f * (1 + hedef):
+                    kapat(max(o, f * (1 + hedef)), g)
+                else:
+                    ps["z"] = np.fmax(ps["z"], hi)
+                    c, var = P.CF[d, j], puan_[q + 1, j] == puan_[q + 1, j]
+                    r = sira[q + 1, j] + 1 if var else 9999
+                    ps["sat"] = r > cikis or bool(karda_sira and c > f * 1.01 and r > karda_sira)
+            eq.append(ps["n"] * P.CF[d, ps["j"]] if ps else nak)
+        e = np.array([1.0] + eq)
+        return e[1:] / e[:-1] - 1, kz
+
     def yol(self, puan_, cikis=150, stop=0.15, hedef=0.30, kac=1, asgari=0, bas=None):
         """Tek hisselik portföy. kac: sıradaki kaçıncı aday alınsın (şansın payını görmek için). Günlük getiri dizisi, işlem sayısı."""
         P, O = self.P, self.O
@@ -251,6 +291,17 @@ def sina(yol, klasor):
             s += " | %s %+.2f" % (et, np.mean([ozetle(r[m])["gun"] for r, _ in R]))
         kk = [x for _, k in R for _, x in k]
         print(s + (" | açığa satış başına %+.2f%%, kazanan %%%.0f" % (np.mean(kk) * 100, np.mean(np.array(kk) > 0) * 100) if kk else ""))
+    print("\nYön kapısı (BIST ertesi gün artıda açılırsa al), stop ve kâr koruma; 12 portföyün ortalaması, günlük bileşik %")
+    xu = S.P.xu
+    kapi = np.array([d + 1 < S.P.D and S.O[d + 1, xu] > S.P.CF[d, xu] for d in S.g])
+    for ad, q in (("stop %15, hedef %30", {}), ("yön kapısı", {"kapi": kapi}),
+                  ("yön kapısı, stop %7, iz 15/10 (şimdiki)", {"kapi": kapi, "stop": .07, "hedef": 0, "iz_bas": .15, "iz": .10})):
+        R = [S.yol3(V["hareket+hacim 0.25"], kac=k, **q)[0] for k in range(1, 13)]
+        s = "%-42s" % ad
+        for m, et in ((y <= 2023, "2019-23"), (y > 2023, "2024-26"), (np.arange(len(y)) >= len(y) - 125, "son 6 ay")):
+            z = [ozetle(r[m]) for r in R]
+            s += " | %s %+.2f düşüş %2.0f" % (et, np.mean([x["gun"] for x in z]), np.mean([x["dd"] for x in z]))
+        print(s + " | artıda gün %%%.0f" % (np.mean([(r > 0).mean() for r in R]) * 100))
     return S, V
 
 

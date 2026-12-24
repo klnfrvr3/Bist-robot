@@ -1240,6 +1240,7 @@ class Bulut:
             p.son_fiyat[sym] = f
             if sym in p.bekleyen or (self.kilit(sym, f) > 0 if ps.get("kisa") else self.kilit(sym, f) < 0):
                 continue
+            p.iz_guncelle(ps, f)
             vur = (f >= ps["stop"]) if ps.get("kisa") else (f <= ps["stop"])
             hd = p.hedef_fiyat(ps)
             if not vur and hd is not None and ((f <= hd) if ps.get("kisa") else (f >= hd)):

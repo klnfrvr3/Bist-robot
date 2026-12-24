@@ -206,7 +206,7 @@ PUAN_NEDEN = {"tavan": "Tavana yakın: alınmaz", "taban": "Tabana yakın: alın
               "pompa": "Aralıksız tırmanış: ani çöküş riski, alınmaz"}
 
 
-def _karar_secici(x, p, sym, ayar, dusus=False):
+def _karar_secici(x, p, sym, ayar, dusus=False, yon=True):
     K, cik = int(ayar.get("secici_adet", 5)), int(ayar.get("secici_cikis_sira", 50))
     if sym in p.bekleyen:
         return "EMİR: " + {"AC": "AÇIĞA SAT"}.get(p.bekleyen[sym]["yon"], p.bekleyen[sym]["yon"])
@@ -219,7 +219,7 @@ def _karar_secici(x, p, sym, ayar, dusus=False):
     if dusus:                                     # düşüş trendinde alım yok, en zayıflar açığa satılır
         return "AÇIĞA SATIŞ adayı (en zayıf %d.)" % x["ksira"] if (x.get("ksira") or 99) <= 10 else "BIST düşüşte: alım yok"
     if x["sira"] <= max(K * 4, 20):
-        return "AL adayı (sıra %d)" % x["sira"]
+        return "AL adayı (sıra %d)" % x["sira"] + ("" if yon else " · BIST artıya geçince")
     return "Sıra %d / %d" % (x["sira"], x["n"])
 
 
@@ -255,7 +255,7 @@ def _ort_tutma(p):
 
 
 def _secici_ozet(k, ayar):
-    from .secici import pay_orani
+    from .secici import pay_orani, yon_acik
     pi = getattr(k, "secici_piyasa", None) or {}
     T = getattr(k, "secici_T", None)
     return {"T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
@@ -263,6 +263,8 @@ def _secici_ozet(k, ayar):
             "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),
             "ayni_gun": int(ayar.get("secici_cikis_ayni_gun", 0) or 0), "sabir": int(ayar.get("secici_sabir_dk", 0) or 0),
             "dusus": bool(ayar.get("secici_kisa") and pi.get("dusus") and k.kisa_serbest(time.time())), "kisa": bool(ayar.get("secici_kisa")),
+            "yon": yon_acik(pi, ayar), "kapi": bool(ayar.get("secici_yon_kapisi")), "xr1": pi.get("xr1"),
+            "iz_bas": float(ayar.get("secici_iz_bas_yuzde", 0) or 0), "iz": float(ayar.get("secici_iz_yuzde", 0) or 0),
             "kisa_stop": float(ayar.get("secici_kisa_stop_yuzde", 8)), "kisa_cikis": int(ayar.get("secici_kisa_cikis", 25)),
             "hareket": float(ayar.get("secici_hareket", 0) or 0), "hacim": float(ayar.get("secici_hacim", 0) or 0),
             "sabah": bool(pi.get("sabah")), "hisse": len(getattr(k, "secici_puan", None) or {})}
@@ -330,14 +332,14 @@ def panel_verisi(k, ayar, mod, durum=None):
         var = {r["sembol"]: r for r in sinyaller}
         puan = getattr(k, "secici_puan", None) or {}
         pz = yerel(k.secici_T).strftime("%d.%m %H:%M") if getattr(k, "secici_T", None) else None
-        dusus = _secici_ozet(k, ayar)["dusus"]
+        dusus, yon = [_secici_ozet(k, ayar)[x] for x in ("dusus", "yon")]
         yeni = []
         for sym in sorted(set(var) | set(puan)):
             r, x = var.get(sym) or {"sembol": sym, "tf": {}, "motor": {}, "rejim": None, "kap": round(float(k._kap(sym, time.time())), 2) or None}, puan.get(sym)
             r = dict(r, konsey=k.robot_puani(sym), dis=False)
             if x:
                 r.update(fiyat=x["fiyat"], sira=x["sira"], n=x["n"], beklenti=x["b"], neden=x["neden"], oz=x["oz"], zaman=pz,
-                         karar=_karar_secici(x, p, sym, ayar, dusus))
+                         karar=_karar_secici(x, p, sym, ayar, dusus, yon))
             else:
                 r["karar"] = "Puan bekleniyor"
             yeni.append(r)

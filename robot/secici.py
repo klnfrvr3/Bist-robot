@@ -442,7 +442,7 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_ev
                                 for a in ("ret", "r5", "r20", "r60", "hi250", "v20", "rv", "rv5")}}
     out.pop("XU100", None)
     o20, o50 = [(z["ct%d" % n][0, xj] + xu) / (z["cs%d" % n][0, xj] + 1) for n in (20, 50)]
-    return out, {"dusus": bool(xu < o50 and o20 < o50), "gen50": round(float(PY[0, 0]), 3), "gen1": round(float(PY[0, 1]), 3), "xsm50": round(float(PY[0, 5]), 4)}
+    return out, {"dusus": bool(xu < o50 and o20 < o50), "xr1": round(float(PY[0, 2]), 5), "gen50": round(float(PY[0, 0]), 3), "gen1": round(float(PY[0, 1]), 3), "xsm50": round(float(PY[0, 5]), 4)}
 
 
 def sabah_puani(gece, canli):
@@ -568,6 +568,11 @@ def dusuk_mu(ps, x, T, a, gun_f, sabah=False):
     return T - d >= sabir
 
 
+def yon_acik(piyasa_, a):
+    """BIST100 bugün artıda mı? (Endeks okunamadıysa hayır.) Alımdan önce bakılır; satışları etkilemez."""
+    return not a.get("secici_yon_kapisi") or float((piyasa_ or {}).get("xr1") or 0) > 0
+
+
 def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None, sabah=False, kisa_serbest=True):
     """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner.
     satis: puanı düşenleri sat (her çağrıda denetlenir, bkz. dusuk_mu); alis: boş yerleri sıradaki en iyi hisselerle doldur.
@@ -582,6 +587,8 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
             return kisa_karar(p, puan, T, a, gun_f, dus, kap)
     n0 = 0
     bugun = gun_f(T)
+    if not yon_acik(piyasa_, a) or (K == 1 and bugun in p.bekleme.values()):
+        alis = False                              # BIST ekside ya da bugün stop çalıştı: bugün / şimdi yeni alım yok
     satilacak = 0.0
     # tabandaki hisse satılamayabilir: parası gelene kadar yerine hisse alınmaz
     kilitli = {s for s in p.poz if (puan.get(s) or {}).get("neden") == "taban"}

@@ -56,6 +56,8 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
+- **Önce BIST100'ün yönü (25 Aralık 2026'dan beri):** yalnız BIST100 o an günü artıda götürüyorsa alım yapılır; ekside ya da
+  okunamıyorsa nakitte beklenir, her dakika yeniden bakılır (`secici_yon_kapisi`).
 - **Hacim ve hareket tercihi:** model puanına, son 20 günün TL cirosuna ve oynaklığına göre sıralamadan 0,25'er ağırlık
   eklenir (`secici_hacim`, `secici_hareket`; 0 = kapalı). Modelin beğendikleri arasında tercih yapar, modelin yerine geçmez.
 - **Alış:** sıradaki en iyi hisse, paranın tamamıyla (22 Aralık 2026 öğleden sonra kullanıcı isteğiyle; önce 5 hisseydi). Yer boşaldığı
@@ -63,12 +65,12 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   hacmi 10 milyon TL altında, 60 günden yeni, düşük oynaklıkla aralıksız tırmanan, yıllık zirvesinden
   %80'den fazla düşmüş ve olumsuz KAP bildirimi olan hisse alınmaz.
 - **Satış:** 24 Aralık 2026'dan beri seans boyunca her dakika bakılır (önce saatte birdi). Sırası 20 dakika boyunca ilk
-  300'ün dışında kalan hisse satılır (önce 150'ydi; "al ve bekle" isteğiyle gevşetildi); alındığı gün ilk bir saat satılmaz. Alıştan %15 aşağıda stop,
-  %30 yukarıda kâr al.
-- **BIST düşerken açığa satış:** BIST100 akşam kapanışında 50 günlük ortalamasının altında ve 20 günlük ortalaması da 50
+  300'ün dışında kalan hisse satılır (önce 150'ydi; "al ve bekle" isteğiyle gevşetildi); alındığı gün ilk bir saat satılmaz. Alıştan %7 aşağıda stop (o gün yeniden
+  alınmaz). Sabit kâr hedefi yok: kâr %15'i geçince zirve izlenir, zirveden %10 gerileyince satılır.
+- **BIST düşerken açığa satış (24 Aralık 2026'da denendi, KAPALI; `secici_kisa: True` açar):** BIST100 akşam kapanışında 50 günlük ortalamasının altında ve 20 günlük ortalaması da 50
   günlüğün altındaysa ertesi gün alım yapılmaz; BIST 30 hisselerinden modelin en zayıf bulduğu, paranın tamamıyla açığa
   satılır. Hisse en zayıf 15'in dışına çıkınca, BIST düşüş trendinden çıkınca, %8 yükselince (stop) ya da %30 düşünce geri
-  alınır. SPK'nın bilinen yasak dönemlerinde yapılmaz (liste `robot/konsey.py` içinde elle tutulur). `secici_kisa: False` kapatır.
+  alınır. SPK'nın bilinen yasak dönemlerinde yapılmaz (liste `robot/konsey.py` içinde elle tutulur).
 - **Sabah:** 10:15-11:15 arası kararlar dün akşamın puanıyla verilir. İlk dakikaların fiyat ve hacmi puanı bozuyor: ilk
   saati kendi puanıyla yönetmek testte günlük ortalamayı %0,29'dan %0,24'e indirdi, akşam puanıyla düşüş olmadı.
 - **Sermaye:** tamamı tek hissede. (5 hisseli ayarda 5 eşit parçaydı ve zayıf piyasada paranın %80'i, çok zayıfta %50'si yatırılırdı.)
@@ -104,11 +106,22 @@ Yukarıdaki tablodan ayrı ve daha temkinli bir testtir: emir ertesi gün açıl
 |---|---|---|---|---|---|
 | Önceki: yalnız model, çıkış 150 | 368 | +%0,40 | +%0,08 | −%0,55 | %67 |
 | Yalnız model, çıkış 300 | 203 | +%0,36 | +%0,17 | −%0,44 | %64 |
-| **Şimdiki: hacim + hareket 0,25, çıkış 300** | 203 | +%0,23 | +%0,13 | −%0,90 | %73 |
+| Hacim + hareket 0,25, çıkış 300 | 203 | +%0,23 | +%0,13 | −%0,90 | %73 |
 
 Hacim ve hareket tercihi kullanıcı isteğidir; getiriyi artırmadı, dalgalanmayı büyüttü. Yalnız hacim ve harekete bakmak
 (modelsiz) iki dönemde de kaybettirdi. 12 portföyden biri son 6 ayda üst üste tabana kilitlenen hisselerde **−%99** yaptı:
 kilitli hisse satılamadığı için %15 stop buna karşı korumaz.
+
+**Yön kapısı, stop ve kâr koruma (aynı test, hacim + hareket açık):**
+
+| Ayar | 2019-2023 | 2024-2026 | Son 6 ay | Ort. en büyük düşüş 2024-26 |
+|---|---|---|---|---|
+| Stop %15, hedef %30 | +%0,18 | +%0,12 | −%0,78 | %74 |
+| BIST artıdayken al | +%0,21 | +%0,24 | −%0,11 | %57 |
+| **Şimdiki: BIST artıdayken al, stop %7, kâr koruma 15/10** | +%0,26 | +%0,27 | −%0,08 | %53 |
+
+Günlerin %47'si artıda biter. Yirmiye yakın ayar denenip aralarından seçildi; gerçek sonuç bundan düşük beklenmeli. Testte yön
+yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da ortalama yaklaşık sıfırdır (+%0,01).
 
 **BIST düşüş trendindeyken (aynı test, hacim + hareket açık):**
 
@@ -116,7 +129,7 @@ kilitli hisse satılamadığı için %15 stop buna karşı korumaz.
 |---|---|---|---|
 | Alıma devam | +%0,18 | +%0,12 | −%0,78 |
 | Nakitte bekle | +%0,17 | +%0,05 | −%0,71 |
-| **Açığa sat, %8 stop (şimdiki)** | +%0,15 | +%0,07 | −%0,58 |
+| Açığa sat, %8 stop (kapatıldı) | +%0,15 | +%0,07 | −%0,58 |
 
 **Düzeltme (24 Aralık 2026):** bu tablo "en likit 50 hisse" ile hesaplandı; içinde KARCL gibi yeni halka arzlar da vardı ve
 bunlar gerçekte açığa satılamayabilir. Yalnız bugünkü BIST 30 listesiyle sonuç daha kötü: +%0,08 / −%0,04 / −%0,70, açığa satış
