@@ -289,6 +289,10 @@ class Portfoy:
         if e.get("gerekce"):
             self.poz[sym]["gerekce"] = e["gerekce"]
             self.poz[sym]["emir_T"] = e["T"]
+        if e.get("secici"):
+            stop = p * (1 + float(self.ayar.get("secici_kisa_stop_yuzde", 8) or 8) / 100.0)
+            hy = float(self.ayar.get("secici_hedef_yuzde", 0) or 0) / 100.0
+            self.poz[sym].update({"stop": stop, "ilk_stop": stop, "sabit": True, "hedef_oran": hy or None})
         g = self._kayit(T)
         g["islem"] += 1
         g["sat"] += 1
@@ -373,7 +377,7 @@ class Portfoy:
     def hedef_fiyat(self, ps):
         """Kâr al hedefi: giriş ± kar_al_r × R (R = giriş ile ilk stop arası). Kapalıysa None."""
         if ps.get("sabit"):
-            return ps["giris"] * (1 + ps["hedef_oran"]) if ps.get("hedef_oran") else None
+            return ps["giris"] * (1 + (-1 if ps.get("kisa") else 1) * ps["hedef_oran"]) if ps.get("hedef_oran") else None
         kr = float(self.ayar.get("kar_al_r", 0) or 0)
         if kr <= 0 or ps.get("savunma"):
             return None

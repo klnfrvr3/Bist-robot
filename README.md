@@ -65,11 +65,15 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Satış:** 24 Aralık 2026'dan beri seans boyunca her dakika bakılır (önce saatte birdi). Sırası 20 dakika boyunca ilk
   300'ün dışında kalan hisse satılır (önce 150'ydi; "al ve bekle" isteğiyle gevşetildi); alındığı gün ilk bir saat satılmaz. Alıştan %15 aşağıda stop,
   %30 yukarıda kâr al.
+- **BIST düşerken açığa satış:** BIST100 akşam kapanışında 50 günlük ortalamasının altında ve 20 günlük ortalaması da 50
+  günlüğün altındaysa ertesi gün alım yapılmaz; en likit 50 hisseden modelin en zayıf bulduğu, paranın tamamıyla açığa
+  satılır. Hisse en zayıf 25'in dışına çıkınca, BIST düşüş trendinden çıkınca, %8 yükselince (stop) ya da %30 düşünce geri
+  alınır. SPK'nın bilinen yasak dönemlerinde yapılmaz (liste `robot/konsey.py` içinde elle tutulur). `secici_kisa: False` kapatır.
 - **Sabah:** 10:15-11:15 arası kararlar dün akşamın puanıyla verilir. İlk dakikaların fiyat ve hacmi puanı bozuyor: ilk
   saati kendi puanıyla yönetmek testte günlük ortalamayı %0,29'dan %0,24'e indirdi, akşam puanıyla düşüş olmadı.
 - **Sermaye:** tamamı tek hissede. (5 hisseli ayarda 5 eşit parçaydı ve zayıf piyasada paranın %80'i, çok zayıfta %50'si yatırılırdı.)
 - **Gerçekleşme:** tavana kilitli hisse alınmış, tabana kilitli hisse satılmış sayılmaz. Komisyon binde 2, ayrıca hacme
-  göre %0,07-0,55 fiyat kayması. Açığa satış yok (18 yıllık testte para kaybettirdi).
+  göre %0,07-0,55 fiyat kayması. Açığa satışta yıllık %6 ödünç ücreti sayılır.
 - Eski yöntem (`strateji: "konsey"`, gösterge oylaması) kodda durur, kullanılmaz.
 
 ## Gerçek veriyle test
@@ -105,6 +109,18 @@ Yukarıdaki tablodan ayrı ve daha temkinli bir testtir: emir ertesi gün açıl
 Hacim ve hareket tercihi kullanıcı isteğidir; getiriyi artırmadı, dalgalanmayı büyüttü. Yalnız hacim ve harekete bakmak
 (modelsiz) iki dönemde de kaybettirdi. 12 portföyden biri son 6 ayda üst üste tabana kilitlenen hisselerde **−%99** yaptı:
 kilitli hisse satılamadığı için %15 stop buna karşı korumaz.
+
+**BIST düşüş trendindeyken (aynı test, hacim + hareket açık):**
+
+| Ne yapılsın | 2019-2023 | 2024-2026 | Son 6 ay |
+|---|---|---|---|
+| Alıma devam | +%0,18 | +%0,12 | −%0,78 |
+| Nakitte bekle | +%0,17 | +%0,05 | −%0,71 |
+| **Açığa sat, %8 stop (şimdiki)** | +%0,15 | +%0,07 | −%0,58 |
+
+Açığa satış kullanıcı isteğidir. Uzun dönemde getiriyi biraz düşürdü, BIST'in çoğunlukla düştüğü son 6 ayda kaybı azalttı ama
+kâra çevirmedi. Testte yasak dönemleri de açık sayılmıştır. ("Alıma devam" satırı üstteki tablodan biraz farklıdır: stop
+günü yeniden alım kuralı ayrıdır.)
 
 **Hacmi artan hisseler (2019 – 2026, her gün 1 alış, 3 gün tutma, maliyet dahil):**
 

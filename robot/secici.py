@@ -346,7 +346,7 @@ def gun_basladi(sec, fiyat, T):
     return n >= min(200, 0.5 * len(sec["adlar"])) and uyan > 0.7 * n
 
 
-def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0):
+def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_evren=50):
     """sec: gece eğitilen model paketi; fiyat: tv_fiyatlar() çıktısı; dk: verinin ait olduğu dakika (gün başından);
     xu: BIST100'ün son değeri; izinli: yalnız bu hisseler puanlanır (YİP dışı). ({kod: {...}}, piyasa) döndürür.
     hareket, hacim: hareketli / çok işlem gören hisseye verilen ek ağırlık (bkz. egim).
@@ -389,6 +389,7 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0):
         kipirdamadi = h - l <= 1e-6 * c
         gec = acik & likit & ~yeni & ~sinirda & ~kipirdamadi
     xj = adlar.index("XU100")
+    gec[xj] = False                                # endeks hisse değildir: sıralamaya girmez
     if xu is not None:
         c_ = c.copy()
         c_[xj] = xu
@@ -409,6 +410,10 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0):
     comb = np.zeros(len(k))
     for t in T.values():
         comb += yuzde_sira(t, uy) / len(T)
+    # açığa satış sırası: en likit hisseler içinde modelin (hacim / hareket tercihi olmadan) en zayıf bulduğu = 1
+    adv_k = np.where(uy, np.nan_to_num(z["ADV"][0][k]), -1.0)
+    lik = np.argsort(-adv_k, kind="stable")[:min(kisa_evren, int(uy.sum()))]
+    ksira = {int(q): i + 1 for i, q in enumerate(lik[np.argsort(comb[lik], kind="stable")])}
     comb += egim(X[k, ad["v20"]], X[k, ad["ladv"]], uy, hareket, hacim)
     taban = np.sort(comb[uy])
     p = np.searchsorted(taban, comb, side="right") / float(uy.sum())
@@ -429,12 +434,13 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0):
         elif not gec[j]:
             neden = "durgun"
         out[adlar[j]] = {"p": round(float(p[q]), 4), "sira": int(n_ - np.searchsorted(taban, comb[q], side="left")) if uy[q] else int(max(1, round((1 - p[q]) * n_))),
-                         "n": n_, "neden": neden, "fiyat": float(c[j]), "adv": float(np.nan_to_num(z["adv"][0, j])) or None,
+                         "n": n_, "ksira": ksira.get(q), "neden": neden, "fiyat": float(c[j]), "adv": float(np.nan_to_num(z["adv"][0, j])) or None,
                          "b": round(float(np.mean([t[q] for n, t in T.items() if n[0] == 3])) * 100, 2),
                          "oz": {a: (None if not np.isfinite(X[j, ad[a]]) else round(float(X[j, ad[a]]), 4))
                                 for a in ("ret", "r5", "r20", "r60", "hi250", "v20", "rv", "rv5")}}
     out.pop("XU100", None)
-    return out, {"gen50": round(float(PY[0, 0]), 3), "gen1": round(float(PY[0, 1]), 3), "xsm50": round(float(PY[0, 5]), 4)}
+    o20, o50 = [(z["ct%d" % n][0, xj] + xu) / (z["cs%d" % n][0, xj] + 1) for n in (20, 50)]
+    return out, {"dusus": bool(xu < o50 and o20 < o50), "gen50": round(float(PY[0, 0]), 3), "gen1": round(float(PY[0, 1]), 3), "xsm50": round(float(PY[0, 5]), 4)}
 
 
 def sabah_puani(gece, canli):
@@ -452,6 +458,67 @@ def sabah_puani(gece, canli):
 
 
 # ---------------------------------------------------------------- karar
+def kisa_karar(p, puan, T, a, gun_f, dusus, kap=None):
+    """BIST düşüş trendinde: eldeki alımı sat, en likit hisselerden modelin en zayıf bulduğunu açığa sat; zayıflığı geçince geri al.
+    dusus None (endeksin hali bilinmiyor): yalnız açık olanı yönetir, yeni açığa satış yapmaz. Emir sayısı döner."""
+    n0, bugun, gelen, bekle = 0, gun_f(T), 0.0, False
+    cik = int(a.get("secici_kisa_cikis", 25))
+    for sym in [s for s, e in p.bekleyen.items() if e["yon"] == "AL"]:
+        p.iptal(sym, T, "BIST düşüş trendinde")
+    for sym, ps in list(p.poz.items()):
+        x, e = puan.get(sym), p.bekleyen.get(sym)
+        if x is None:
+            bekle = True
+            continue
+        kisa = bool(ps.get("kisa"))
+        kilitli = x["neden"] == ("tavan" if kisa else "taban")
+        if not e:
+            if kisa:
+                if x["neden"] == "durgun" or (x.get("ksira") and x["ksira"] <= cik):
+                    ps.pop("dusuk_T", None)
+                    bekle = True
+                    continue
+                d = ps.get("dusuk_T")
+                if d is None or gun_f(d) != bugun or not 0 <= T - ps.get("dusuk_son", 0) <= 900:
+                    ps["dusuk_T"] = d = T
+                ps["dusuk_son"] = T
+                if T - d < float(a.get("secici_sabir_dk", 0) or 0) * 60:
+                    bekle = True
+                    continue
+                sebep = "Geri al: hisse artık en zayıflardan değil"
+            else:
+                if x["neden"] == "durgun":
+                    bekle = True
+                    continue
+                sebep = "BIST düşüş trendinde: açığa satışa geçiş"
+            if not p.emir(sym, "SAT", ps["adet"], sebep, T, 2 * x["p"] - 1, x["fiyat"]):
+                bekle = True
+                continue
+            n0 += 1
+        if kilitli:
+            bekle = True                          # kilitli hisse kapanmadan parası gelmez
+        elif kisa:
+            gelen += ps["adet"] * (2 * ps["giris"] - x["fiyat"])
+        else:
+            gelen += ps["adet"] * x["fiyat"]
+    if bekle or not dusus or any(e["yon"] == "AC" for e in p.bekleyen.values()):
+        return n0
+    para = p.nakit + gelen * (1 - 2 * p.kom_orani())
+    for sira, sym in sorted((x["ksira"], s) for s, x in puan.items() if x.get("ksira") and x["neden"] is None and x["ksira"] <= 10):
+        if (kap and kap.get(sym, 0) >= 0.3) or sym in p.poz or p.bekleme.get(sym) == bugun:
+            continue
+        if any(t["sembol"] == sym and "kz" in t and gun_f(t["T"]) == bugun for t in p.islemler[-40:]):
+            continue
+        x = puan[sym]
+        adet = int(para / (x["fiyat"] * (1 + p.kom_orani() + 2 * p.kayma(sym))))
+        if adet <= 0 or adet * x["fiyat"] < para * 0.55:
+            continue
+        if p.emir(sym, "AC", adet, "BIST düşüşte: açığa satış (en zayıf %d.)" % sira, T, 2 * x["p"] - 1, x["fiyat"]):
+            p.bekleyen[sym].update(secici=True, yukari_adim=True, gerekce=dict(_gerekce(x, sira, 1.0, None), kisa=True))
+            return n0 + 1
+    return n0
+
+
 def pay_orani(gen50, a):
     """Yatırılacak pay: hisselerin ne kadarı 50 günlük ortalamasının üstünde? Zayıf piyasada küçül."""
     if gen50 is None or gen50 != gen50:
@@ -499,7 +566,7 @@ def dusuk_mu(ps, x, T, a, gun_f, sabah=False):
     return T - d >= sabir
 
 
-def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None, sabah=False):
+def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None, sabah=False, kisa_serbest=True):
     """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner.
     satis: puanı düşenleri sat (her çağrıda denetlenir, bkz. dusuk_mu); alis: boş yerleri sıradaki en iyi hisselerle doldur.
     sabah: puanlar akşamdan (sabah_puani). Açık hisse sayısı ayardakinden fazlaysa (ör. 5 hisseden tek hisseye geçiş)
@@ -507,6 +574,10 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
     K = int(a.get("secici_adet", 5))
     if len(puan) < 50:
         return 0
+    if a.get("secici_kisa") and kisa_serbest:
+        dus = (piyasa_ or {}).get("dusus")
+        if dus or (dus is None and any(ps.get("kisa") for ps in p.poz.values())):
+            return kisa_karar(p, puan, T, a, gun_f, dus, kap)
     n0 = 0
     bugun = gun_f(T)
     satilacak = 0.0
@@ -522,7 +593,7 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
         if x is None:
             continue                              # puanı yoksa bekle
         if ps.get("kisa"):
-            p.emir(sym, "SAT", ps["adet"], "Geri al: açığa satış kapatıldı", T, None, x["fiyat"])
+            p.emir(sym, "SAT", ps["adet"], "Geri al: BIST düşüş trendinden çıktı", T, None, x["fiyat"])
             n0 += 1
             continue
         if satis and dusuk_mu(ps, x, T, a, gun_f, sabah):
@@ -530,7 +601,7 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
                 satilacak += 0.0 if sym in kilitli else ps["adet"] * x["fiyat"]
                 n0 += 1
     for sym in [s for s, e in p.bekleyen.items() if e["yon"] == "AC"]:
-        p.iptal(sym, T, "açığa satış kapatıldı")
+        p.iptal(sym, T, "BIST düşüş trendinden çıktı")
     acik = [s for s in p.poz if s not in p.bekleyen]
     if alis and len(acik) > K:
         en_iyi = [s for _, s in _adaylar(puan, K, kap)[:K]]

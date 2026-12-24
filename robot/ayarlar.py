@@ -25,6 +25,12 @@ VARSAYILAN = {
     "secici_adet": 1,                  # aynı anda en fazla hisse
     "secici_hareket": 0.25,            # puana eklenen hareketlilik ağırlığı (20 günlük oynaklık sırası; 0 = kapalı)
     "secici_hacim": 0.25,              # puana eklenen hacim ağırlığı (TL ciro sırası; 0 = kapalı)
+    # BIST100 düşüş trendindeyken (50 günlük ortalamasının altında ve 20 günlük < 50 günlük; akşam kapanışına göre) alım yerine
+    # en likit 50 hisseden modelin en zayıf bulduğu açığa satılır. Kullanıcı isteği; testte uzun dönemde getiriyi biraz düşürdü.
+    "secici_kisa": True,
+    "secici_kisa_evren": 50,           # açığa satış adayları: en likit bu kadar hisse (BIST 50'nin yaklaşığı)
+    "secici_kisa_cikis": 25,           # hisse en zayıf bu kadar hissenin dışına çıkınca geri alınır
+    "secici_kisa_stop_yuzde": 8.0,     # açığa satışta stop: girişten bu kadar % yukarıda
     "secici_cikis_sira": 300,          # hisse puan sırasında bu sıranın altına düşünce satılır (denetim seans boyunca, her dakika)
     "secici_cikis_ayni_gun": 300,      # alındığı gün satmak için sıra bunun altına düşmeli (0: alındığı gün satılmaz)
     "secici_sabir_dk": 20,             # sıra eşiğin altında bu kadar dakika kalırsa satılır (anlık oynama satış yaptırmasın)

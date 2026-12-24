@@ -341,7 +341,8 @@ class Bulut:
 
     def tercih(self):
         """Puana eklenen hareketlilik ve hacim ağırlığı (ayarlar)."""
-        return {"hareket": float(self.ayar.get("secici_hareket", 0) or 0), "hacim": float(self.ayar.get("secici_hacim", 0) or 0)}
+        return {"hareket": float(self.ayar.get("secici_hareket", 0) or 0), "hacim": float(self.ayar.get("secici_hacim", 0) or 0),
+                "kisa_evren": int(self.ayar.get("secici_kisa_evren", 50))}
 
     def secici_gece_puani(self):
         """Seans dışında: modelin son tam güne göre verdiği puanlar (yarın için sıralama)."""
@@ -351,7 +352,7 @@ class Bulut:
         from robot import secici
         puan, piyasa = secici.gece_puani(sec, self.izinli(), **self.tercih())
         if len(puan) >= 100:
-            self._gece = (sec["veri_gun"], puan)
+            self._gece, self._gece_dusus = (sec["veri_gun"], puan), piyasa.get("dusus")
             self.k.secici_puan, self.k.secici_piyasa = puan, piyasa
             self.k.secici_T = (sec["veri_gun"] * 86400 - 10800) + 18 * 3600 + 600
 
@@ -379,7 +380,9 @@ class Bulut:
         sabah = tr.hour * 60 + tr.minute < AKSAM_PUANI and g is not None and g[0] == sec["veri_gun"]
         if sabah:
             puan = secici.sabah_puani(g[1], puan)
-        k.secici_puan, k.secici_piyasa, k.secici_T = puan, dict(piyasa or {}, sabah=sabah), T
+        # alım mı açığa satış mı: dün akşamın kapanışına göre, gün boyu değişmez (gün içinde ileri geri dönmesin)
+        dusus = getattr(self, "_gece_dusus", None) if g is not None and g[0] == sec["veri_gun"] else None
+        k.secici_puan, k.secici_piyasa, k.secici_T = puan, dict(piyasa or {}, sabah=sabah, dusus=dusus), T
         return True
 
     def likidite_tazele(self):
@@ -413,7 +416,8 @@ class Bulut:
             pass
         p.gun_kontrol(T)
         self.likidite_tazele()
-        return secici.karar(p, k.secici_puan, k.secici_piyasa, T, self.ayar, tarih_str, kap=kap, log=self.log, sabah=sabah)
+        return secici.karar(p, k.secici_puan, k.secici_piyasa, T, self.ayar, tarih_str, kap=kap, log=self.log, sabah=sabah,
+                            kisa_serbest=k.kisa_serbest(time.time()))
 
     # ------------------------------------------------------------ robot
     def sifirla(self, sermaye, bas_T):
@@ -1220,6 +1224,8 @@ class Bulut:
             elif e["yon"] == "AC" and sym not in p.poz:
                 p.bekleyen.pop(sym)
                 p._ac_gerceklestir(sym, e, f, T, e.get("atr"))
+                if sym not in p.poz:
+                    continue
                 oldu.append("%s açığa satıldı %.2f" % (sym, f))
             elif e["yon"] == "SAT" and sym in p.poz:
                 p.bekleyen.pop(sym)
@@ -1232,7 +1238,7 @@ class Bulut:
             if not f or ps.get("savunma"):
                 continue
             p.son_fiyat[sym] = f
-            if sym in p.bekleyen or (self.kilit(sym, f) < 0 and not ps.get("kisa")):
+            if sym in p.bekleyen or (self.kilit(sym, f) > 0 if ps.get("kisa") else self.kilit(sym, f) < 0):
                 continue
             vur = (f >= ps["stop"]) if ps.get("kisa") else (f <= ps["stop"])
             hd = p.hedef_fiyat(ps)

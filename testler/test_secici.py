@@ -95,7 +95,7 @@ kontrol(Z.gun_basladi(paket, bug, T0 + 12 * 3600), "bugünün fiyatlarıyla gün
 kontrol(pb[bekleyen]["neden"] == "durgun" and abs(pb[bekleyen]["oz"]["ret"]) < 1e-6, "bugün işlem görmeyen hisse dünün hareketiyle puanlanmaz")
 
 ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60, "secici_adet": 5,
-                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5, "secici_cikis_ayni_gun": 0, "secici_sabir_dk": 10})
+                  "secici_pay_orta": 0.8, "secici_pay_dip": 0.5, "secici_cikis_ayni_gun": 0, "secici_sabir_dk": 10, "secici_kisa": False})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
 p.likidite = {}
@@ -257,6 +257,57 @@ kontrol(q.bekleyen.get(tek, {}).get("yon") == "SAT" and len(q.bekleyen) == 1, "t
 pu[tek]["neden"] = None
 Z.karar(q, pu, kt.secici_piyasa, T2 + 780, kt.ayar, tarih_str)
 kontrol(sorted(e["yon"] for e in q.bekleyen.values()) == ["AL", "SAT"], "kilit açılınca yenisi için alış emri verilir")
+
+# BIST düşüşte: alım satılır, en likitlerden en zayıfı açığa satılır; düşüş bitince geri alınıp alıma dönülür
+def kisa_kur():
+    kt = Konsey.from_dict(__import__("json").loads(__import__("json").dumps(k.to_dict())), A.dogrula(dict(aS, secici_adet=1, secici_kisa=True, secici_pay_orta=1.0, secici_pay_dip=1.0)))
+    q = kt.portfoyler["konsey"]
+    q.likidite = {}
+    pu = {s: dict(x, neden=None if x["neden"] == "tavan" else x["neden"]) for s, x in kt.secici_puan.items()}
+    for s in sorted(q.poz)[1:]:
+        q._sat_gerceklestir(s, pu[s]["fiyat"], T1, "deneme")
+    return kt, q, pu
+
+
+def doldur_(q, pu, T):
+    for s in sorted(q.bekleyen, key=lambda z: q.bekleyen[z]["yon"] != "SAT"):
+        e = q.bekleyen.pop(s)
+        {"AL": q._al_gerceklestir, "AC": q._ac_gerceklestir}[e["yon"]](s, e, pu[s]["fiyat"], T, None) if e["yon"] != "SAT" else q._sat_gerceklestir(s, pu[s]["fiyat"], T, e["sebep"])
+
+
+ks = sorted((x["ksira"], s) for s, x in gp.items() if x["ksira"])
+kontrol([i for i, _ in ks] == list(range(1, len(ks) + 1)) and len(ks) == 50, "açığa satış sırası: 50 hisse, 1'den başlar")
+kontrol(np.mean([gp[s]["b"] for _, s in ks[:10]]) < np.mean([gp[s]["b"] for _, s in ks[-10:]]), "ilk sıradakiler modelin en zayıf bulduğu")
+kt, q, pu = kisa_kur()
+T3, dp = T1 + 86400, {"gen50": 0.2, "dusus": True}
+oz0 = q.ozkaynak()
+Z.karar(q, pu, dp, T3, kt.ayar, tarih_str)
+kontrol(sorted(e["yon"] for e in q.bekleyen.values()) == ["AC", "SAT"], "BIST düşüşte: alım satılır, açığa satış emri verilir")
+doldur_(q, pu, T3)
+kz_, pk = next(iter(q.poz.items()))
+kontrol(len(q.poz) == 1 and pk.get("kisa") and pu[kz_]["ksira"] <= 10 and q.nakit >= -1e-6 and pk["adet"] * pk["giris"] > oz0 * 0.9, "paranın tamamıyla tek açığa satış")
+kontrol(abs(pk["stop"] / pk["giris"] - 1.08) < 1e-9 and q.hedef_fiyat(pk) < pk["giris"], "açığa satışta stop yukarıda, hedef aşağıda")
+q.son_fiyat[kz_] = pk["giris"] * 0.95
+kontrol(q.ozkaynak() > oz0 * 1.03, "fiyat düşünce kazanır")
+q.son_fiyat[kz_] = pk["giris"]
+kontrol(Z.karar(q, pu, dp, T3 + 60, kt.ayar, tarih_str) == 0, "zayıf kaldıkça beklenir")
+kontrol(Z.karar(q, pu, {"dusus": None}, T3 + 120, kt.ayar, tarih_str) == 0 and kz_ in q.poz, "endeksin hali bilinmiyorsa pozisyon korunur")
+q3 = __import__("copy").deepcopy(q)
+pu2 = {s: dict(x) for s, x in pu.items()}
+pu2[kz_]["ksira"] = None
+n_ = [Z.karar(q3, pu2, dp, T3 + 86400 + 60 * i, kt.ayar, tarih_str) for i in range(11)]
+kontrol(sum(n_[:10]) == 0 and n_[10] == 2, "zayıflığı geçen hisse 10 dakika sonra geri alınır, sıradaki açığa satılır")
+q3 = __import__("copy").deepcopy(q)
+Z.karar(q3, pu, dp, T3 + 60, dict(kt.ayar), tarih_str, kisa_serbest=False)
+kontrol(q3.bekleyen[kz_]["yon"] == "SAT", "açığa satış yasağı gelirse geri alınır")
+for i in range(3):
+    Z.karar(q, pu, {"gen50": 0.6, "dusus": False}, T3 + 86400 + 60 * i, kt.ayar, tarih_str)
+    doldur_(q, pu, T3 + 86400 + 60 * i)
+kontrol(len(q.poz) == 1 and not next(iter(q.poz.values())).get("kisa"), "düşüş bitince geri alınıp alıma dönülür")
+kz_top = q.sermaye + sum(t.get("kz", 0) for t in q.islemler) + sum(q.acik_kz(s) + q.komisyon(x["adet"] * q.son_fiyat.get(s, x["giris"])) for s, x in q.poz.items())
+kontrol(abs(kz_top - q.ozkaynak()) < 0.6, "açığa satışta muhasebe tutuyor (%.2f / %.2f)" % (kz_top, q.ozkaynak()))
+kt.secici_piyasa = dict(dp, sabah=False)
+kontrol(any("AÇIĞA SATIŞ adayı" in x["karar"] for x in panel_verisi(kt, kt.ayar, "canli")["sinyaller"]) == kt.kisa_serbest(time.time()), "panelde açığa satış adayları")
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
 s0 = next(iter(p.poz))

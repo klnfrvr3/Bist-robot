@@ -92,6 +92,75 @@ class Sinama:
                 out[q] = np.mean(r)
         return out
 
+    def dusus(self):
+        """BIST100 düşüş trendinde mi? (S.g günlerinin kapanışında: endeks < 50 günlük ort. ve 20 günlük ort. < 50 günlük ort.)"""
+        x = self.P.CF[:, self.P.xu][:, None]
+        s20, s50 = Z.kayan_ort(x, 20)[:, 0], Z.kayan_ort(x, 50)[:, 0]
+        with np.errstate(invalid="ignore"):
+            return ((x[:, 0] < s50) & (s20 < s50))[self.g]
+
+    def kisa_puani(self, n=50):
+        """Açığa satış sıralaması: en likit n hisse içinde modelin en zayıf buldukları (BIST 50'nin yaklaşığı)."""
+        adv = np.where(np.isnan(self.comb), np.nan, self.P.ADV[self.g])
+        lik = np.argsort(np.argsort(-np.nan_to_num(adv), 1), 1) < n
+        return np.where(lik, -self.comb, np.nan)
+
+    def yol2(self, puan_, kpuan, dus, mod="kisa", cikis=300, kcikis=25, stop=0.15, kstop=0.15, hedef=0.30, kac=1, kkac=1, odunc=0.06):
+        """Yükselişte tek hisse alım; BIST düşerken mod: 'kisa' açığa satış, 'nakit' bekle, 'al' alıma devam. Günlük getiri, kısa K/Z listesi."""
+        P, O = self.P, self.O
+        nak, ps, kk, eq = 1.0, None, [], []
+        sira = np.argsort(np.argsort(-np.nan_to_num(puan_, nan=-9), 1), 1)
+        ksira = np.argsort(np.argsort(-np.nan_to_num(kpuan, nan=-9), 1), 1)
+        say = (~np.isnan(kpuan)).sum(1)
+
+        def kapat(f, g):
+            nonlocal nak, ps
+            j, k = ps["j"], self.kayma[g, ps["j"]]
+            if ps["y"] > 0:
+                nak += ps["n"] * f * (1 - k) * (1 - KOM)
+            else:
+                iade = ps["n"] * (2 * ps["f"] - f * (1 + k) * (1 + KOM)) - ps["n"] * ps["f"] * odunc * (P.G[g + 1] - ps["G"]) / 365
+                kk.append((g, iade / (ps["n"] * ps["f"]) - 1 - KOM))
+                nak += iade
+            ps = None
+        for q, g in enumerate(self.g[:-1]):
+            d = g + 1
+            yon = 1 if not dus[q] or mod == "al" else (-1 if mod == "kisa" else 0)
+            if ps and (ps["sat"] or ps["y"] != yon):
+                if (self.satilir if ps["y"] > 0 else self.alinir)[d, ps["j"]]:
+                    kapat(O[d, ps["j"]], g)
+            if ps is None and yon:
+                T, kc = (sira, kac) if yon > 0 else (ksira, kkac)
+                s = np.where(T[q] == kc - 1)[0][0]
+                X = puan_ if yon > 0 else kpuan
+                if X[q, s] == X[q, s] and (self.alinir if yon > 0 else self.satilir)[d, s]:
+                    f = O[d, s] * (1 + yon * self.kayma[g, s])
+                    ps = {"j": s, "y": yon, "f": f, "n": nak / (f * (1 + KOM)), "sat": False, "G": P.G[d]}
+                    nak = 0.0
+            if ps:
+                j, y, f, o = ps["j"], ps["y"], ps["f"], O[d, ps["j"]]
+                hi, lo = P.H[d, j], P.L[d, j]
+                kil = not hi - lo > 1e-6 * o
+                st = f * (1 - stop) if y > 0 else f * (1 + kstop)
+                if y > 0 and lo <= st and not kil:
+                    kapat(min(o, st), g)
+                elif y < 0 and hi >= st and not (kil and o > P.PC[d, j]):
+                    kapat(max(o, st), g)
+                elif y > 0 and hi >= f * (1 + hedef):
+                    kapat(max(o, f * (1 + hedef)), g)
+                elif y < 0 and lo <= f * (1 - hedef):
+                    kapat(min(o, f * (1 - hedef)), g)
+                else:
+                    r = sira[q + 1, j] + 1 if y > 0 else ksira[q + 1, j] + 1
+                    X = puan_ if y > 0 else kpuan
+                    ps["sat"] = X[q + 1, j] != X[q + 1, j] or r > (cikis if y > 0 else min(kcikis, say[q + 1]))
+            c = P.CF[d, ps["j"]] if ps else 0
+            eq.append(nak + (ps["n"] * (c if ps["y"] > 0 else 2 * ps["f"] - c) if ps else 0))
+            if eq[-1] <= 0.001:                   # açığa satışta batma
+                eq[-1], nak, ps = 0.001, 0.001, None
+        e = np.array([1.0] + eq)
+        return e[1:] / e[:-1] - 1, kk
+
     def yol(self, puan_, cikis=150, stop=0.15, hedef=0.30, kac=1, asgari=0, bas=None):
         """Tek hisselik portföy. kac: sıradaki kaçıncı aday alınsın (şansın payını görmek için). Günlük getiri dizisi, işlem sayısı."""
         P, O = self.P, self.O
@@ -173,6 +242,15 @@ def sina(yol, klasor):
             g = [x["gun"] for x in q]
             s += " | %s %+.2f [%+.2f..%+.2f] düşüş %2.0f +3%%: %2.0f -3%%: %2.0f" % (et, np.mean(g), min(g), max(g), *[np.mean([x[z] for x in q]) for z in ("dd", "ust3", "alt3")])
         print(s)
+    print("\nBIST düşüş trendindeyken ne yapılsın? (hareket+hacim .25; 12 portföyün ortalaması, günlük bileşik %)")
+    dus, K = S.dusus(), S.kisa_puani()
+    for ad, mod in (("alıma devam", "al"), ("nakitte bekle", "nakit"), ("açığa sat, stop %8 (şimdiki)", "kisa")):
+        R = [S.yol2(V["hareket+hacim 0.25"], K, dus, mod, kstop=0.08, kac=k, kkac=(k - 1) % 6 + 1) for k in range(1, 13)]
+        s = "%-30s" % ad
+        for m, et in ((y <= 2023, "2019-23"), (y > 2023, "2024-26"), (np.arange(len(y)) >= len(y) - 125, "son 6 ay")):
+            s += " | %s %+.2f" % (et, np.mean([ozetle(r[m])["gun"] for r, _ in R]))
+        kk = [x for _, k in R for _, x in k]
+        print(s + (" | açığa satış başına %+.2f%%, kazanan %%%.0f" % (np.mean(kk) * 100, np.mean(np.array(kk) > 0) * 100) if kk else ""))
     return S, V
 
 
