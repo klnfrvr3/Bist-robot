@@ -278,6 +278,8 @@ def doldur_(q, pu, T):
 ks = sorted((x["ksira"], s) for s, x in gp.items() if x["ksira"])
 kontrol([i for i, _ in ks] == list(range(1, len(ks) + 1)) and len(ks) == 50, "açığa satış sırası: 50 hisse, 1'den başlar")
 kontrol(np.mean([gp[s]["b"] for _, s in ks[:10]]) < np.mean([gp[s]["b"] for _, s in ks[-10:]]), "ilk sıradakiler modelin en zayıf bulduğu")
+gl, _ = Z.gece_puani(paket, kisa_liste=set(list(satir)[:20]))
+kontrol({s for s, x in gl.items() if x["ksira"]} <= set(list(satir)[:20]) and any(x["ksira"] == 1 for x in gl.values()), "yalnız listedeki hisseler açığa satılır")
 kt, q, pu = kisa_kur()
 T3, dp = T1 + 86400, {"gen50": 0.2, "dusus": True}
 oz0 = q.ozkaynak()

@@ -66,8 +66,8 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   300'ün dışında kalan hisse satılır (önce 150'ydi; "al ve bekle" isteğiyle gevşetildi); alındığı gün ilk bir saat satılmaz. Alıştan %15 aşağıda stop,
   %30 yukarıda kâr al.
 - **BIST düşerken açığa satış:** BIST100 akşam kapanışında 50 günlük ortalamasının altında ve 20 günlük ortalaması da 50
-  günlüğün altındaysa ertesi gün alım yapılmaz; en likit 50 hisseden modelin en zayıf bulduğu, paranın tamamıyla açığa
-  satılır. Hisse en zayıf 25'in dışına çıkınca, BIST düşüş trendinden çıkınca, %8 yükselince (stop) ya da %30 düşünce geri
+  günlüğün altındaysa ertesi gün alım yapılmaz; BIST 30 hisselerinden modelin en zayıf bulduğu, paranın tamamıyla açığa
+  satılır. Hisse en zayıf 15'in dışına çıkınca, BIST düşüş trendinden çıkınca, %8 yükselince (stop) ya da %30 düşünce geri
   alınır. SPK'nın bilinen yasak dönemlerinde yapılmaz (liste `robot/konsey.py` içinde elle tutulur). `secici_kisa: False` kapatır.
 - **Sabah:** 10:15-11:15 arası kararlar dün akşamın puanıyla verilir. İlk dakikaların fiyat ve hacmi puanı bozuyor: ilk
   saati kendi puanıyla yönetmek testte günlük ortalamayı %0,29'dan %0,24'e indirdi, akşam puanıyla düşüş olmadı.
@@ -117,6 +117,11 @@ kilitli hisse satılamadığı için %15 stop buna karşı korumaz.
 | Alıma devam | +%0,18 | +%0,12 | −%0,78 |
 | Nakitte bekle | +%0,17 | +%0,05 | −%0,71 |
 | **Açığa sat, %8 stop (şimdiki)** | +%0,15 | +%0,07 | −%0,58 |
+
+**Düzeltme (24 Aralık 2026):** bu tablo "en likit 50 hisse" ile hesaplandı; içinde KARCL gibi yeni halka arzlar da vardı ve
+bunlar gerçekte açığa satılamayabilir. Yalnız bugünkü BIST 30 listesiyle sonuç daha kötü: +%0,08 / −%0,04 / −%0,70, açığa satış
+başına ortalama yaklaşık −%0,8. (Bugünkü listeyi geçmişe uygulamak açığa satışı olduğundan biraz kötü gösterir.)
+BIST 30 listesi `robot/ayarlar.py` içindedir ve üç ayda bir elle güncellenmelidir.
 
 Açığa satış kullanıcı isteğidir. Uzun dönemde getiriyi biraz düşürdü, BIST'in çoğunlukla düştüğü son 6 ayda kaybı azalttı ama
 kâra çevirmedi. Testte yasak dönemleri de açık sayılmıştır. ("Alıma devam" satırı üstteki tablodan biraz farklıdır: stop

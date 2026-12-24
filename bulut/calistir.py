@@ -342,7 +342,7 @@ class Bulut:
     def tercih(self):
         """Puana eklenen hareketlilik ve hacim ağırlığı (ayarlar)."""
         return {"hareket": float(self.ayar.get("secici_hareket", 0) or 0), "hacim": float(self.ayar.get("secici_hacim", 0) or 0),
-                "kisa_evren": int(self.ayar.get("secici_kisa_evren", 50))}
+                "kisa_liste": set(A.BIST30), "kisa_evren": int(self.ayar.get("secici_kisa_evren", 50))}
 
     def secici_gece_puani(self):
         """Seans dışında: modelin son tam güne göre verdiği puanlar (yarın için sıralama)."""

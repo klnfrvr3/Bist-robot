@@ -346,7 +346,7 @@ def gun_basladi(sec, fiyat, T):
     return n >= min(200, 0.5 * len(sec["adlar"])) and uyan > 0.7 * n
 
 
-def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_evren=50):
+def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_evren=50, kisa_liste=None):
     """sec: gece eğitilen model paketi; fiyat: tv_fiyatlar() çıktısı; dk: verinin ait olduğu dakika (gün başından);
     xu: BIST100'ün son değeri; izinli: yalnız bu hisseler puanlanır (YİP dışı). ({kod: {...}}, piyasa) döndürür.
     hareket, hacim: hareketli / çok işlem gören hisseye verilen ek ağırlık (bkz. egim).
@@ -412,7 +412,9 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_ev
         comb += yuzde_sira(t, uy) / len(T)
     # açığa satış sırası: en likit hisseler içinde modelin (hacim / hareket tercihi olmadan) en zayıf bulduğu = 1
     adv_k = np.where(uy, np.nan_to_num(z["ADV"][0][k]), -1.0)
-    lik = np.argsort(-adv_k, kind="stable")[:min(kisa_evren, int(uy.sum()))]
+    if kisa_liste:                                 # yalnız açığa satışa gerçekten açık hisseler
+        adv_k = np.where([adlar[j] in kisa_liste for j in k], adv_k, -1.0)
+    lik = np.argsort(-adv_k, kind="stable")[:min(kisa_evren, int((adv_k >= 0).sum()))]
     ksira = {int(q): i + 1 for i, q in enumerate(lik[np.argsort(comb[lik], kind="stable")])}
     comb += egim(X[k, ad["v20"]], X[k, ad["ladv"]], uy, hareket, hacim)
     taban = np.sort(comb[uy])
