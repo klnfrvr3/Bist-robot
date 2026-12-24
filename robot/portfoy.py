@@ -377,7 +377,12 @@ class Portfoy:
     def iz_guncelle(self, ps, fiyat):
         """Seçici alımında kâr koruma: kâr eşiği geçince stop, görülen en yüksek fiyatın altından takip eder (yalnız yukarı gider)."""
         iz = float(self.ayar.get("secici_iz_yuzde", 0) or 0) / 100.0
-        if not ps.get("sabit") or ps.get("kisa") or not fiyat:
+        if not ps.get("sabit") or not fiyat:
+            return
+        if ps.get("kisa"):                        # açığa satışta tersi: en düşük fiyatın üstünden takip
+            ps["en_dusuk"] = min(ps.get("en_dusuk", ps["giris"]), fiyat)
+            if iz > 0 and ps["en_dusuk"] <= ps["giris"] * (1 - float(self.ayar.get("secici_iz_bas_yuzde", 15) or 0) / 100.0):
+                ps["stop"] = min(ps["stop"], ps["en_dusuk"] * (1 + iz))
             return
         ps["en_yuksek"] = max(ps.get("en_yuksek", ps["giris"]), fiyat)
         if iz > 0 and ps["en_yuksek"] >= ps["giris"] * (1 + float(self.ayar.get("secici_iz_bas_yuzde", 15) or 0) / 100.0):
@@ -438,6 +443,7 @@ class Portfoy:
                 self._sat_gerceklestir(sym, fiyat, T, sebep)
             else:
                 ps["en_dusuk"] = min(ps.get("en_dusuk", ps["giris"]), c)
+                self.iz_guncelle(ps, c)
                 a = self.ayar
                 if atr and atr > 0:
                     yeni = ps["en_dusuk"] + float(a["iz_suren_atr_kat"]) * atr

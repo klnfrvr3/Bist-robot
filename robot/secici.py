@@ -515,7 +515,7 @@ def kisa_karar(p, puan, T, a, gun_f, dusus, kap=None):
         adet = int(para / (x["fiyat"] * (1 + p.kom_orani() + 2 * p.kayma(sym))))
         if adet <= 0 or adet * x["fiyat"] < para * 0.55:
             continue
-        if p.emir(sym, "AC", adet, "BIST düşüşte: açığa satış (en zayıf %d.)" % sira, T, 2 * x["p"] - 1, x["fiyat"]):
+        if p.emir(sym, "AC", adet, "BIST aşağı: açığa satış (en zayıf %d.)" % sira, T, 2 * x["p"] - 1, x["fiyat"]):
             p.bekleyen[sym].update(secici=True, yukari_adim=True, gerekce=dict(_gerekce(x, sira, 1.0, None), kisa=True))
             return n0 + 1
     return n0
@@ -573,6 +573,58 @@ def yon_acik(piyasa_, a):
     return not a.get("secici_yon_kapisi") or float((piyasa_ or {}).get("xr1") or 0) > 0
 
 
+KAPAT_DK, SON_GIRIS_DK, ZORUNLU_DK = 17 * 60 + 15, 16 * 60 + 45, 11 * 60      # veri saatiyle (gerçek saat 15 dk ileride)
+
+
+def is_gunu_farki(T0, T1):
+    """İki an arasındaki hafta içi gün sayısı (aynı gün 0; cuma -> pazartesi 1)."""
+    a, b = (int(T0) + 10800) // 86400, (int(T1) + 10800) // 86400
+    return sum(1 for g in range(a + 1, b + 1) if (g + 3) % 7 < 5)
+
+
+def yon_sec(piyasa_, a, kisa_serbest=True, zorunlu=False):
+    """BIST100'ün bugünkü değişimine göre: +1 alım, -1 açığa satış, 0 bekle (yön belirsiz ya da endeks okunamadı).
+    zorunlu: dün hiç işlem yapılmadıysa belirsiz yönde de işlem seçilir (2 günde en az bir işlem)."""
+    x = (piyasa_ or {}).get("xr1")
+    if x is None or x == 0:
+        return 0
+    if x > 0:
+        return 1
+    kisa = a.get("secici_kisa") and kisa_serbest
+    if kisa and (zorunlu or x * 100 <= -float(a.get("secici_kisa_yon", 0.5) or 0)):
+        return -1
+    return 1 if zorunlu and not kisa else 0
+
+
+def kisa_vade_yonet(p, puan, T, a, gun_f, sabah=False):
+    """Açık işlemleri süre ve puanla denetle. (emir sayısı, yeni işlem açılabilir mi)"""
+    N, n0, dk = int(a["secici_max_gun"]), 0, ((int(T) + 10800) % 86400) // 60
+    for sym, ps in list(p.poz.items()):
+        x = puan.get(sym)
+        if sym in p.bekleyen:
+            continue
+        gecen = is_gunu_farki(ps["T"], T)
+        fiyat = x["fiyat"] if x else p.son_fiyat.get(sym, ps["giris"])
+        sebep = None
+        if gecen >= N or (gecen == N - 1 and dk >= KAPAT_DK):
+            sebep = "Süre doldu (en çok %d gün)" % N
+        elif x and not ps.get("kisa") and dusuk_mu(ps, x, T, a, gun_f, sabah):
+            sebep = "Puanı düştü (sıra %d/%d)" % (x["sira"], x["n"])
+        if sebep and p.emir(sym, "SAT", ps["adet"], sebep, T, None, fiyat):
+            n0 += 1
+    bugun = gun_f(T)
+    serbest = not p.poz and not p.bekleyen and bugun not in p.bekleme.values() and dk <= SON_GIRIS_DK
+    return n0, serbest
+
+
+def dun_islemsiz(p, T):
+    """Son işlemden (hiç yoksa robotun ilk gününden) bu yana en az bir tam işlem günü boş geçti mi?"""
+    son = p.islemler[-1]["T"] if p.islemler else None
+    if son is None:
+        return len([g for g in p.gunler if g != p.gun]) >= 1
+    return is_gunu_farki(son, T) >= 2
+
+
 def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=lambda *x: None, sabah=False, kisa_serbest=True):
     """Portföy p için satış ve alış emirlerini üret. gun_f(T): gün anahtarı. kap: {sembol: etki (-1..1)}. Emir sayısı döner.
     satis: puanı düşenleri sat (her çağrıda denetlenir, bkz. dusuk_mu); alis: boş yerleri sıradaki en iyi hisselerle doldur.
@@ -581,7 +633,18 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
     K = int(a.get("secici_adet", 5))
     if len(puan) < 50:
         return 0
-    if a.get("secici_kisa") and kisa_serbest:
+    if int(a.get("secici_max_gun", 0) or 0) > 0:
+        n0, serbest = kisa_vade_yonet(p, puan, T, a, gun_f, sabah)
+        if not serbest or not alis:
+            return n0
+        zor = dun_islemsiz(p, T) and ((int(T) + 10800) % 86400) // 60 >= ZORUNLU_DK
+        yon = yon_sec(piyasa_, a, kisa_serbest, zor)
+        if yon < 0:
+            return n0 + kisa_karar(p, puan, T, a, gun_f, True, kap)
+        if yon == 0:
+            return n0
+        satis, a = False, dict(a, secici_yon_kapisi=False)       # yön yukarı: aşağıda sıradaki en iyi hisse alınır
+    elif a.get("secici_kisa") and kisa_serbest:
         dus = (piyasa_ or {}).get("dusus")
         if dus or (dus is None and any(ps.get("kisa") for ps in p.poz.values())):
             return kisa_karar(p, puan, T, a, gun_f, dus, kap)

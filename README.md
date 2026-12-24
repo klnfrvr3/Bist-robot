@@ -56,8 +56,10 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
-- **Önce BIST100'ün yönü (25 Aralık 2026'dan beri):** yalnız BIST100 o an günü artıda götürüyorsa alım yapılır; ekside ya da
-  okunamıyorsa nakitte beklenir, her dakika yeniden bakılır (`secici_yon_kapisi`).
+- **Önce BIST100'ün yönü (25 Aralık 2026'dan beri):** BIST100 o gün artıdaysa en iyi puanlı hisse alınır; %0,5 ve daha çok
+  ekside ise BIST 30'dan modelin en zayıf bulduğu hisse açığa satılır; arada ya da endeks okunamazsa beklenir, her dakika
+  yeniden bakılır. Bir işlem günü boş geçtiyse ertesi gün 11:15'ten sonra yön zayıf da olsa işlem yapılır.
+- **En çok 2 işlem günü:** her işlem giriş günü + ertesi gün 17:30'da kapatılır (`secici_max_gun`). Kilitli hisse açılınca kapatılır.
 - **Hacim ve hareket tercihi:** model puanına, son 20 günün TL cirosuna ve oynaklığına göre sıralamadan 0,25'er ağırlık
   eklenir (`secici_hacim`, `secici_hareket`; 0 = kapalı). Modelin beğendikleri arasında tercih yapar, modelin yerine geçmez.
 - **Alış:** sıradaki en iyi hisse, paranın tamamıyla (22 Aralık 2026 öğleden sonra kullanıcı isteğiyle; önce 5 hisseydi). Yer boşaldığı
@@ -66,11 +68,7 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
   %80'den fazla düşmüş ve olumsuz KAP bildirimi olan hisse alınmaz.
 - **Satış:** 24 Aralık 2026'dan beri seans boyunca her dakika bakılır (önce saatte birdi). Sırası 20 dakika boyunca ilk
   300'ün dışında kalan hisse satılır (önce 150'ydi; "al ve bekle" isteğiyle gevşetildi); alındığı gün ilk bir saat satılmaz. Alıştan %7 aşağıda stop (o gün yeniden
-  alınmaz). Sabit kâr hedefi yok: kâr %15'i geçince zirve izlenir, zirveden %10 gerileyince satılır.
-- **BIST düşerken açığa satış (24 Aralık 2026'da denendi, KAPALI; `secici_kisa: True` açar):** BIST100 akşam kapanışında 50 günlük ortalamasının altında ve 20 günlük ortalaması da 50
-  günlüğün altındaysa ertesi gün alım yapılmaz; BIST 30 hisselerinden modelin en zayıf bulduğu, paranın tamamıyla açığa
-  satılır. Hisse en zayıf 15'in dışına çıkınca, BIST düşüş trendinden çıkınca, %8 yükselince (stop) ya da %30 düşünce geri
-  alınır. SPK'nın bilinen yasak dönemlerinde yapılmaz (liste `robot/konsey.py` içinde elle tutulur).
+  alınmaz). Sabit kâr hedefi yok: kâr %5'i geçince zirve izlenir, zirveden %4 gerileyince satılır (açığa satışta tersi).
 - **Sabah:** 10:15-11:15 arası kararlar dün akşamın puanıyla verilir. İlk dakikaların fiyat ve hacmi puanı bozuyor: ilk
   saati kendi puanıyla yönetmek testte günlük ortalamayı %0,29'dan %0,24'e indirdi, akşam puanıyla düşüş olmadı.
 - **Sermaye:** tamamı tek hissede. (5 hisseli ayarda 5 eşit parçaydı ve zayıf piyasada paranın %80'i, çok zayıfta %50'si yatırılırdı.)
@@ -118,10 +116,21 @@ kilitli hisse satılamadığı için %15 stop buna karşı korumaz.
 |---|---|---|---|---|
 | Stop %15, hedef %30 | +%0,18 | +%0,12 | −%0,78 | %74 |
 | BIST artıdayken al | +%0,21 | +%0,24 | −%0,11 | %57 |
-| **Şimdiki: BIST artıdayken al, stop %7, kâr koruma 15/10** | +%0,26 | +%0,27 | −%0,08 | %53 |
+| BIST artıdayken al, stop %7, kâr koruma 15/10 (süre sınırı yok) | +%0,26 | +%0,27 | −%0,08 | %53 |
 
 Günlerin %47'si artıda biter. Yirmiye yakın ayar denenip aralarından seçildi; gerçek sonuç bundan düşük beklenmeli. Testte yön
 yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da ortalama yaklaşık sıfırdır (+%0,01).
+
+**En çok 2 gün tutma ve iki yönlü işlem (kullanıcı isteği; aynı test):**
+
+| Ayar | 2019-2023 | 2024-2026 | Son 6 ay |
+|---|---|---|---|
+| **Şimdiki: BIST artıda al, %0,5+ ekside açığa sat, en çok 2 gün** | +%0,01 | −%0,06 | −%0,16 |
+| Aynısı, açığa satış yok | +%0,03 | +%0,01 | −%0,14 |
+
+Alım başına ortalama +%0,24 (%49 kazanan), açığa satış başına −%0,87 (%43 kazanan). 2 günde bir al-sat maliyeti kazancın
+çoğunu alıyor. 1-2 günlük ufukla ayrı eğitilen model daha iyi çıkmadı; 27 tekil fiyat / hacim davranışının hiçbiri BIST 30'da
+açığa satışı kârlı yapmadı. (Bugünkü BIST 30 listesinin geçmişe uygulanması açığa satışı biraz kötü gösterir.)
 
 **BIST düşüş trendindeyken (aynı test, hacim + hareket açık):**
 

@@ -96,7 +96,7 @@ kontrol(pb[bekleyen]["neden"] == "durgun" and abs(pb[bekleyen]["oz"]["ret"]) < 1
 
 ayar = A.dogrula({"strateji": "secici", "secici_cikis_sira": 30, "secici_hedef_yuzde": 60, "secici_adet": 5,
                   "secici_pay_orta": 0.8, "secici_pay_dip": 0.5, "secici_cikis_ayni_gun": 0, "secici_sabir_dk": 10, "secici_kisa": False,
-                  "secici_stop_yuzde": 15, "secici_iz_yuzde": 0, "secici_yon_kapisi": False})
+                  "secici_stop_yuzde": 15, "secici_iz_yuzde": 0, "secici_yon_kapisi": False, "secici_max_gun": 0, "secici_kisa_stop_yuzde": 8, "secici_kisa_cikis": 25})
 k = Konsey(ayar)
 p = k.portfoyler["konsey"]
 p.likidite = {}
@@ -334,6 +334,46 @@ q.bar_isle(al_, g_ * 1.18, g_ * 1.18, g_ * 1.15, g_ * 1.16, T4 + 900, None, T4 +
 kontrol(al_ not in q.poz and q.islemler[-1]["sebep"].startswith("İz") and q.islemler[-1]["kz"] > 0, "yükseliş dönünce kârla satılır")
 kontrol(Z.karar(q, pu, {"xr1": 0.01}, T4 + 1000, ay, tarih_str) == 0, "stop / kâr koruma çalışan gün yeniden alım yok")
 kontrol(Z.karar(q, pu, {"xr1": 0.01}, T4 + 86400, ay, tarih_str) == 1, "ertesi gün yeniden alınır")
+
+# kısa vade: BIST artıda -> alım, belirgin ekside -> açığa satış; en çok 2 işlem günü; 2 günde en az bir işlem
+cuma = next(g for g in range(20800, 20808) if (g + 3) % 7 == 4) * 86400
+kontrol(Z.is_gunu_farki(cuma, cuma + 3600) == 0 and Z.is_gunu_farki(cuma, cuma + 3 * 86400) == 1, "cuma -> pazartesi 1 işlem günü")
+ay = dict(kt.ayar, secici_max_gun=2, secici_kisa=True, secici_kisa_yon=0.5, secici_stop_yuzde=7.0, secici_kisa_stop_yuzde=7.0, secici_iz_yuzde=4.0, secici_iz_bas_yuzde=5.0, secici_cikis_sira=300, secici_cikis_ayni_gun=300)
+kontrol([Z.yon_sec({"xr1": x}, ay) for x in (0.003, -0.002, -0.006, None)] == [1, 0, -1, 0], "yön: artı alım, az eksi bekle, çok eksi açığa sat")
+kontrol(Z.yon_sec({"xr1": -0.002}, ay, zorunlu=True) == -1 and Z.yon_sec({"xr1": -0.02}, ay, kisa_serbest=False) == 0, "zorunlu işlem ve açığa satış yasağı")
+pzt = next(g for g in range(int(T1 // 86400) + 3, int(T1 // 86400) + 12) if (g + 3) % 7 == 0) * 86400 - 10800
+an = lambda gun, s, d=0: pzt + gun * 86400 + s * 3600 + d * 60
+
+
+def bos_kur():
+    _, q, pu = kisa_kur()
+    q.ayar = ay
+    for s in list(q.poz):
+        q._sat_gerceklestir(s, pu[s]["fiyat"], an(-3, 12), "deneme")
+    return q, pu
+
+
+for x1_, yon_ in ((0.004, "AL"), (-0.01, "AC")):
+    q, pu = bos_kur()
+    Z.karar(q, pu, {"xr1": x1_}, an(0, 11), ay, tarih_str)
+    kontrol([e["yon"] for e in q.bekleyen.values()] == [yon_], "BIST %+.1f%%: %s" % (x1_ * 100, yon_))
+    doldur_(q, pu, an(0, 11))
+    s_, w_ = next(iter(q.poz.items()))
+    yk = -1 if yon_ == "AC" else 1
+    kontrol(bool(w_.get("kisa")) == (yk < 0) and abs(w_["stop"] / w_["giris"] - (1 - yk * 0.07)) < 1e-9, "stop %7")
+    pu[s_] = dict(pu[s_], neden=None)
+    ters = {"xr1": -x1_}
+    kontrol(all(Z.karar(q, pu, ters, an(g, s), ay, tarih_str) == 0 for g, s in ((0, 15), (0, 17.5), (1, 11), (1, 17))), "yön dönse de 2. gün kapanışa kadar elde tutulur")
+    q9 = __import__("copy").deepcopy(q)
+    kontrol(Z.karar(q, pu, ters, an(1, 17, 16), ay, tarih_str) == 1 and "Süre doldu" in q.bekleyen[s_]["sebep"], "2. gün 17:30'da kapatılır")
+    doldur_(q, pu, an(1, 17, 16))
+    kontrol(not q.poz and Z.karar(q, pu, {"xr1": 0.01}, an(1, 17, 20), ay, tarih_str) == 0 and Z.karar(q, pu, {"xr1": 0.01}, an(2, 10, 5), ay, tarih_str) == 1, "kapanıştan sonra girmez, ertesi sabah girer")
+    kontrol(Z.karar(q9, pu, ters, an(2, 10, 5), ay, tarih_str) == 1, "kapanamamışsa (kilit) ertesi gün ilk fırsatta kapatılır")
+    q9.iz_guncelle(q9.poz[s_], w_["giris"] * (1 + yk * 0.08))
+    kontrol(abs(q9.poz[s_]["stop"] / w_["giris"] - (1 + yk * 0.08) * (1 - yk * 0.04)) < 1e-9, "kâr koruma iki yönde de çalışır")
+q, pu = bos_kur()
+hafif = {"xr1": -0.002}
+kontrol(Z.karar(q, pu, hafif, an(-3, 13), ay, tarih_str) == 0 and Z.karar(q, pu, hafif, an(1, 10, 30), ay, tarih_str) == 0 and Z.karar(q, pu, hafif, an(1, 11, 5), ay, tarih_str) == 1, "bir gün boş geçtiyse ertesi gün mutlaka işlem")
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz
 s0 = next(iter(p.poz))

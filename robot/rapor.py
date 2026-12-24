@@ -255,15 +255,22 @@ def _ort_tutma(p):
 
 
 def _secici_ozet(k, ayar):
-    from .secici import pay_orani, yon_acik
+    from .secici import pay_orani, yon_acik, yon_sec
     pi = getattr(k, "secici_piyasa", None) or {}
     T = getattr(k, "secici_T", None)
-    return {"T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
+    mg = int(ayar.get("secici_max_gun", 0) or 0)
+    if mg:                                        # kısa vade: yön o günkü BIST100 değişiminden
+        y = yon_sec(pi, ayar, k.kisa_serbest(time.time()))
+        pi = dict(pi, dusus=y < 0)
+        yon = y > 0
+    else:
+        yon = yon_acik(pi, ayar)
+    return {"max_gun": mg, "kisa_yon": float(ayar.get("secici_kisa_yon", 0.5) or 0), "T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
             "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": int(ayar.get("secici_cikis_sira", 50)),
             "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),
             "ayni_gun": int(ayar.get("secici_cikis_ayni_gun", 0) or 0), "sabir": int(ayar.get("secici_sabir_dk", 0) or 0),
             "dusus": bool(ayar.get("secici_kisa") and pi.get("dusus") and k.kisa_serbest(time.time())), "kisa": bool(ayar.get("secici_kisa")),
-            "yon": yon_acik(pi, ayar), "kapi": bool(ayar.get("secici_yon_kapisi")), "xr1": pi.get("xr1"),
+            "yon": yon, "kapi": bool(ayar.get("secici_yon_kapisi")), "xr1": pi.get("xr1"),
             "iz_bas": float(ayar.get("secici_iz_bas_yuzde", 0) or 0), "iz": float(ayar.get("secici_iz_yuzde", 0) or 0),
             "kisa_stop": float(ayar.get("secici_kisa_stop_yuzde", 8)), "kisa_cikis": int(ayar.get("secici_kisa_cikis", 25)),
             "hareket": float(ayar.get("secici_hareket", 0) or 0), "hacim": float(ayar.get("secici_hacim", 0) or 0),

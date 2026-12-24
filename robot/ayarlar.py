@@ -25,19 +25,22 @@ VARSAYILAN = {
     "secici_adet": 1,                  # aynı anda en fazla hisse
     "secici_hareket": 0.25,            # puana eklenen hareketlilik ağırlığı (20 günlük oynaklık sırası; 0 = kapalı)
     "secici_hacim": 0.25,              # puana eklenen hacim ağırlığı (TL ciro sırası; 0 = kapalı)
-    # BIST100 düşüş trendindeyken (50 günlük ortalamasının altında ve 20 günlük < 50 günlük; akşam kapanışına göre) alım yerine
-    # BIST 30 hisselerinden modelin en zayıf bulduğu açığa satılabilir (24.12.2026'dan beri kapalı; hacme göre ilk 50 yeni halka arzları da içeriyordu). Kullanıcı isteği; testte uzun dönemde getiriyi biraz düşürdü.
-    "secici_kisa": False,
+    # Kısa vade (25.12.2026, kullanıcı isteği): önce BIST100'ün o günkü yönü; artıdaysa alım, belirgin ekside ise açığa satış.
+    # Her işlem en çok 2 işlem günü tutulur (giriş günü + ertesi gün 17:30). Testte 2 gün sınırı ve açığa satış getiriyi düşürdü.
+    "secici_max_gun": 2,               # 0 = süre sınırı yok (yön kuralı yalnız alım için, bkz. secici_yon_kapisi)
+    "secici_kisa_yon": 0.5,            # BIST100 bu kadar % ve daha çok eksideyken açığa sat; 0 ile bu değer arasında beklenir
+    # BIST 30 hisselerinden modelin en zayıf bulduğu açığa satılır (hacme göre ilk 50 yeni halka arzları da içeriyordu)
+    "secici_kisa": True,
     "secici_kisa_evren": 50,           # BIST30 listesi içinden en likit en çok bu kadar hisse
-    "secici_kisa_cikis": 15,           # hisse en zayıf bu kadar hissenin dışına çıkınca geri alınır
-    "secici_kisa_stop_yuzde": 8.0,     # açığa satışta stop: girişten bu kadar % yukarıda
+    "secici_kisa_cikis": 30,           # hisse en zayıf bu kadar hissenin dışına çıkınca geri alınır
+    "secici_kisa_stop_yuzde": 7.0,     # açığa satışta stop: girişten bu kadar % yukarıda
     "secici_cikis_sira": 300,          # hisse puan sırasında bu sıranın altına düşünce satılır (denetim seans boyunca, her dakika)
     "secici_cikis_ayni_gun": 300,      # alındığı gün satmak için sıra bunun altına düşmeli (0: alındığı gün satılmaz)
     "secici_sabir_dk": 20,             # sıra eşiğin altında bu kadar dakika kalırsa satılır (anlık oynama satış yaptırmasın)
     "secici_stop_yuzde": 7.0,          # alıştan bu kadar % aşağıda sat (BIST yön kuralıyla birlikte %15'ten iyi çıktı)
     # Kâr koruma: kâr iz_bas'ı geçince stop, görülen en yüksek fiyatın iz kadar altından takip eder
-    "secici_iz_bas_yuzde": 15.0,
-    "secici_iz_yuzde": 10.0,           # 0 = kapalı
+    "secici_iz_bas_yuzde": 5.0,
+    "secici_iz_yuzde": 4.0,           # 0 = kapalı
     "secici_yon_kapisi": True,         # yalnız BIST100 o gün artıdayken al (testte iki dönemde de getiriyi artırdı, düşüşü azalttı)
     "secici_hedef_yuzde": 0.0,         # sabit kâr hedefi yok (0): yükseliş sürdükçe tutulur, dönünce kâr koruma satar
     "secici_gen_zayif": 0.35,          # hisselerin bu orandan azı 50 günlük ortalamasının üstündeyse piyasa zayıf
