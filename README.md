@@ -56,6 +56,8 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
+- **TERS KURAL (`secici_ters`, 25 Aralık 2026'dan beri açık, kullanıcı isteği):** aşağıdaki kurallar "al" deyince BIST 30'un en iyi
+  puanlı hissesi açığa satılır, "açığa sat" deyince BIST 30'un en zayıf hissesi alınır. Kapatmak için ayarı `False` yapın.
 - **Önce BIST100'ün 2 günlük yön tahmini (`robot/yon.py`, 25 Aralık 2026'dan beri):** endeksin ve bütün hisselerin geçmişiyle her
   gece eğitilen üç küçük model, bugünkü açılışla birlikte önümüzdeki 2 günü tahmin eder. Tahmin yukarı ve BIST artıdaysa en
   iyi puanlı hisse alınır. **BIST kötüyse açığa satılır:** BIST %0,5 ve daha çok eksideyse (tahmin yukarı olsa da) ya da tahmin
@@ -132,7 +134,8 @@ yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da or
 
 | Ayar | 2019-2023 | 2024-2026 | Son 6 ay |
 |---|---|---|---|
-| **Şimdiki: her gün işlemde, BIST ya da tahmin eksideyse açığa satış + geçiş** | −%0,10 | −%0,08 | −%0,17 |
+| **Şimdiki: TERS kural (alacağını açığa satar, açığa satacağını alır)** | −%0,54 | −%0,46 | −%0,41 |
+| Normal yön: her gün işlemde, BIST ya da tahmin eksideyse açığa satış + geçiş | −%0,10 | −%0,08 | −%0,17 |
 | Her gün işlemde, yön yalnız tahminden + geçiş | −%0,02 | −%0,01 | −%0,58 |
 | Her gün işlemde, geçiş yok | −%0,01 | −%0,01 | −%0,69 |
 | Boş gün olabilir: tahmin yukarı + BIST artıda al, tahmin belirgin aşağı açığa sat | +%0,05 | +%0,04 | −%0,06 |

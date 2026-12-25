@@ -515,7 +515,7 @@ def kisa_karar(p, puan, T, a, gun_f, dusus, kap=None):
         adet = int(para / (x["fiyat"] * (1 + p.kom_orani() + 2 * p.kayma(sym))))
         if adet <= 0 or adet * x["fiyat"] < para * 0.55:
             continue
-        if p.emir(sym, "AC", adet, "BIST aşağı: açığa satış (en zayıf %d.)" % sira, T, 2 * x["p"] - 1, x["fiyat"]):
+        if p.emir(sym, "AC", adet, ("TERS: alınacaktı, açığa satıldı (BIST 30 en iyi %d.)" if x.get("ters") else "BIST aşağı: açığa satış (en zayıf %d.)") % sira, T, 2 * x["p"] - 1, x["fiyat"]):
             p.bekleyen[sym].update(secici=True, yukari_adim=True, gerekce=dict(_gerekce(x, sira, 1.0, None), kisa=True))
             return n0 + 1
     return n0
@@ -606,6 +606,21 @@ def yon_sec(piyasa_, a, kisa_serbest=True, zorunlu=False):
     return 1 if zorunlu and not kisa else 0
 
 
+def yon_karar(piyasa_, a, kisa_serbest=True, zorunlu=False):
+    """yon_sec; `secici_ters` açıksa sonucun tersi (açığa satış yasaksa ters yönde beklenir)."""
+    if not a.get("secici_ters"):
+        return yon_sec(piyasa_, a, kisa_serbest, zorunlu)
+    y = -yon_sec(piyasa_, a, True, zorunlu)
+    return y if y >= 0 or (a.get("secici_kisa") and kisa_serbest) else 0
+
+
+def ters_puan(puan):
+    """Sıralamayı ters çevir: alım sırası = en zayıflık sırası, açığa satış sırası = aynı listenin (BIST 30) en iyileri."""
+    iyi = sorted((x["sira"], s) for s, x in puan.items() if x.get("ksira"))
+    yeni = {s: i + 1 for i, (_, s) in enumerate(iyi)}
+    return {s: dict(x, sira=x.get("ksira") or max(999, x["n"]), ksira=yeni.get(s), ters=True) for s, x in puan.items()}
+
+
 def yon_tahmini(sec, acilis=None):
     """BIST100'ün 2 günlük yön tahmini. acilis: endeksin bugünkü açılışı (yoksa boşluk 0 sayılır: akşamdan ön tahmin)."""
     y = sec.get("yon")
@@ -636,12 +651,12 @@ def kisa_vade_yonet(p, puan, T, a, gun_f, sabah=False):
                 b = dict(a, secici_cikis_sira=sinir, secici_cikis_ayni_gun=0)
                 y = dict(x, sira=ks or 9999, neden="tavan" if x["neden"] == "taban" else None if x["neden"] == "tavan" else x["neden"])
                 if sinir and dusuk_mu(ps, y, T, b, gun_f, sabah):
-                    sebep = "Daha zayıf hisseye geçiş"
+                    sebep = "Başka hisseye geçiş" if x.get("ters") else "Daha zayıf hisseye geçiş"
             else:
                 sinir = int(a.get("secici_gecis_sira", 0) or 0)
                 b = dict(a, secici_cikis_sira=sinir) if sinir else a
                 if dusuk_mu(ps, x, T, b, gun_f, sabah):
-                    sebep = "Daha iyi hisseye geçiş (sıra %d/%d)" % (x["sira"], x["n"])
+                    sebep = "Ters kural: başka hisseye geçiş" if x.get("ters") else "Daha iyi hisseye geçiş (sıra %d/%d)" % (x["sira"], x["n"])
         if sebep and p.emir(sym, "SAT", ps["adet"], sebep, T, None, fiyat):
             n0 += 1
     bugun = gun_f(T)
@@ -666,13 +681,16 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
     if len(puan) < 50:
         return 0
     if int(a.get("secici_max_gun", 0) or 0) > 0:
+        if a.get("secici_ters"):
+            puan, a = ters_puan(puan), dict(a, secici_gecis_sira=a.get("secici_kisa_gecis_sira", 10))
+            kap = {s: -v for s, v in kap.items()} if kap else kap
         n0, serbest = kisa_vade_yonet(p, puan, T, a, gun_f, sabah)
         if not serbest or not alis:
             return n0
         # boş gün yok: belli saatten sonra yön zayıf olsa da girilir; bugün geçiş için satıldıysa hemen
         gecis = any("kz" in t and gun_f(t["T"]) == gun_f(T) for t in p.islemler[-5:])
         zor = (a.get("secici_her_gun") or dun_islemsiz(p, T)) and (gecis or ((int(T) + 10800) % 86400) // 60 >= ZORUNLU_DK)
-        yon = yon_sec(piyasa_, a, kisa_serbest, zor)
+        yon = yon_karar(piyasa_, a, kisa_serbest, zor)
         if yon < 0:
             return n0 + kisa_karar(p, puan, T, a, gun_f, True, kap)
         if yon == 0:
@@ -757,7 +775,7 @@ def karar(p, puan, piyasa_, T, a, gun_f, satis=True, alis=True, kap=None, log=la
         adet = int(min(dilim, para) / birim)
         if adet <= 0 or adet * x["fiyat"] < dilim * 0.55:
             continue                              # payı bu tutara sığmayacak kadar pahalı hisse
-        if p.emir(sym, "AL", adet, "Puan AL %d (sıra %d/%d)" % (round(max(0, 2 * x["p"] - 1) * 100), sira, x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
+        if p.emir(sym, "AL", adet, "TERS: açığa satılacaktı, alındı (en zayıf %d.)" % sira if x.get("ters") else "Puan AL %d (sıra %d/%d)" % (round(max(0, 2 * x["p"] - 1) * 100), sira, x["n"]), T, 2 * x["p"] - 1, x["fiyat"]):
             p.bekleyen[sym].update(secici=True, gerekce=_gerekce(x, sira, pay, piyasa_))
             para -= adet * birim
             bos -= 1

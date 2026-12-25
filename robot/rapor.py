@@ -212,7 +212,25 @@ def _cikis(ayar):
     return g or int(ayar.get("secici_cikis_sira", 50))
 
 
+def _karar_ters(x, p, sym, dusus, yon):
+    """Ters kural: x, secici.ters_puan'dan geçmiş satır (sira: en zayıflık, ksira: BIST 30 içinde en iyilik sırası)."""
+    if sym in p.bekleyen:
+        return "EMİR: " + {"AC": "AÇIĞA SAT"}.get(p.bekleyen[sym]["yon"], p.bekleyen[sym]["yon"])
+    if sym in p.poz:
+        return "AÇIĞA SATILDI: tut" if p.poz[sym].get("kisa") else "ELDE"
+    if x["neden"]:
+        return PUAN_NEDEN.get(x["neden"], "Alınmaz")
+    if dusus and (x.get("ksira") or 99) <= 10:
+        return "TERS: AÇIĞA SATIŞ adayı (en iyi %d.)" % x["ksira"]
+    if yon and x["sira"] <= 10:
+        return "TERS: AL adayı (en zayıf %d.)" % x["sira"]
+    return "Aday değil"
+
+
 def _karar_secici(x, p, sym, ayar, dusus=False, yon=True):
+    if ayar.get("secici_ters") and int(ayar.get("secici_max_gun", 0) or 0):
+        k = x.get("_ters")
+        return _karar_ters(k, p, sym, dusus, yon) if k else "—"
     K, cik = int(ayar.get("secici_adet", 5)), _cikis(ayar)
     if sym in p.bekleyen:
         return "EMİR: " + {"AC": "AÇIĞA SAT"}.get(p.bekleyen[sym]["yon"], p.bekleyen[sym]["yon"])
@@ -261,17 +279,17 @@ def _ort_tutma(p):
 
 
 def _secici_ozet(k, ayar):
-    from .secici import pay_orani, yon_acik, yon_sec
+    from .secici import pay_orani, yon_acik, yon_karar
     pi = getattr(k, "secici_piyasa", None) or {}
     T = getattr(k, "secici_T", None)
     mg = int(ayar.get("secici_max_gun", 0) or 0)
     if mg:                                        # kısa vade: yön o günkü BIST100 değişiminden
-        y = yon_sec(pi, ayar, k.kisa_serbest(time.time()))
+        y = yon_karar(pi, ayar, k.kisa_serbest(time.time()))
         pi = dict(pi, dusus=y < 0)
         yon = y > 0
     else:
         yon = yon_acik(pi, ayar)
-    return {"max_gun": mg, "kisa_yon": float(ayar.get("secici_kisa_yon", 0.5) or 0), "T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
+    return {"ters": bool(mg and ayar.get("secici_ters")), "max_gun": mg, "kisa_yon": float(ayar.get("secici_kisa_yon", 0.5) or 0), "T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
             "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": _cikis(ayar), "her_gun": bool(ayar.get("secici_her_gun")),
             "kisa_gecis": int(ayar.get("secici_kisa_gecis_sira", 0) or 0),
             "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),
@@ -346,6 +364,10 @@ def panel_verisi(k, ayar, mod, durum=None):
         # seçici: gösterilen puan, robotun gerçekten kullandığı sıralama puanıdır; gösterge skorları yalnız bilgi sütunu
         var = {r["sembol"]: r for r in sinyaller}
         puan = getattr(k, "secici_puan", None) or {}
+        if ayar.get("secici_ters") and int(ayar.get("secici_max_gun", 0) or 0):
+            from .secici import ters_puan
+            t_ = ters_puan(puan)
+            puan = {s: dict(x, _ters=t_[s]) for s, x in puan.items()}
         pz = yerel(k.secici_T).strftime("%d.%m %H:%M") if getattr(k, "secici_T", None) else None
         dusus, yon = [_secici_ozet(k, ayar)[x] for x in ("dusus", "yon")]
         yeni = []

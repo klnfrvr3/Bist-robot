@@ -28,6 +28,9 @@ VARSAYILAN = {
     # Kısa vade (25.12.2026, kullanıcı isteği): önce BIST100'ün o günkü yönü; artıdaysa alım, belirgin ekside ise açığa satış.
     # Her işlem en çok 2 işlem günü tutulur (giriş günü + ertesi gün 17:30). Testte 2 gün sınırı ve açığa satış getiriyi düşürdü.
     "secici_max_gun": 2,               # 0 = süre sınırı yok (yön kuralı yalnız alım için, bkz. secici_yon_kapisi)
+    # TERS (25.12.2026, kullanıcı isteği): alacağı yerde açığa satar, açığa satacağı yerde alır. False = normal yön.
+    # Testte açık ara kötü: günde -0,41 / -0,37 % (normal -0,12 / -0,09); masraf iki yönde de ödenir, tersi ayna gibi kazandırmaz.
+    "secici_ters": True,
     "secici_her_gun": True,            # boş gün yok: 11:15'te BIST ya da tahmin eksideyse açığa satılır, ikisi de değilse alınır
     # ertesi gün eldeki hisse (20 dk kesintisiz) bu sıranın dışındaysa hemen en iyi hisseye geçilir ve 2 gün yeniden başlar.
     # Daha sık geçiş testte masraf yüzünden zarar ettirdi (3: -0,18, 30: -0,06, 100: -0,02, geçişsiz: -0,03 %/gün). 0 = kapalı
