@@ -11,10 +11,11 @@ BIST30 = ["AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL"
           "GUBRF", "ISCTR", "KCHOL", "KRDMD", "MGROS", "PETKM", "PGSUS", "SAHOL", "SASA", "SISE",
           "TAVHL", "TCELL", "THYAO", "TOASO", "TRALT", "TRMET", "TTKOM", "TUPRS", "VAKBN", "YKBNK"]
 
-# BIST 50 canlı okunamazsa kullanılan geniş yedek: BIST 30 + haberlerden derlenen, Ekim 2026 - Mart 2027 arasında BIST 50'de olan
-# ya da olması muhtemel hisseler. Tam resmi liste değildir; asıl kaynak robot/evren.py bist50().
-BIST50_YEDEK = sorted(set(BIST30) | set("""ALARK BRSAN BTCIM CANTE CCOLA CIMSA CVKMD CWENE DOAS DSTKF ECILC ENERY ENJSA HALKB HEKTS
-    KONTR KUYAS MAVI MIATK OYAKC SARKY SKBNK SOKM TKFEN TSKB ULKER""".split()))
+# BIST 50 canlı okunamazsa kullanılan yedek: 29.12.2026 listesi (TradingView) + 1 Ocak 2027'de girecekler (ENJSA, SARKY, SKBNK).
+# Asıl kaynak robot/evren.py bist50(): her gün canlı okunur.
+BIST50_YEDEK = """AEFES AKBNK AKSEN ALARK ASELS ASTOR BIMAS BRSAN BTCIM CANTE CCOLA CIMSA CVKMD CWENE DOAS ECILC EKGYO ENERY ENKAI
+    EREGL FROTO GARAN GLRMK GUBRF HALKB HEKTS ISCTR KCHOL KRDMD MAVI MGROS OYAKC PETKM PGSUS SAHOL SASA SISE TAVHL TCELL THYAO
+    TOASO TRALT TRMET TSKB TTKOM TUPRS TURSG ULKER VAKBN YKBNK ENJSA SARKY SKBNK""".split()
 
 TUM_TF = ["1m", "5m", "15m", "1h", "2h", "4h", "1d"]
 

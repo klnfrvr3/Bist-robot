@@ -56,8 +56,11 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
-- **TERS KURAL (`secici_ters`, 25 Aralık 2026'dan beri açık, kullanıcı isteği):** aşağıdaki kurallar "al" deyince BIST 30'un en iyi
-  puanlı hissesi açığa satılır, "açığa sat" deyince BIST 30'un en zayıf hissesi alınır. Kapatmak için ayarı `False` yapın.
+- **TERS KURAL (`secici_ters`, 25 Aralık 2026'dan beri açık, kullanıcı isteği):** aşağıdaki kurallar "al" deyince en iyi puanlı
+  hisse açığa satılır, "açığa sat" deyince en zayıf hisse alınır. Kapatmak için ayarı `False` yapın.
+- **BIST 50'den uzak dur (`secici_bist50_haric`, 29 Aralık 2026'dan beri):** BIST 50 hisseleri ne alınır ne açığa satılır. Liste her gün
+  TradingView'den okunur, okunamazsa `BIST50_YEDEK` kullanılır. Gerçek borsada BIST 50 dışında açığa satış yasaktır: bu ayarla
+  açığa satış yalnız sanal parada mümkündür.
 - **Önce BIST100'ün 2 günlük yön tahmini (`robot/yon.py`, 25 Aralık 2026'dan beri):** endeksin ve bütün hisselerin geçmişiyle her
   gece eğitilen üç küçük model, bugünkü açılışla birlikte önümüzdeki 2 günü tahmin eder. Tahmin yukarı ve BIST artıdaysa en
   iyi puanlı hisse alınır. **BIST kötüyse açığa satılır:** BIST %0,5 ve daha çok eksideyse (tahmin yukarı olsa da) ya da tahmin
@@ -134,7 +137,9 @@ yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da or
 
 | Ayar | 2019-2023 | 2024-2026 | Son 6 ay |
 |---|---|---|---|
-| **Şimdiki: TERS kural (alacağını açığa satar, açığa satacağını alır)** | −%0,54 | −%0,46 | −%0,41 |
+| **Şimdiki: TERS kural, BIST 50 dışı** | −%1,09 | %0,00 | −%0,02 |
+| Normal yön, BIST 50 dışı (açığa satışı gerçekte yasak) | +%0,20 | +%0,15 | +%0,49 |
+| TERS kural, yalnız BIST 30 | −%0,54 | −%0,46 | −%0,41 |
 | Normal yön: her gün işlemde, BIST ya da tahmin eksideyse açığa satış + geçiş | −%0,10 | −%0,08 | −%0,17 |
 | Her gün işlemde, yön yalnız tahminden + geçiş | −%0,02 | −%0,01 | −%0,58 |
 | Her gün işlemde, geçiş yok | −%0,01 | −%0,01 | −%0,69 |
