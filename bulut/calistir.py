@@ -28,7 +28,7 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KOK)
 
 from robot import ayarlar as A  # noqa: E402
-from robot.evren import bist50, evren_olustur, tv_endeks, tv_fiyatlar  # noqa: E402
+from robot.evren import endeks_hisseleri, evren_olustur, tv_endeks, tv_fiyatlar  # noqa: E402
 from robot.konsey import Konsey, TF_AD  # noqa: E402
 from robot.rapor import panel_verisi  # noqa: E402
 from robot.veri import TZ, VeriYoneticisi, tarih_str, yerel  # noqa: E402
@@ -345,14 +345,15 @@ class Bulut:
                 **self.kisa_evreni()}
 
     def kisa_evreni(self):
-        if not self.ayar.get("secici_bist50_haric"):
+        n = int(self.ayar.get("secici_haric_endeks", 0) or 0)
+        if n not in (30, 50):
             return {"kisa_liste": set(A.BIST30), "kisa_evren": int(self.ayar.get("secici_kisa_evren", 50))}
-        b = getattr(self, "_b50", None)
+        b = getattr(self, "_haric", None)
         bugun = simdi_tr().strftime("%Y-%m-%d")
         # okunamadıysa 10 dakikada bir yeniden denenir
-        if b is None or b["tarih"] != bugun or (not b["canli"] and time.time() - self._b50_T > 600):
-            self._b50, self._b50_T = bist50(self.onbellek, self.log), time.time()
-        return {"haric": set(self._b50["hisseler"]), "kisa_liste": None, "kisa_evren": 10 ** 6}
+        if b is None or b["tarih"] != bugun or (not b["canli"] and time.time() - self._haric_T > 600):
+            self._haric, self._haric_T = endeks_hisseleri(self.onbellek, n, self.log), time.time()
+        return {"haric": set(self._haric["hisseler"]), "kisa_liste": None, "kisa_evren": 10 ** 6}
 
     def secici_gece_puani(self):
         """Seans dışında: modelin son tam güne göre verdiği puanlar (yarın için sıralama)."""

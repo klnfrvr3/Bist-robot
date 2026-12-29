@@ -104,20 +104,20 @@ def tv_endeks(kod="XU100"):
             "hacim_tl": 0.0}
 
 
-def tv_bist50():
-    """BIST 50'nin bugünkü hisseleri (TradingView endeks bileşimi)."""
-    istek = {"symbols": {"symbolset": ["SYML:BIST;XU050"]}, "columns": ["name"], "range": [0, 100]}
+def tv_endeks_hisseleri(n=50):
+    """BIST 30 / BIST 50'nin bugünkü hisseleri (TradingView endeks bileşimi)."""
+    istek = {"symbols": {"symbolset": ["SYML:BIST;XU%03d" % n]}, "columns": ["name"], "range": [0, 100]}
     d = json.loads(_get(TV_URL, json.dumps(istek).encode("utf-8"), 20))
     kod = {str(r["d"][0]).upper() for r in d.get("data", [])}
-    if not 45 <= len(kod) <= 55 or not {"THYAO", "GARAN", "AKBNK"} <= kod:
-        raise ValueError("BIST 50 listesi beklenen gibi değil (%d hisse)" % len(kod))
+    if not n * 0.9 <= len(kod) <= n * 1.1 or not {"THYAO", "GARAN", "AKBNK"} <= kod:
+        raise ValueError("BIST %d listesi beklenen gibi değil (%d hisse)" % (n, len(kod)))
     return sorted(kod)
 
 
-def bist50(klasor, log=print):
-    """Günde bir okunur; okunamazsa son okunan liste + geniş yedek liste. {"tarih", "hisseler", "canli"}"""
-    from .ayarlar import BIST50_YEDEK
-    yol, bugun, onceki = os.path.join(klasor, "bist50.json"), tarih_str(time.time()), {}
+def endeks_hisseleri(klasor, n=50, log=print):
+    """Günde bir okunur; okunamazsa son okunan liste + yedek liste. {"tarih", "hisseler", "canli"}"""
+    from . import ayarlar
+    yol, bugun, onceki = os.path.join(klasor, "bist%d.json" % n), tarih_str(time.time()), {}
     try:
         with open(yol, "r", encoding="utf-8") as f:
             onceki = json.load(f)
@@ -126,17 +126,18 @@ def bist50(klasor, log=print):
     except Exception:
         pass
     try:
-        d = {"tarih": bugun, "hisseler": tv_bist50()}
+        d = {"tarih": bugun, "hisseler": tv_endeks_hisseleri(n)}
     except Exception as e:
-        log("UYARI BIST 50 listesi okunamadı (%s); yedek liste kullanılıyor." % e)
-        return {"tarih": bugun, "hisseler": sorted(set(BIST50_YEDEK) | set(onceki.get("hisseler") or [])), "canli": False}
+        log("UYARI BIST %d listesi okunamadı (%s); yedek liste kullanılıyor." % (n, e))
+        yedek = ayarlar.BIST30_YEDEK if n == 30 else ayarlar.BIST50_YEDEK
+        return {"tarih": bugun, "hisseler": sorted(set(yedek) | set(onceki.get("hisseler") or [])), "canli": False}
     try:
         with open(yol + ".tmp", "w", encoding="utf-8") as f:
             json.dump(d, f)
         os.replace(yol + ".tmp", yol)
     except OSError:
         pass
-    log("BIST 50 listesi okundu (%d hisse): bunlarla işlem yapılmaz." % len(d["hisseler"]))
+    log("BIST %d listesi okundu (%d hisse): bunlarla işlem yapılmaz." % (n, len(d["hisseler"])))
     return dict(d, canli=True)
 
 

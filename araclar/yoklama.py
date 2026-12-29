@@ -9,9 +9,10 @@ print("Şimdi:", datetime.now(TR))
 try:
     import os, sys
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    from robot.evren import tv_bist50
-    b = tv_bist50()
-    print("BIST 50:", len(b), " ".join(b))
+    from robot.evren import tv_endeks_hisseleri
+    for n in (30, 50):
+        b = tv_endeks_hisseleri(n)
+        print("BIST %d:" % n, len(b), " ".join(b))
 except Exception as e:
     print("BIST 50 HATA", repr(e))
 try:

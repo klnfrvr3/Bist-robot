@@ -203,7 +203,7 @@ def _karar(sk, p, sym, ayar, endeks_ok=True):
 PUAN_NEDEN = {"tavan": "Tavana yakın: alınmaz", "taban": "Tabana yakın: alınmaz", "hacim": "Hacmi düşük: alınmaz",
               "yeni": "Yeni halka arz: geçmişi kısa, alınmaz", "durgun": "Bugün işlem görmedi: alınmaz",
               "cokmus": "Yıllık zirvesinden %80'den fazla düştü: riskli, alınmaz",
-              "bist50": "BIST 50 hissesi: işlem yapılmaz",
+              "haric": "BIST 30 / 50 hissesi: işlem yapılmaz",
               "pompa": "Aralıksız tırmanış: ani çöküş riski, alınmaz"}
 
 
@@ -290,7 +290,7 @@ def _secici_ozet(k, ayar):
         yon = y > 0
     else:
         yon = yon_acik(pi, ayar)
-    return {"b50h": bool(ayar.get("secici_bist50_haric")), "ters": bool(mg and ayar.get("secici_ters")), "max_gun": mg, "kisa_yon": float(ayar.get("secici_kisa_yon", 0.5) or 0), "T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
+    return {"haric": int(ayar.get("secici_haric_endeks", 0) or 0), "ters": bool(mg and ayar.get("secici_ters")), "max_gun": mg, "kisa_yon": float(ayar.get("secici_kisa_yon", 0.5) or 0), "T": T, "zaman": yerel(T).strftime("%d.%m.%Y %H:%M") if T else None, "gen50": pi.get("gen50"), "gen1": pi.get("gen1"),
             "pay": pay_orani(pi.get("gen50"), ayar), "adet": int(ayar.get("secici_adet", 5)), "cikis": _cikis(ayar), "her_gun": bool(ayar.get("secici_her_gun")),
             "kisa_gecis": int(ayar.get("secici_kisa_gecis_sira", 0) or 0),
             "stop": float(ayar.get("secici_stop_yuzde", 15) or 0), "hedef": float(ayar.get("secici_hedef_yuzde", 0) or 0),

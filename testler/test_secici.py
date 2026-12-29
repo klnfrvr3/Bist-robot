@@ -423,7 +423,7 @@ from robot import evren as EV, ayarlar as AY_  # noqa: E402
 q, pu = bos_kur()
 hepsi = sorted(s for s, x in pu.items() if x.get("ksira"))
 en = {min(hepsi, key=lambda s: pu[s]["sira"]), min(hepsi, key=lambda s: pu[s]["ksira"])}
-pu = {s: dict(x, neden="bist50", ksira=None) if s in en else x for s, x in pu.items()}
+pu = {s: dict(x, neden="haric", ksira=None) if s in en else x for s, x in pu.items()}
 for x_ in (0.004, -0.01):
     q, _ = bos_kur()
     q.ayar = ay4
@@ -431,10 +431,12 @@ for x_ in (0.004, -0.01):
     kontrol(len(q.bekleyen) == 1 and not en & set(q.bekleyen), "BIST 50 hissesi seçilmez, sıradaki seçilir")
 kl, gg = TF_.mkdtemp(), EV._get
 EV._get = lambda *a: (_ for _ in ()).throw(OSError("ağ yok"))
-b_ = EV.bist50(kl, lambda m: None)
+b_ = EV.endeks_hisseleri(kl, 50, lambda m: None)
 kontrol(not b_["canli"] and set(b_["hisseler"]) == set(AY_.BIST50_YEDEK), "BIST 50 okunamazsa yedek liste")
 EV._get = lambda *a: J_.dumps({"data": [{"d": [s]} for s in ["THYAO", "GARAN", "AKBNK"] + ["X%02d" % i for i in range(47)]]})
-kontrol(EV.bist50(kl, lambda m: None)["canli"] and len(EV.bist50(kl, lambda m: None)["hisseler"]) == 50, "BIST 50 canlı okunur")
+kontrol(EV.endeks_hisseleri(kl, 50, lambda m: None)["canli"] and len(EV.endeks_hisseleri(kl, 50, lambda m: None)["hisseler"]) == 50, "BIST 50 canlı okunur")
+EV._get = lambda *a: (_ for _ in ()).throw(OSError("ağ yok"))
+kontrol(set(EV.endeks_hisseleri(kl, 30, lambda m: None)["hisseler"]) == set(AY_.BIST30_YEDEK), "BIST 30 listesi ayrı tutulur")
 EV._get = gg
 
 # stop: sabit, yukarı kaymaz; tabana kilitliyken satılmaz

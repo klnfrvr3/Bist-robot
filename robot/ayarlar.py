@@ -12,7 +12,8 @@ BIST30 = ["AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL"
           "TAVHL", "TCELL", "THYAO", "TOASO", "TRALT", "TRMET", "TTKOM", "TUPRS", "VAKBN", "YKBNK"]
 
 # BIST 50 canlı okunamazsa kullanılan yedek: 29.12.2026 listesi (TradingView) + 1 Ocak 2027'de girecekler (ENJSA, SARKY, SKBNK).
-# Asıl kaynak robot/evren.py bist50(): her gün canlı okunur.
+# Asıl kaynak robot/evren.py endeks_hisseleri(): her gün canlı okunur.
+BIST30_YEDEK = BIST30 + ["HALKB"]      # HALKB 1 Ocak 2027'de giriyor (ASTOR çıkıyor)
 BIST50_YEDEK = """AEFES AKBNK AKSEN ALARK ASELS ASTOR BIMAS BRSAN BTCIM CANTE CCOLA CIMSA CVKMD CWENE DOAS ECILC EKGYO ENERY ENKAI
     EREGL FROTO GARAN GLRMK GUBRF HALKB HEKTS ISCTR KCHOL KRDMD MAVI MGROS OYAKC PETKM PGSUS SAHOL SASA SISE TAVHL TCELL THYAO
     TOASO TRALT TRMET TSKB TTKOM TUPRS TURSG ULKER VAKBN YKBNK ENJSA SARKY SKBNK""".split()
@@ -37,9 +38,9 @@ VARSAYILAN = {
     # TERS (25.12.2026, kullanıcı isteği): alacağı yerde açığa satar, açığa satacağı yerde alır. False = normal yön.
     # Testte açık ara kötü: günde -0,41 / -0,37 % (normal -0,12 / -0,09); masraf iki yönde de ödenir, tersi ayna gibi kazandırmaz.
     "secici_ters": True,
-    # BIST 50 hisseleriyle işlem yapılmaz (kullanıcı isteği, 29.12.2026). Gerçekte açığa satış yalnız BIST 50'de serbest:
-    # bu ayarla yapılan açığa satışlar yalnız sanal parada mümkündür.
-    "secici_bist50_haric": True,
+    # Bu endeksin hisseleriyle işlem yapılmaz (kullanıcı isteği, 29.12.2026): 30, 50 ya da 0 (kapalı). Gerçekte açığa satış yalnız
+    # BIST 50'de serbest: BIST 50 dışındaki açığa satışlar yalnız sanal parada mümkündür.
+    "secici_haric_endeks": 30,
     "secici_her_gun": True,            # boş gün yok: 11:15'te BIST ya da tahmin eksideyse açığa satılır, ikisi de değilse alınır
     # ertesi gün eldeki hisse (20 dk kesintisiz) bu sıranın dışındaysa hemen en iyi hisseye geçilir ve 2 gün yeniden başlar.
     # Daha sık geçiş testte masraf yüzünden zarar ettirdi (3: -0,18, 30: -0,06, 100: -0,02, geçişsiz: -0,03 %/gün). 0 = kapalı

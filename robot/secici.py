@@ -438,7 +438,7 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_ev
         elif not gec[j]:
             neden = "durgun"
         if haric and adlar[j] in haric:
-            neden = "bist50"
+            neden = "haric"
         out[adlar[j]] = {"p": round(float(p[q]), 4), "sira": int(n_ - np.searchsorted(taban, comb[q], side="left")) if uy[q] else int(max(1, round((1 - p[q]) * n_))),
                          "n": n_, "ksira": ksira.get(q), "neden": neden, "fiyat": float(c[j]), "adv": float(np.nan_to_num(z["adv"][0, j])) or None,
                          "b": round(float(np.mean([t[q] for n, t in T.items() if n[0] == 3])) * 100, 2),
