@@ -7,6 +7,14 @@ def al(url, veri=None, bas=None):
     return urllib.request.urlopen(r, timeout=20).read().decode("utf-8", "replace")
 print("Şimdi:", datetime.now(TR))
 try:
+    import os, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    from robot.evren import tv_bist50
+    b = tv_bist50()
+    print("BIST 50:", len(b), " ".join(b))
+except Exception as e:
+    print("BIST 50 HATA", repr(e))
+try:
     q = {"filter": [{"left": "name", "operation": "in_range", "right": ["THYAO", "GARAN", "ASELS"]}],
          "markets": ["turkey"], "columns": ["name", "close", "update_mode", "update_time" if False else "change"], "range": [0, 5]}
     print("TradingView:", al("https://scanner.tradingview.com/turkey/scan", json.dumps(q).encode(), {"Content-Type": "application/json"})[:600])

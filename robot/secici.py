@@ -346,7 +346,7 @@ def gun_basladi(sec, fiyat, T):
     return n >= min(200, 0.5 * len(sec["adlar"])) and uyan > 0.7 * n
 
 
-def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_evren=50, kisa_liste=None):
+def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_evren=50, kisa_liste=None, haric=None):
     """sec: gece eğitilen model paketi; fiyat: tv_fiyatlar() çıktısı; dk: verinin ait olduğu dakika (gün başından);
     xu: BIST100'ün son değeri; izinli: yalnız bu hisseler puanlanır (YİP dışı). ({kod: {...}}, piyasa) döndürür.
     hareket, hacim: hareketli / çok işlem gören hisseye verilen ek ağırlık (bkz. egim).
@@ -414,6 +414,8 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_ev
     adv_k = np.where(uy, np.nan_to_num(z["ADV"][0][k]), -1.0)
     if kisa_liste:                                 # yalnız açığa satışa gerçekten açık hisseler
         adv_k = np.where([adlar[j] in kisa_liste for j in k], adv_k, -1.0)
+    if haric:
+        adv_k = np.where([adlar[j] in haric for j in k], -1.0, adv_k)
     lik = np.argsort(-adv_k, kind="stable")[:min(kisa_evren, int((adv_k >= 0).sum()))]
     ksira = {int(q): i + 1 for i, q in enumerate(lik[np.argsort(comb[lik], kind="stable")])}
     comb += egim(X[k, ad["v20"]], X[k, ad["ladv"]], uy, hareket, hacim)
@@ -435,6 +437,8 @@ def puanla(sec, fiyat, dk, xu=None, izinli=None, hareket=0.0, hacim=0.0, kisa_ev
             neden = "pompa"
         elif not gec[j]:
             neden = "durgun"
+        if haric and adlar[j] in haric:
+            neden = "bist50"
         out[adlar[j]] = {"p": round(float(p[q]), 4), "sira": int(n_ - np.searchsorted(taban, comb[q], side="left")) if uy[q] else int(max(1, round((1 - p[q]) * n_))),
                          "n": n_, "ksira": ksira.get(q), "neden": neden, "fiyat": float(c[j]), "adv": float(np.nan_to_num(z["adv"][0, j])) or None,
                          "b": round(float(np.mean([t[q] for n, t in T.items() if n[0] == 3])) * 100, 2),
@@ -515,7 +519,7 @@ def kisa_karar(p, puan, T, a, gun_f, dusus, kap=None):
         adet = int(para / (x["fiyat"] * (1 + p.kom_orani() + 2 * p.kayma(sym))))
         if adet <= 0 or adet * x["fiyat"] < para * 0.55:
             continue
-        if p.emir(sym, "AC", adet, ("TERS: alınacaktı, açığa satıldı (BIST 30 en iyi %d.)" if x.get("ters") else "BIST aşağı: açığa satış (en zayıf %d.)") % sira, T, 2 * x["p"] - 1, x["fiyat"]):
+        if p.emir(sym, "AC", adet, ("TERS: alınacaktı, açığa satıldı (en iyi %d.)" if x.get("ters") else "BIST aşağı: açığa satış (en zayıf %d.)") % sira, T, 2 * x["p"] - 1, x["fiyat"]):
             p.bekleyen[sym].update(secici=True, yukari_adim=True, gerekce=dict(_gerekce(x, sira, 1.0, None), kisa=True))
             return n0 + 1
     return n0
@@ -615,10 +619,11 @@ def yon_karar(piyasa_, a, kisa_serbest=True, zorunlu=False):
 
 
 def ters_puan(puan):
-    """Sıralamayı ters çevir: alım sırası = en zayıflık sırası, açığa satış sırası = aynı listenin (BIST 30) en iyileri."""
-    iyi = sorted((x["sira"], s) for s, x in puan.items() if x.get("ksira"))
-    yeni = {s: i + 1 for i, (_, s) in enumerate(iyi)}
-    return {s: dict(x, sira=x.get("ksira") or max(999, x["n"]), ksira=yeni.get(s), ters=True) for s, x in puan.items()}
+    """Sıralamayı ters çevir: alım sırası = en zayıflık sırası, açığa satış sırası = aynı listenin en iyileri."""
+    uygun = {s: x for s, x in puan.items() if x.get("ksira") and x["neden"] in (None, "tavan", "taban", "durgun")}
+    iyi = {s: i + 1 for i, (_, s) in enumerate(sorted((x["sira"], s) for s, x in uygun.items()))}
+    kotu = {s: i + 1 for i, (_, s) in enumerate(sorted((x["ksira"], s) for s, x in uygun.items()))}
+    return {s: dict(x, sira=kotu.get(s, max(999, x["n"])), ksira=iyi.get(s), ters=True) for s, x in puan.items()}
 
 
 def yon_tahmini(sec, acilis=None):

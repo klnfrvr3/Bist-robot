@@ -11,6 +11,11 @@ BIST30 = ["AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL"
           "GUBRF", "ISCTR", "KCHOL", "KRDMD", "MGROS", "PETKM", "PGSUS", "SAHOL", "SASA", "SISE",
           "TAVHL", "TCELL", "THYAO", "TOASO", "TRALT", "TRMET", "TTKOM", "TUPRS", "VAKBN", "YKBNK"]
 
+# BIST 50 canlı okunamazsa kullanılan geniş yedek: BIST 30 + haberlerden derlenen, Ekim 2026 - Mart 2027 arasında BIST 50'de olan
+# ya da olması muhtemel hisseler. Tam resmi liste değildir; asıl kaynak robot/evren.py bist50().
+BIST50_YEDEK = sorted(set(BIST30) | set("""ALARK BRSAN BTCIM CANTE CCOLA CIMSA CVKMD CWENE DOAS DSTKF ECILC ENERY ENJSA HALKB HEKTS
+    KONTR KUYAS MAVI MIATK OYAKC SARKY SKBNK SOKM TKFEN TSKB ULKER""".split()))
+
 TUM_TF = ["1m", "5m", "15m", "1h", "2h", "4h", "1d"]
 
 # Kullanıcının belirlediği sabitler: komisyon her alış ve satışta binde 2'dir, değişmez.
@@ -31,6 +36,9 @@ VARSAYILAN = {
     # TERS (25.12.2026, kullanıcı isteği): alacağı yerde açığa satar, açığa satacağı yerde alır. False = normal yön.
     # Testte açık ara kötü: günde -0,41 / -0,37 % (normal -0,12 / -0,09); masraf iki yönde de ödenir, tersi ayna gibi kazandırmaz.
     "secici_ters": True,
+    # BIST 50 hisseleriyle işlem yapılmaz (kullanıcı isteği, 29.12.2026). Gerçekte açığa satış yalnız BIST 50'de serbest:
+    # bu ayarla yapılan açığa satışlar yalnız sanal parada mümkündür.
+    "secici_bist50_haric": True,
     "secici_her_gun": True,            # boş gün yok: 11:15'te BIST ya da tahmin eksideyse açığa satılır, ikisi de değilse alınır
     # ertesi gün eldeki hisse (20 dk kesintisiz) bu sıranın dışındaysa hemen en iyi hisseye geçilir ve 2 gün yeniden başlar.
     # Daha sık geçiş testte masraf yüzünden zarar ettirdi (3: -0,18, 30: -0,06, 100: -0,02, geçişsiz: -0,03 %/gün). 0 = kapalı
