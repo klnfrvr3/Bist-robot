@@ -37,7 +37,8 @@ VARSAYILAN = {
     "secici_max_gun": 2,               # 0 = süre sınırı yok (yön kuralı yalnız alım için, bkz. secici_yon_kapisi)
     # TERS (25.12.2026, kullanıcı isteği): alacağı yerde açığa satar, açığa satacağı yerde alır. False = normal yön.
     # Testte açık ara kötü: günde -0,41 / -0,37 % (normal -0,12 / -0,09); masraf iki yönde de ödenir, tersi ayna gibi kazandırmaz.
-    "secici_ters": True,
+    # 25-30.12.2026 arasında açıktı; kullanıcı kapattı.
+    "secici_ters": False,
     # Bu endeksin hisseleriyle işlem yapılmaz (kullanıcı isteği, 29.12.2026): 30, 50 ya da 0 (kapalı). Gerçekte açığa satış yalnız
     # BIST 50'de serbest: BIST 50 dışındaki açığa satışlar yalnız sanal parada mümkündür.
     "secici_haric_endeks": 30,
@@ -45,7 +46,7 @@ VARSAYILAN = {
     # ertesi gün eldeki hisse (20 dk kesintisiz) bu sıranın dışındaysa hemen en iyi hisseye geçilir ve 2 gün yeniden başlar.
     # Daha sık geçiş testte masraf yüzünden zarar ettirdi (3: -0,18, 30: -0,06, 100: -0,02, geçişsiz: -0,03 %/gün). 0 = kapalı
     "secici_gecis_sira": 100,
-    "secici_kisa_gecis_sira": 10,      # açığa satışta aynısı: hisse en zayıf 10'un dışındaysa en zayıfa geç
+    "secici_kisa_gecis_sira": 100,     # açığa satışta aynısı: hisse en zayıf 100'ün dışındaysa en zayıfa geç (liste BIST 30 iken 10'du)
     "secici_yon_tahmin": True,         # yön: BIST100'ün 2 günlük tahmini (robot/yon.py); yukarı + BIST artıda -> al
     "secici_yon_esik": 0.5,            # tahmin bunun altına (eksi) inerse açığa sat (1 = olağan güçte tahmin)
     "secici_kisa_yon": 0.5,            # BIST100 bu kadar % ve daha çok eksideyken hemen açığa sat (tahmin yukarı olsa da); daha az eksideyse 11:15'te

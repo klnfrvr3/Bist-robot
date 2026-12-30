@@ -56,20 +56,19 @@ Komisyon sabittir: her alışta ve her satışta işlem tutarının **binde 2**'
 - **Puan:** robot her gece Yahoo'nun günlük geçmişiyle (2007'den bugüne, 620 pay) kendini yeniden eğitir ve her hisse
   için "önümüzdeki 2-3 günde diğer hisselerden ne kadar iyi gider?" sorusunu cevaplar (`robot/secici.py`). Seans içinde
   dakikada bir, TradingView'in 15 dk gecikmeli fiyat, yüksek-düşük ve hacmiyle bütün hisseler yeniden puanlanır.
-- **TERS KURAL (`secici_ters`, 25 Aralık 2026'dan beri açık, kullanıcı isteği):** aşağıdaki kurallar "al" deyince en iyi puanlı
-  hisse açığa satılır, "açığa sat" deyince en zayıf hisse alınır. Kapatmak için ayarı `False` yapın.
+- **Ters kural (`secici_ters`) kapalı:** 25-30 Aralık 2026 arasında denendi, kullanıcı isteğiyle kapatıldı.
 - **BIST 30 hariç (`secici_haric_endeks`: 30, 50 ya da 0; 29 Aralık 2026'dan beri):** BIST 30 hisseleri ne alınır ne açığa satılır;
   BIST 50'nin kalan 20 hissesi ve diğer hisseler serbest. Liste her gün TradingView'den okunur, okunamazsa yedek liste kullanılır.
   Gerçek borsada açığa satış yalnız BIST 50'de serbest: diğerlerinde açığa satış yalnız sanal parada mümkündür.
 - **Önce BIST100'ün 2 günlük yön tahmini (`robot/yon.py`, 25 Aralık 2026'dan beri):** endeksin ve bütün hisselerin geçmişiyle her
   gece eğitilen üç küçük model, bugünkü açılışla birlikte önümüzdeki 2 günü tahmin eder. Tahmin yukarı ve BIST artıdaysa en
   iyi puanlı hisse alınır. **BIST kötüyse açığa satılır:** BIST %0,5 ve daha çok eksideyse (tahmin yukarı olsa da) ya da tahmin
-  belirgin aşağıysa hemen, hafif eksideyse 11:15'te; hisse, BIST 30'dan modelin en zayıf bulduğudur. Açığa satış yasaksa ve
+  belirgin aşağıysa hemen, hafif eksideyse 11:15'te; hisse, BIST 30 dışında modelin en zayıf bulduğudur. Açığa satış yasaksa ve
   BIST eksideyse beklenir. Açık işlem BIST dönünce ters çevrilmez; stop, kâr koruma, geçiş ve süre kurallarıyla kapanır.
   Tahmin kurulamazsa BIST'in o anki değişimine bakılır (artıda al, %0,5 ve daha çok ekside açığa sat).
 - **Boş gün yok (`secici_her_gun`):** 11:15'te BIST ya da tahmin eksideyse açığa satılır, değilse alınır.
   Stop / kâr koruma çalışan gün yeniden girilmez; yeni işlem ertesi sabah.
-- **Daha iyi hisseye geçiş:** eldeki hisse 20 dakika boyunca ilk 100'ün (açığa satışta en zayıf 10'un) dışında kalırsa satılır,
+- **Daha iyi hisseye geçiş:** eldeki hisse 20 dakika boyunca ilk 100'ün (açığa satışta en zayıf 100'ün) dışında kalırsa satılır,
   hemen en iyisine geçilir ve 2 gün yeniden başlar. Alındığı gün sınır 300, 17:00'den sonra geçiş yok.
 - **En çok 2 işlem günü:** her işlem giriş günü + ertesi gün 17:30'da kapatılır (`secici_max_gun`). Kilitli hisse açılınca kapatılır.
 - **Hacim ve hareket tercihi:** model puanına, son 20 günün TL cirosuna ve oynaklığına göre sıralamadan 0,25'er ağırlık
@@ -137,9 +136,11 @@ yalnız açılışta bakılır, canlıda gün boyu (15 dk gecikmeli). 2026'da or
 
 | Ayar | 2019-2023 | 2024-2026 | Son 6 ay |
 |---|---|---|---|
-| **Şimdiki: TERS kural, BIST 30 dışı** | −%1,09 | %0,00 | −%0,03 |
+| **Şimdiki: normal yön, BIST 30 dışı (açığa satışların çoğu gerçekte yasak)** | +%0,18 | +%0,15 | +%0,44 |
+| Aynısı, açığa satış yalnız BIST 50'nin BIST 30 dışındaki 20 hissesi (gerçekte mümkün) | −%0,15 | −%0,01 | −%0,11 |
+| Aynısı, açığa satış yerine nakit (gerçekte mümkün) | +%0,05 | +%0,04 | −%0,14 |
+| TERS kural, BIST 30 dışı | −%1,09 | %0,00 | −%0,03 |
 | TERS kural, yalnız BIST 50'nin BIST 30 dışındaki 20 hissesi | −%0,51 | −%0,65 | −%0,73 |
-| Normal yön, BIST 30 dışı (açığa satışların çoğu gerçekte yasak) | +%0,18 | +%0,15 | +%0,44 |
 | TERS kural, BIST 50 dışı | −%1,09 | %0,00 | −%0,02 |
 | Normal yön, BIST 50 dışı (açığa satışı gerçekte yasak) | +%0,20 | +%0,15 | +%0,49 |
 | TERS kural, yalnız BIST 30 | −%0,54 | −%0,46 | −%0,41 |
